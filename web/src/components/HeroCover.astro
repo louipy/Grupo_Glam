@@ -1,0 +1,546 @@
+---
+// HeroCover · portada + hero de la home (rediseño dic-2026, portado de public/preview/home.html).
+//
+// La portada es una puerta morada con el diamante del logo troquelado: a través de él se ve la
+// ciudad (el vídeo del hero). Al cargar, el diamante se abre; al deslizar, la cámara entra por la
+// punta de la V hasta que la ciudad llena la pantalla. El nombre GRUPOGLAM se queda en la puerta:
+// la cámara lo atraviesa y se disuelve antes de la mitad del viaje. Con el hero abierto, el
+// titular se revela palabra a palabra ligado al scroll y la nav (HeroNav, variante 'hero') baja.
+//
+// UNA sola línea de tiempo (el script de abajo): todo lo visible es función de un único valor,
+// la posición de scroll suavizada. Reglas del compositor, medidas con GPU real en Chrome y Opera
+// GX (no romperlas): solo transform y opacity por cuadro; nada de filter animado, visibility a
+// mitad de tramo ni scale() sobre texto; una sola capa compuesta por grupo animado (hijos con
+// transform 2D, sin will-change ni translate3d); animaciones CSS de entrada con fill backwards;
+// precalentado de sombreadores con valores imperceptibles en reposo.
+//
+// Requiere en la página: la clase js-cover en <html> ANTES del primer pintado (index.astro la
+// pone en <head>), y que la lámina de contenido (.scroll-over) siga a la pista de la portada.
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const hero = (f: string) => `${base}hero/${f}`;
+const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poster-${w}.${ext}`)} ${w}w`).join(', ');
+---
+<div class="hero-sticky" data-navtone="dark">
+  <section class="hero no-video" id="top" aria-labelledby="hero-title">
+    <div class="hero-media">
+      <picture class="hero-poster">
+        <source type="image/avif" srcset={srcset('avif')} sizes="(max-aspect-ratio: 16/9) 178vh, 100vw" />
+        <source type="image/webp" srcset={srcset('webp')} sizes="(max-aspect-ratio: 16/9) 178vh, 100vw" />
+        <img src={hero('hero-poster-1920.jpg')} width="1920" height="1080" alt="" fetchpriority="high" decoding="async" />
+      </picture>
+      <!-- Se adjunta por script tras la carga, solo en escritorio y sin ahorro de datos. -->
+      <video class="hero-video" muted loop playsinline preload="none" width="1920" height="1080" aria-hidden="true"
+        data-mp4={hero('caracas-hero.mp4')} data-webm={hero('caracas-hero.webm')}></video>
+    </div>
+    <div class="hero-shade" aria-hidden="true"></div>
+    <div class="hero-foot">
+      <div class="hero-foot-row">
+        <p class="hero-tag" data-zone-tag><span data-zone-place>Tu patrimonio en Caracas,</span> <span>en las manos correctas.</span></p>
+        <div class="hero-acts">
+          <a class="btn btn--gold" href="https://wa.me/584122398253" data-wa-hero target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.08-.3-.15-1.26-.46-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.21 3.07.15.2 2.1 3.2 5.08 4.49.71.3 1.26.49 1.7.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2-1.41.25-.7.25-1.29.18-1.41-.08-.13-.28-.2-.57-.35m-5.42 7.4h-.01a9.87 9.87 0 0 1-5.03-1.37l-.36-.22-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.89 7c0 5.45-4.44 9.88-9.88 9.88m8.41-18.3A11.82 11.82 0 0 0 12.05 0C5.5 0 .16 5.34.16 11.89c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.88 11.88 0 0 0 5.69 1.45h.01c6.55 0 11.89-5.34 11.89-11.89a11.82 11.82 0 0 0-3.48-8.41Z" /></svg>Hablar con un asesor</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="hero-darken" aria-hidden="true"></div>
+  <div class="door-fill" aria-hidden="true"></div>
+  <div class="enter-cover" aria-hidden="true"></div>
+  <div class="cover-probe" aria-hidden="true"></div>
+  <div class="lockup">
+    <h1 class="wordmark" id="hero-title"><span class="sr-only">Grupo Glam Inmobiliaria, Caracas</span><span class="wm" aria-hidden="true"><b class="wm-a"><span class="wm-s">GRUPO</span><span class="wm-g">GRUPO</span></b><span class="wm-b"><span class="wm-s">GLAM</span><span class="wm-g">GLAM</span></span></span></h1>
+    <p class="kind" aria-hidden="true"><span class="kind-in"><i></i><span>Inmobiliaria</span><i></i></span></p>
+  </div>
+  <div class="enter-hint" aria-hidden="true"><span>Desliza para entrar</span><span class="cue-line"></span></div>
+</div>
+
+<div class="enter-runway" aria-hidden="true"></div>
+
+<style>
+  .hero-sticky {
+    position: sticky; top: 0; z-index: 0; overflow: clip;
+    /* Tokens del rediseño (solo para la portada y el hero). */
+    --cream: #F6F3EC; --gold: #DDB56C; --gold-hi: #EBCB8B; --ink: #14101C; --night: #100E17; --abyss: #0B0A11;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --f-sans: 'Montserrat Variable', 'Montserrat', system-ui, sans-serif;
+    --f-serif: 'Playfair Display Variable', 'Playfair Display', Georgia, serif;
+    /* Alto de la nav original (HeroNav, variante hero): relleno vertical + logo. */
+    --nav-h: calc(2 * clamp(16px, 1.6vw, 22px) + clamp(28px, 3vw, 34px));
+    /* Geometría compartida por la puerta y el wordmark. */
+    --vh: max(100svh, 560px);
+    --D: min(clamp(220px, 25vw, 360px), 38svh);                 /* ancho del diamante */
+    --DH: calc(var(--D) * 1.0714);                               /* alto (viewBox 350 × 375) */
+    /* Cuerpo del wordmark: subordinado al diamante (≤ 90 % de su ancho). */
+    --wm: min(clamp(1.4rem, .85rem + 1.75vw, 2.6rem), calc(var(--D) * .12));
+    --gap: clamp(18px, 3vh, 34px);
+    --stack: calc(var(--DH) + var(--gap) + var(--wm) * .95 + clamp(12px, 1.8vh, 20px) + 1.4rem);
+    /* Diamante + nombre en el tercio superior; aire abajo para la indicación de deslizar. */
+    --dt: max(calc(var(--nav-h) + 12px), calc((var(--vh) - var(--stack)) * .3));
+    /* Morado de la puerta: uniforme y estable; interpolado en OKLCH. */
+    --door-bg: radial-gradient(125% 90% at 50% 4%, #4A3562 0%, #2E2140 50%, #191322 100%);
+    isolation: isolate;
+    font-family: var(--f-sans);
+  }
+  @supports (background: linear-gradient(in oklch, red, blue)) {
+    .hero-sticky { --door-bg: radial-gradient(125% 90% at 50% 4% in oklch, oklch(38% .075 308) 0%, oklch(28% .058 306) 50%, oklch(19% .034 304) 100%); }
+  }
+  .hero {
+    position: relative; height: 100svh; min-height: 560px; overflow: hidden;
+    color: var(--cream); background: var(--ink); isolation: isolate;
+  }
+  .hero-media { position: absolute; inset: 0; z-index: 0; }
+  :global(.js-cover) .hero-media { will-change: transform; }   /* plano lejano: lo escala el script */
+  .hero-poster, .hero-poster img, .hero-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  /* filter: Chrome en Windows promueve el vídeo a una superposición de DirectComposition; al
+     ampliarlo con el scroll la superficie se recrea casi a cada cuadro (~98 recreaciones en 3,5 s)
+     → el vídeo tiembla. Un filtro imperceptible lo saca de la superposición. No quitarlo. */
+  .hero-video { opacity: 0; transition: opacity 1.4s ease; filter: brightness(1.001); }
+  .hero-video:global(.is-playing) { opacity: 1; }
+  .hero:global(.no-video) .hero-poster img { animation: gh-ken 28s ease-in-out infinite alternate; }
+  @keyframes gh-ken { from { transform: scale(1.04); } to { transform: scale(1.12) translate3d(-1.2%, -1%, 0); } }
+  .hero-shade {
+    position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background:
+      radial-gradient(70% 46% at 50% 72%, rgba(11, 10, 17, .55) 0%, rgba(11, 10, 17, 0) 72%),
+      linear-gradient(180deg, rgba(11, 10, 17, .7) 0%, rgba(11, 10, 17, 0) 24%),
+      linear-gradient(0deg, rgba(11, 10, 17, .92) 0%, rgba(11, 10, 17, .45) 26%, rgba(11, 10, 17, 0) 56%),
+      rgba(11, 10, 17, .12);
+  }
+
+  /* Wordmark: encima de la portada desde el primer instante, bajo el diamante. */
+  .lockup {
+    position: absolute; left: 0; right: 0; z-index: 25;
+    top: calc(var(--dt) + var(--DH) + var(--gap));
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+    color: var(--cream); pointer-events: none;
+  }
+  .wordmark { margin: 0; font-weight: 300; font-size: var(--wm); line-height: .95; letter-spacing: .06em; padding-left: .06em; }
+  .wordmark b { font-weight: 600; }
+  /* Las dos palabras, cada una en su caja: al cruzarlas se separan desde el centro. */
+  .wm-a, .wm-b { position: relative; display: inline-block; }
+  /* Gemelo desenfocado de cada palabra: sombra de texto de radio fijo; el scroll solo cruza la
+     opacidad de las dos copias. NUNCA animar filter: blur() aquí (cortes de 100-220 ms). */
+  .wm-g { position: absolute; left: 0; top: 0; color: transparent; text-shadow: 0 0 .3em var(--cream); }
+  .kind { margin: clamp(10px, 1.4vh, 16px) 0 0; }
+  .kind-in {
+    display: flex; align-items: center; gap: clamp(10px, 1.2vw, 16px);
+    font-size: clamp(.625rem, .58rem + .18vw, .75rem); letter-spacing: .48em; text-transform: uppercase; color: rgba(246, 243, 236, .78);
+  }
+  .kind-in span { padding-left: .48em; }
+  .kind-in i { display: block; height: 1px; width: clamp(25px, 3.1vw, 45px); }   /* 1 px: más fino se ve borroso */
+  .kind-in i:first-child { background: linear-gradient(90deg, rgba(221, 181, 108, 0), var(--gold)); transform-origin: 100% 50%; }
+  .kind-in i:last-child  { background: linear-gradient(90deg, var(--gold), rgba(221, 181, 108, 0)); transform-origin: 0 50%; }
+  /* Sin JavaScript no hay puerta: el hero se ve directo y sin la marca en el centro (queda el h1). */
+  :global(html:not(.js-cover)) .wm, :global(html:not(.js-cover)) .kind { display: none; }
+
+  /* Pie del hero: mismos márgenes laterales que la nav (gutters originales, asimétricos). */
+  .hero-foot {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
+    padding: 0 clamp(20px, 5vw, 54px) clamp(22px, 3.6vh, 40px) clamp(16px, 3vw, 32px);
+  }
+  .hero-foot-row {
+    display: grid; grid-template-columns: 1fr auto; grid-template-areas: "tag tag" ". acts";
+    align-items: end; column-gap: 24px; row-gap: clamp(24px, 6vh, 72px);
+  }
+  /* Titular: Playfair Display 700, en tipo de oración, crema (la de .svc-h de OtrosServicios).
+     Legibilidad: sombra de fondo estática detrás del bloque, no text-shadow (las palabras se
+     mueven en el revelado y un text-shadow se rasterizaría en cada cuadro). */
+  .hero-tag {
+    position: relative; isolation: isolate;
+    grid-area: tag; margin: 0; font-family: var(--f-serif); font-weight: 700;
+    font-size: clamp(2.3rem, 1.3rem + 2.8vw, 3.9rem); line-height: 1.1; letter-spacing: -.01em;
+    color: var(--cream);
+  }
+  .hero-tag::before {
+    content: ""; position: absolute; z-index: -1; inset: -.55em -.9em -.6em -.9em; pointer-events: none;
+    background: radial-gradient(closest-side, rgba(11, 10, 17, .46), rgba(11, 10, 17, .2) 62%, rgba(11, 10, 17, 0));
+  }
+  .hero-tag > span, .hero-tag :global(.tag-v > span) { display: block; text-wrap: balance; }
+  /* Revelado: cada palabra (.tag-w) sube dentro de su máscara (.tag-m). El script crea estas
+     piezas (de ahí :global). Relleno + margen negativo: la máscara deja sitio a los rasgos de
+     Playfair sin cambiar la maqueta. Sin capas propias: todo se pinta en la capa de la fila.
+     vertical-align: top porque un inline-block con overflow ≠ visible baja su línea base. */
+  .hero-tag :global(.tag-m) { display: inline-block; vertical-align: top; overflow: clip; padding: .2em .12em .24em; margin: -.2em -.12em -.24em; }
+  .hero-tag :global(.tag-w) { display: inline-block; }
+  .hero-acts { grid-area: acts; justify-self: end; display: flex; align-items: center; gap: 28px; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .75em;
+    min-height: 52px; padding: 0 1.7rem;
+    font: 600 .75rem/1 var(--f-sans); letter-spacing: .15em; text-transform: uppercase;
+    text-decoration: none; white-space: nowrap;
+    border: 1px solid transparent; border-radius: 0; cursor: pointer;
+    transition: background-color .3s ease, color .3s ease, border-color .3s ease, transform .16s var(--ease-out);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn svg { width: 16px; height: 16px; flex: 0 0 auto; }
+  .btn--gold { background: var(--gold); color: var(--night); }
+  @media (hover: hover) and (pointer: fine) { .btn--gold:hover { background: var(--gold-hi); } }
+  .btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+  .cue-line { position: relative; width: 1px; height: 42px; background: rgba(246, 243, 236, .2); overflow: hidden; }
+  .cue-line::after { content: ""; position: absolute; left: 0; top: 0; width: 1px; height: 16px; background: linear-gradient(180deg, rgba(221, 181, 108, 0), var(--gold)); animation: gh-cue 2.4s cubic-bezier(.4, 0, .2, 1) infinite; }
+  @keyframes gh-cue { 0% { transform: translateY(-100%); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(300%); opacity: 0; } }
+  @media (max-width: 760px) {
+    .hero-foot-row { grid-template-columns: 1fr; grid-template-areas: "tag" "acts"; justify-items: center; text-align: center; row-gap: 26px; }
+    .hero-tag { font-size: clamp(2rem, 9vw, 2.8rem); }
+    .hero-acts { justify-self: stretch; flex-direction: column; gap: 4px; }
+    .hero-acts .btn { width: 100%; }
+  }
+
+  .hero-darken { position: absolute; inset: 0; z-index: 6; pointer-events: none; background: var(--abyss); opacity: 0; }
+
+  /* ---- La puerta ----
+     Una sola capa morada troquelada con el diamante. El troquel es un clip-path estático (el
+     script lo calcula solo al cambiar el tamaño); el viaje es exclusivamente transform. */
+  .enter-cover, .door-fill, .enter-hint, .cover-probe { display: none; }
+  :global(.js-cover) .enter-cover, :global(.js-cover) .door-fill, :global(.js-cover) .cover-probe { display: block; }
+  :global(.js-cover) .enter-hint { display: flex; }
+  :global(.js-cover) .enter-runway { height: 85svh; }      /* pista: 100svh de hero + 85svh */
+  .cover-probe {
+    position: absolute; visibility: hidden; pointer-events: none;
+    left: calc(50% - var(--D) / 2); top: var(--dt); width: var(--D); height: var(--DH);
+  }
+  /* La puerta y su fondo de carga sobresalen 2 px por cada lado: el borde de .hero-sticky los
+     recorta a píxel exacto y ningún canto antialiasado queda en pantalla. */
+  .enter-cover {
+    position: absolute; inset: -2px; z-index: 20; pointer-events: none;
+    background: var(--door-bg);
+    transform: translate3d(0, 0, 0);
+    /* Capa permanente: alternar will-change durante el scroll re-rasterizaba una capa ampliada ~50×. */
+    will-change: transform; backface-visibility: hidden;
+    contain: strict;
+  }
+  /* Fondo de carga: el mismo morado, sin troquel, debajo de la puerta (sin halo en el canto). */
+  .door-fill { position: absolute; inset: -2px; z-index: 19; pointer-events: none; background: var(--door-bg); }
+  .enter-hint {
+    position: absolute; left: 50%; bottom: clamp(24px, 4.6vh, 46px); z-index: 23; translate: -50% 0;
+    flex-direction: column; align-items: center; gap: 12px;
+    color: rgba(246, 243, 236, .7); pointer-events: none;
+    font-weight: 500; font-size: .625rem; letter-spacing: .34em; text-transform: uppercase;
+  }
+  .enter-hint .cue-line { height: 34px; }
+  @media (max-height: 700px) { .enter-hint .cue-line { display: none; } }
+  .enter-runway { position: relative; height: 0; pointer-events: none; }
+
+  /* La composición del hero espera a que la puerta se abra (el script la descubre). */
+  :global(.js-cover) .hero-foot-row { opacity: 0; will-change: opacity; }
+  :global(.js-cover) .enter-hint { will-change: opacity; }
+
+  /* -- Entrada al cargar (una sola vez, ~2 s): el diamante se abre → marca → indicación -- */
+  :global(.js-cover) .door-fill { animation: gh-fill-off 1.4s var(--ease-out) .35s forwards; }
+  @keyframes gh-fill-off { to { opacity: 0; visibility: hidden; } }
+  /* backwards, no both: al terminar, la animación se suelta del compositor. Con both quedaba
+     activa para siempre y Chrome mantenía superficies de render extra → destello del diamante. */
+  :global(.js-cover) .lockup .wordmark { animation: gh-rise 1s var(--ease-out) .6s backwards; }
+  :global(.js-cover) .lockup .kind { animation: gh-rise 1s var(--ease-out) .75s backwards; }
+  @keyframes gh-rise { from { opacity: 0; translate: 0 10px; } }
+  :global(.js-cover) .enter-hint > span { animation: gh-hint-in .9s var(--ease-out) 1.6s both; }
+  :global(.js-cover) .enter-hint > span + span { animation-delay: 1.68s; }
+  @keyframes gh-hint-in { from { opacity: 0; translate: 0 8px; } }
+
+  :global(.js-cover) .hero-darken { will-change: opacity; }
+  /* Salida de la marca: UNA sola capa compuesta (.lockup); lo de dentro se mueve con transform
+     2D y opacidad SIN capas propias. Ningún filter ni visibility por cuadro. */
+  :global(.js-cover) .lockup { will-change: transform, opacity; }
+  /* .004 ≈ 1/255: invisible, pero obliga a pintar el desenfoque ya al cargar (precalentado). */
+  :global(.js-cover) .wm-g { opacity: .004; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero:global(.no-video) .hero-poster img, .cue-line::after { animation: none; }
+    :global(.js-cover) .lockup .wordmark, :global(.js-cover) .lockup .kind, :global(.js-cover) .enter-hint > span { animation: none; }
+    .btn { transition-property: opacity, background-color, color, border-color; }
+    .btn:active { transform: none; }
+  }
+</style>
+
+<script>
+  /* Portada, hero y nav: una sola línea de tiempo ligada al scroll.
+     Fuente de verdad única: la posición de scroll. Un seguidor críticamente amortiguado en cascada
+     (dos etapas de ω 22) funde los saltos de la rueda en un gesto continuo sin cambiar el destino:
+     al parar, en ~0,5 s el valor dibujado es exactamente scrollY. Todo lo visible es función pura
+     de ese único valor, render(s): subir es bajar al revés, cuadro por cuadro.
+     · Ninguno de estos elementos tiene transición CSS (lucharía con el valor de cada cuadro).
+     · visibility e inert solo cambian en los extremos (opacidad 0).
+     · Por cuadro solo transform y opacity.
+     El fondo negro y el contraste de la nav NO son de esta línea de tiempo: los lleva el script
+     original de HeroNav (bandas [data-navtone]). Aquí solo su entrada (baja / sube). */
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- Zonas: message match con el anuncio (?zona=altamira) ----------
+  const ZONAS: Record<string, string> = {
+    'altamira': 'Altamira', 'la-castellana': 'La Castellana', 'los-palos-grandes': 'Los Palos Grandes',
+    'sebucan': 'Sebucán', 'las-mercedes': 'Las Mercedes', 'chuao': 'Chuao', 'el-bosque': 'El Bosque',
+    'los-ruices': 'Los Ruices', 'palo-verde': 'Palo Verde', 'la-trinidad': 'La Trinidad',
+    'colinas-de-bello-monte': 'Colinas de Bello Monte', 'sorocaima': 'Sorocaima',
+    'la-candelaria': 'La Candelaria', 'los-dos-caminos': 'Los Dos Caminos',
+  };
+  const zona = ZONAS[new URLSearchParams(location.search).get('zona') || ''] || null;
+  const place = document.querySelector<HTMLElement>('[data-zone-place]');
+  if (zona && place) place.textContent = `Tu patrimonio en ${zona},`;
+  // WhatsApp del hero con mensaje prellenado (y la zona del anuncio, si la hay).
+  const waBtn = document.querySelector<HTMLAnchorElement>('[data-wa-hero]');
+  if (waBtn) {
+    const t = zona ? `Hola, vengo de la web de Grupo Glam y busco un inmueble en ${zona}.` : 'Hola, vengo de la web de Grupo Glam y quiero hablar con un asesor.';
+    waBtn.href = `https://wa.me/584122398253?text=${encodeURIComponent(t)}`;
+  }
+
+  // ---------- Vídeo del hero: tras la carga, solo si conviene ----------
+  const hero = document.querySelector<HTMLElement>('.hero');
+  const video = document.querySelector<HTMLVideoElement>('.hero-video');
+  const conn = (navigator as any).connection || {};
+  const lightNet = conn.saveData || /(^|-)2g|3g/.test(conn.effectiveType || '');
+  if (video && hero && matchMedia('(min-width: 881px)').matches && !lightNet && !reduce) {
+    /* Cadencia del vídeo. El archivo va a 50 c/s; en una pantalla de 144 Hz eso son 2,88 refrescos
+       por cuadro y el paneo da un tirón ~6 veces por segundo. Se mide el refresco real y se ajusta
+       la velocidad para que cada cuadro dure un número entero de refrescos (144 Hz → 0,96×;
+       60 y 120 Hz → 1,2×; 165 Hz → 1,1×). Fuera de 0,8-1,25× no se toca. Si se cambia el vídeo
+       por otro con otra cadencia, actualizar SRC_FPS. */
+    const SRC_FPS = 50;
+    const syncCadence = () => {
+      const ts: number[] = [];
+      const step = (t: number) => {
+        ts.push(t);
+        if (ts.length < 61) { requestAnimationFrame(step); return; }
+        // Periodo = tiempo total / refrescos transcurridos (Chrome redondea los tiempos a 0,1 ms).
+        const d = ts.slice(1).map((x, i) => x - ts[i]);
+        const med = [...d].sort((a, b) => a - b)[d.length >> 1];
+        const beats = d.reduce((n, x) => n + Math.max(1, Math.round(x / med)), 0);
+        const hz = 1000 * beats / (ts[ts.length - 1] - ts[0]);
+        let best = 1, off = Infinity;
+        for (const n of [Math.floor(hz / SRC_FPS), Math.ceil(hz / SRC_FPS)]) {
+          const r = n >= 1 ? hz / (n * SRC_FPS) : 0;
+          if (r >= .8 && r <= 1.25 && Math.abs(r - 1) < off) { best = r; off = Math.abs(r - 1); }
+        }
+        video.defaultPlaybackRate = best; video.playbackRate = best;
+      };
+      requestAnimationFrame(step);
+    };
+    const attach = () => {
+      ([[video.dataset.mp4, 'video/mp4'], [video.dataset.webm, 'video/webm']] as const).forEach(([src, type]) => {
+        if (!src) return;
+        const s = document.createElement('source'); s.src = src; s.type = type; video.appendChild(s);
+      });
+      video.preload = 'auto'; video.load();
+      video.addEventListener('playing', () => { video.classList.add('is-playing'); hero.classList.remove('no-video'); syncCadence(); }, { once: true });
+      video.play().catch(() => {});
+    };
+    // Al cambiar de pantalla (otro refresco) o volver a la pestaña, se mide de nuevo.
+    const scr = window.screen as any;
+    if (scr && scr.addEventListener) scr.addEventListener('change', () => { if (video.classList.contains('is-playing')) syncCadence(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && video.classList.contains('is-playing')) syncCadence(); });
+    const idle = (window as any).requestIdleCallback || ((fn: () => void) => setTimeout(fn, 400));
+    if (document.readyState === 'complete') idle(attach); else addEventListener('load', () => idle(attach), { once: true });
+  }
+
+  // ---------- Portada: la línea de tiempo ----------
+  const nav = document.querySelector<HTMLElement>('.heronav--hero');
+  const sticky = document.querySelector<HTMLElement>('.hero-sticky');
+  const cover = document.querySelector<HTMLElement>('.enter-cover');
+  const runway = document.querySelector<HTMLElement>('.enter-runway');
+  const sheet = document.querySelector<HTMLElement>('.scroll-over');
+  const coverOn = document.documentElement.classList.contains('js-cover') && sticky && cover && runway && sheet && hero;
+
+  if (coverOn) {
+    // Escritura con memoria: el estilo solo se toca si el valor cambió (sin trabajo ocioso).
+    const memo = new WeakMap<HTMLElement, Record<string, string>>();
+    const put = (el: HTMLElement | null, prop: string, val: string) => {
+      if (!el) return;
+      let m = memo.get(el); if (!m) memo.set(el, (m = {}));
+      if (m[prop] !== val) { m[prop] = val; (el.style as any)[prop] = val; }
+    };
+    const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+    const ramp = (v: number, a: number, b: number) => clamp((v - a) / (b - a));
+    const easeOut = (t: number) => 1 - Math.pow(1 - t, 1.6);
+
+    const fill = sticky.querySelector<HTMLElement>('.door-fill');
+    const hint = sticky.querySelector<HTMLElement>('.enter-hint')!;
+    const probe = sticky.querySelector<HTMLElement>('.cover-probe')!;
+    const row = sticky.querySelector<HTMLElement>('.hero-foot-row')!;
+    const media = sticky.querySelector<HTMLElement>('.hero-media')!;
+    const acts = row.querySelector<HTMLElement>('.hero-acts')!;
+    const darken = sticky.querySelector<HTMLElement>('.hero-darken')!;
+    const lockup = sticky.querySelector<HTMLElement>('.lockup')!;
+    const wmA = lockup.querySelector<HTMLElement>('.wm-a')!, wmB = lockup.querySelector<HTMLElement>('.wm-b')!;
+    const sharp = Array.from(lockup.querySelectorAll<HTMLElement>('.wm-s')), ghost = Array.from(lockup.querySelectorAll<HTMLElement>('.wm-g'));
+    const kindIn = lockup.querySelector<HTMLElement>('.kind-in')!;
+    const [ruleL, ruleR] = Array.from(kindIn.querySelectorAll<HTMLElement>('i'));
+
+    // Titular en palabras para el revelado. Cada palabra va en su máscara (.tag-m > .tag-w). El
+    // texto completo queda en un sr-only (los lectores leen la frase entera, no palabra a
+    // palabra). Se hace después del ajuste por ?zona=.
+    const tagEl = row.querySelector<HTMLElement>('.hero-tag')!;
+    const words: HTMLElement[] = [];
+    {
+      const sr = document.createElement('span'); sr.className = 'sr-only';
+      sr.textContent = (tagEl.textContent || '').replace(/\s+/g, ' ').trim();
+      const vis = document.createElement('span'); vis.className = 'tag-v'; vis.setAttribute('aria-hidden', 'true');
+      for (const line of Array.from(tagEl.children)) {
+        const ln = document.createElement('span');
+        (line.textContent || '').trim().split(/\s+/).forEach((txt, i) => {
+          if (i) ln.append(' ');
+          const m = document.createElement('span'); m.className = 'tag-m';
+          const w = document.createElement('span'); w.className = 'tag-w'; w.textContent = txt;
+          m.append(w); ln.append(m); words.push(w);
+        });
+        vis.append(ln);
+      }
+      tagEl.replaceChildren(sr, vis);
+    }
+
+    // El diamante de marca (viewBox 350 × 375): el mismo redibujo exacto del preview.
+    const GG = 'M72.84 0.62L6.56 66.9L44.53 113.16L66.24 91.45L47.75 68.93L85.49 31.18L263.32 31.18L301.06 68.92L174.4 223.22L105.48 139.25L89.8 139.25L76.7 152.35L174.41 271.38L342.25 66.9L275.97 0.62ZM73.15 98.69L6.56 165.28L174.41 369.76L342.25 165.28L304.96 127.99L285.48 151.72L301.06 167.3L174.4 321.6L47.75 167.3L85.81 129.24L238.66 129.24L263.74 98.69Z';
+    const OX = 174, OY = 241.8, R = 19;      // punto de entrada y radio inscrito del trazo (u)
+    const ZOOM = 0.78;                       // tramo de la pista que dura el viaje
+    const LN_FAR = Math.log(1.12);           // escala final del plano lejano (la ciudad)
+    const OMEGA = 22;                        // seguidor en cascada: 2 etapas de ≈ 45 ms
+    // Marca: solo traslaciones, NUNCA scale() (titilan los trazos finos de Montserrat 300).
+    const MARK_DRIFT = .9;                   // descenso del nombre (em)
+    const MARK_SPREAD = .42;                 // cada palabra se aparta este tanto de su cuerpo (em)
+    // Tramos de la línea de tiempo, en fracción de la pista (p = s / alto de la pista).
+    const T = {
+      hint: [0, .06],
+      mark: [0, ZOOM * .5],                  // la marca se va a mitad del viaje
+      kind: [0, ZOOM * .34],                 // el rótulo, secundario, antes
+      tag: [ZOOM * .96, 1],                  // revelado del titular, antes de que suba la lámina
+      nav: [ZOOM * .86, ZOOM * 1.02],
+    };
+
+    let lnEnd = 1, runH = 1, sheetTop = 1, viewH = 1, geo = '', wmPx = 32;
+    let target = scrollY, s1 = scrollY, v1 = 0, s = scrollY, v = 0, last = 0, raf = 0;
+    let vidCovered: boolean | null = null;
+
+    const measure = () => {
+      runH = Math.max(1, runway.offsetHeight);
+      viewH = document.documentElement.clientHeight;
+      sheetTop = sheet.getBoundingClientRect().top + scrollY;   // donde empieza la lámina
+      const W = sticky.clientWidth, H = sticky.clientHeight;
+      const r = probe.getBoundingClientRect(), st = sticky.getBoundingClientRect();
+      const k = r.width / 350, L = r.left - st.left, Tp = r.top - st.top;
+      const key = [W, H, k.toFixed(4), L.toFixed(1), Tp.toFixed(1)].join();
+      if (key === geo) return;               // la barra del navegador no cambia la geometría
+      geo = key;
+      // La puerta sobresale del hero (inset negativo): sus coordenadas locales van desplazadas.
+      const ox = -cover.offsetLeft, oy = -cover.offsetTop, CW = cover.offsetWidth, CH = cover.offsetHeight;
+      let i = 0;
+      const logo = GG.replace(/-?\d*\.?\d+/g, (n) => (i++ % 2 === 0 ? ox + L + +n * k : oy + Tp + +n * k).toFixed(2));
+      cover.style.clipPath = `path(evenodd, "M0 0H${CW}V${CH}H0Z${logo}")`;
+      const AX = L + OX * k, AY = Tp + OY * k;
+      cover.style.transformOrigin = `${(ox + AX).toFixed(2)}px ${(oy + AY).toFixed(2)}px`;
+      media.style.transformOrigin = `${AX.toFixed(2)}px ${AY.toFixed(2)}px`;   // mismo punto de fuga
+      const far = Math.max(Math.hypot(AX, AY), Math.hypot(W - AX, AY), Math.hypot(AX, H - AY), Math.hypot(W - AX, H - AY));
+      lnEnd = Math.log((far / (R * k)) * 1.08);   // a esta escala el trazo cubre toda la pantalla
+      wmPx = parseFloat(getComputedStyle(wmA).fontSize) || 32;
+      [cover, media, lockup, wmA, wmB, kindIn].forEach((el) => memo.delete(el));
+    };
+
+    const render = () => {
+      const p = s / runH;
+      const z = ramp(p, 0, ZOOM);
+      if (reduce) {
+        put(cover, 'opacity', (1 - ramp(p, 0, ZOOM * .7)).toFixed(4));   // sin viaje: solo se funde
+      } else {
+        const e = easeOut(z);
+        put(cover, 'transform', `translate3d(0, 0, 0) scale(${Math.exp(lnEnd * e).toFixed(5)})`);
+        put(media, 'transform', `translate3d(0, 0, 0) scale(${Math.exp(LN_FAR * e).toFixed(5)})`);
+      }
+      put(hint, 'opacity', (1 - ramp(p, T.hint[0], T.hint[1])).toFixed(4));
+
+      // Marca: la cámara pasa a través de ella. El movimiento arranca con la puerta (easeOut); la
+      // opacidad sostiene el nombre legible y lo suelta en la segunda mitad (smoothstep); el
+      // desenfoque (cruce nítida → gemelo) llega tarde (m^1,6). Precalentado: en reposo cada
+      // pieza ya lleva su operación con un valor imperceptible (0,01 px, 1,001, 0,999).
+      const m = ramp(p, T.mark[0], T.mark[1]);
+      const kd = ramp(p, T.kind[0], T.kind[1]);
+      const fade = (t: number) => 1 - t * t * (3 - 2 * t);
+      put(lockup, 'opacity', fade(m).toFixed(4));
+      put(kindIn, 'opacity', Math.min(.999, fade(kd)).toFixed(4));
+      if (!reduce) {
+        const mv = easeOut(m), kv = easeOut(kd), bl = Math.pow(m, 1.6);
+        put(lockup, 'transform', `translate3d(0, ${(MARK_DRIFT * wmPx * mv).toFixed(2)}px, 0)`);
+        sharp.forEach((el) => put(el, 'opacity', Math.min(.999, 1 - bl).toFixed(4)));
+        ghost.forEach((el) => put(el, 'opacity', clamp(bl * 1.5, .004).toFixed(4)));
+        const dx = Math.max(.01, MARK_SPREAD * wmPx * Math.pow(mv, 1.25)).toFixed(3);
+        put(wmA, 'transform', `translate(-${dx}px, 0)`);     // 2D: los hijos no llevan capa propia
+        put(wmB, 'transform', `translate(${dx}px, 0)`);
+        put(kindIn, 'transform', `translate(0, ${Math.max(.01, wmPx * .32 * kv).toFixed(3)}px)`);
+        const sx = (1 + Math.max(.001, 1.8 * kv)).toFixed(4);
+        put(ruleL, 'transform', `scaleX(${sx})`);
+        put(ruleR, 'transform', `scaleX(${sx})`);
+      }
+
+      // Revelado del titular: la fila se enciende en el 2 % inicial (palabras aún bajo su
+      // máscara); cada palabra sube 1,3 em con un ease-out quíntico, escalonada con retrasos que
+      // se acortan (una ola); el botón llega en la segunda mitad. Precalentado antes del tramo.
+      const q = ramp(p, T.tag[0], T.tag[1]);
+      put(row, 'opacity', ramp(q, 0, .02).toFixed(4));
+      const N = words.length, D = .46, RISE = 1.3;
+      const quint = (t: number) => 1 - Math.pow(1 - t, 5);
+      words.forEach((w, i) => {
+        if (p < T.tag[0]) { put(w, 'opacity', '0.004'); put(w, 'transform', 'translate(0, 0.0005em)'); return; }
+        const d = (1 - D) * (1 - Math.pow(1 - i / Math.max(1, N - 1), 1.35));
+        const t = clamp((q - d) / D);
+        put(w, 'opacity', Math.min(.999, 1 - Math.pow(1 - t, 3)).toFixed(4));
+        put(w, 'transform', reduce ? 'none' : `translate(0, ${Math.max(.0005, RISE * (1 - quint(t))).toFixed(4)}em)`);
+      });
+      put(acts, 'opacity', (p < T.tag[0] ? .004 : clamp((q - .55) / .4, .004, .999)).toFixed(4));
+
+      // Nav: baja con el hero abierto y sube al volver a la puerta. visibility/inert solo en el
+      // extremo (opacidad 0). Su fondo negro y su contraste los lleva el script de HeroNav.
+      if (nav) {
+        const n = ramp(p, T.nav[0], T.nav[1]);
+        put(nav, 'opacity', n.toFixed(4));
+        put(nav, 'transform', reduce ? 'none' : `translate3d(0, ${(-100 * (1 - easeOut(n))).toFixed(3)}%, 0)`);
+        const shown = n > 0;
+        put(nav, 'visibility', shown ? 'visible' : 'hidden');
+        if (nav.inert === shown) nav.inert = !shown;
+      }
+
+      // Lámina: mientras sube, el hero se oscurece.
+      const dk = ramp(s, sheetTop - viewH, sheetTop - viewH + .85 * (viewH + 1));
+      put(darken, 'opacity', (.5 * dk).toFixed(4));
+
+      // Vídeo: en pausa solo mientras la lámina tapa el hero por completo.
+      if (video && video.classList.contains('is-playing')) {
+        const covered = s >= sheetTop;
+        if (covered !== vidCovered) { vidCovered = covered; covered ? video.pause() : video.play().catch(() => {}); }
+      }
+    };
+
+    /* Seguidor críticamente amortiguado EN CASCADA (dos etapas; solución exacta, independiente de
+       los fps): funde las muescas de la rueda en un solo gesto, sin rebote ni cola. */
+    const follow = (x: number, vx: number, to: number, dt: number): [number, number] => {
+      const dd = x - to, e = Math.exp(-OMEGA * dt), c = vx + OMEGA * dd;
+      return [to + (dd + c * dt) * e, (vx - OMEGA * c * dt) * e];
+    };
+    const tick = (now: number) => {
+      raf = 0;
+      const dt = (last ? Math.min(50, now - last) : 16.667) / 1000; last = now;
+      if (reduce) { s1 = s = target; v1 = v = 0; }
+      else {
+        [s1, v1] = follow(s1, v1, target, dt);
+        [s, v] = follow(s, v, s1, dt);
+        if (Math.abs(s - target) < .5 && Math.abs(s1 - target) < .5 && Math.abs(v) < 30 && Math.abs(v1) < 30) { s1 = s = target; v1 = v = 0; }
+      }
+      render();
+      if (s !== target) raf = requestAnimationFrame(tick); else last = 0;
+    };
+    const onScroll = () => {
+      target = scrollY;
+      // Si se empieza a bajar durante la entrada, el fondo de carga se retira más rápido.
+      if (target > 0 && fill) fill.getAnimations().forEach((a) => { if (a.playState === 'running' && a.playbackRate < 4) a.updatePlaybackRate(4); });
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+
+    measure(); render();
+    addEventListener('scroll', onScroll, { passive: true });
+    addEventListener('resize', () => { measure(); if (nav) memo.delete(nav); onScroll(); }, { passive: true });
+    // Las fuentes cambian el tamaño del nombre: volver a medir cuando terminen de cargar.
+    document.fonts?.ready.then(() => { geo = ''; measure(); render(); });
+    // Teclado: si el foco entra al hero con la puerta cerrada, se abre.
+    hero.addEventListener('focusin', () => {
+      if (target < runH * ZOOM * 1.1) scrollTo({ top: Math.ceil(runH * ZOOM * 1.2), behavior: reduce ? 'auto' : 'smooth' });
+    });
+  }
+</script>

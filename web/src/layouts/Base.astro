@@ -37,6 +37,9 @@ const {
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="theme-color" content="#0B0A11" />
+    <!-- Hueco para lo que una página necesite en <head> antes del primer pintado (la home:
+         la clase js-cover de la portada y la precarga del póster del hero). -->
+    <slot name="head" />
   </head>
   <body class="min-h-screen flex flex-col">
     {showHeader && <HeroNav variant="solid" scrollReveal={headerScrollReveal} />}

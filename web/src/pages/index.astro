@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import HeroNav from '../components/HeroNav.astro';
-import Hero from '../components/Hero.astro';
+import HeroCover from '../components/HeroCover.astro';
 import FeaturedPropertyCard from '../components/FeaturedPropertyCard.astro';
 import ContenidoComplementario from '../components/ContenidoComplementario.astro';
 import Testimonios from '../components/Testimonios.astro';
@@ -34,39 +34,53 @@ const aliados = [
   { name: 'Horizonte Group', src: '/aliados/horizonte.png', w: 3998, h: 680, href: 'https://horizontegroupmgta.com/' },
   { name: 'T3 Advisors', src: '/aliados/t3.png', w: 413, h: 326, href: 'https://www.t3-advisors.com/es' },
 ];
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const posterSet = [828, 1280, 1920].map((w) => `${base}hero/hero-poster-${w}.avif ${w}w`).join(', ');
 ---
 <Base showHeader={false}>
-  <!-- reveal-root aloja el timeline "--cover" (declarado por el centinela) y lo hace
-       visible a la navbar fija y al velo de oscurecido vía timeline-scope. -->
+  <Fragment slot="head">
+    <!-- La portada animada solo existe con JavaScript; sin él, el hero se ve directo y la nav,
+         fija. La clase va antes del primer pintado para que nunca se vea el hero sin la puerta. -->
+    <script is:inline>document.documentElement.classList.add('js-cover');</script>
+    <link rel="preload" as="image" type="image/avif" imagesrcset={posterSet} imagesizes="(max-aspect-ratio: 16/9) 178vh, 100vw" fetchpriority="high" />
+  </Fragment>
+
   <div class="reveal-root">
-    <!-- Navbar fija por encima de todo; transiciona de color al cubrirse el hero -->
+    <!-- Navbar única de la web (variante hero): baja cuando la portada se abre. -->
     <HeroNav />
 
-    <!-- El hero queda fijo detrás; el contenido (.scroll-over) sube por encima al deslizar -->
-    <div class="hero-sticky" data-navtone="dark">
-      <Hero />
-      <!-- Velo que oscurece el hero a medida que lo cubren (scroll-driven, sin JS) -->
-      <div class="hero-darken" aria-hidden="true"></div>
-      <!-- Cortina de entrada (estilo weahomes "Scroll & Enter"): cubre el hero al cargar
-           con el mismo degradado + el logo centrado, y se disuelve al deslizar revelando
-           el vídeo vivo detrás. Solo el logo, sin texto. Decorativa (la navbar va encima). -->
-      <div class="enter-cover" aria-hidden="true"></div>
-    </div>
-
-    <!-- Pista de scroll de la cortina: da distancia para que la entrada se disuelva por
-         completo (y respire un instante) ANTES de que el contenido empiece a subir.
-         El centinela de 1px declara el view-timeline --enter que scrubbea la disolución. -->
-    <div class="enter-runway" aria-hidden="true">
-      <div class="enter-sentinel"></div>
-    </div>
+    <!-- Portada + hero (rediseño): la puerta con el diamante, el viaje de la cámara, el titular.
+         Queda fijo detrás; el contenido (.scroll-over) sube por encima al deslizar. -->
+    <HeroCover />
 
     <div class="scroll-over" data-navtone="light">
-    <!-- Centinela de 1px: su recorrido por el viewport (view-timeline --cover) mide
-         exactamente cuánto ha subido la lámina sobre el hero. -->
-    <div class="reveal-sentinel" aria-hidden="true"></div>
+
+    <!-- Aliados comerciales · muro de logos monocromo sobre lino. -->
+    <section class="aliados bg-[var(--color-lino)] overflow-x-clip">
+      <div class="aliados-wrap max-w-[1280px] mx-auto px-5 md:px-6">
+        <ul class="aliados-grid">
+          {aliados.map((a) => (
+            <li class="aliados-item">
+              <a href={a.href} target="_blank" rel="noopener" class="aliados-link" aria-label={a.name}>
+                <img
+                  src={a.src}
+                  width={a.w}
+                  height={a.h}
+                  alt={a.name}
+                  loading="lazy"
+                  decoding="async"
+                  class="aliados-logo"
+                />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
 
     <!-- Destacados · §9.1 -->
-    <section class="destacados max-w-[1920px] mx-auto px-5 md:px-6 pt-20 md:pt-32 pb-12 md:pb-20">
+    <section class="destacados max-w-[1920px] mx-auto px-5 md:px-6 pt-14 md:pt-22 pb-12 md:pb-20">
       <div class="destacados-head mb-10 md:mb-14">
         <h2 class="destacados-title">Inmuebles destacados</h2>
         <a href="/propiedades" class="destacados-cta">Todas las propiedades</a>
@@ -91,29 +105,6 @@ const aliados = [
 
     <!-- Contenido complementario -->
     <ContenidoComplementario />
-
-    <!-- Aliados comerciales · muro de logos monocromo sobre lino. -->
-    <section class="aliados bg-[var(--color-lino)] pb-12 md:pb-16 overflow-x-clip">
-      <div class="aliados-wrap max-w-[1280px] mx-auto px-5 md:px-6">
-        <ul class="aliados-grid">
-          {aliados.map((a) => (
-            <li class="aliados-item">
-              <a href={a.href} target="_blank" rel="noopener" class="aliados-link" aria-label={a.name}>
-                <img
-                  src={a.src}
-                  width={a.w}
-                  height={a.h}
-                  alt={a.name}
-                  loading="lazy"
-                  decoding="async"
-                  class="aliados-logo"
-                />
-              </a>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
 
     <!-- Testimonios · misma lámina de lino que Aliados, prueba social + reputación Google. -->
     <Testimonios />
@@ -221,12 +212,15 @@ const aliados = [
   .destacados-cta:focus-visible { outline: 2px solid #C9A46A; outline-offset: 3px; }
 
   /* ---- Aliados comerciales · muro de logos monocromo (tinta) sobre lino ---- */
-  /* Hairline dorada superior: calcada de la inferior (el border-top de Testimonios en
-     .tst-wrap). Mismo filete bronce 22% y mismo ancho de 1280 centrado → por eso va en el
-     contenedor interno, no en la sección a sangre (ahí salía a todo el viewport). */
+  /* Hairline dorada: calcada de la de Testimonios (el border-top de .tst-wrap). Mismo filete
+     bronce 22% y mismo ancho de 1280 centrado → por eso va en el contenedor interno, no en la
+     sección a sangre (ahí salía a todo el viewport).
+     Aliados es lo primero de la lámina (entre el hero y Destacados): el filete separa de lo que
+     viene DEBAJO. Arriba caía justo en el borde de la lámina, como una costura sobre el hero.
+     Misma distancia filete ↔ logos que antes (48-64 px) a ambos lados. */
   .aliados-wrap {
-    border-top: 1px solid color-mix(in srgb, var(--color-bronce) 22%, transparent);
-    padding-top: clamp(48px, 6vw, 64px);
+    border-bottom: 1px solid color-mix(in srgb, var(--color-bronce) 22%, transparent);
+    padding-block: clamp(48px, 6vw, 64px);
   }
   .aliados-title {
     font-family: 'Montserrat Variable', 'Montserrat', system-ui, sans-serif;
@@ -260,21 +254,30 @@ const aliados = [
     align-items: center;
     justify-content: center;
     opacity: .68;
-    /* Solo opacity + transform (GPU). Curva ease-out fuerte para un realce con punch. */
-    transition: opacity 250ms ease, transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+    /* Solo opacity + transform (GPU). Esta es la transición de SALIDA (al quitar el cursor):
+       más corta que la de entrada (la define :hover), para que el logo vuelva con agilidad. */
+    transition: opacity 220ms cubic-bezier(0.23, 1, 0.32, 1), transform 260ms cubic-bezier(0.23, 1, 0.32, 1);
   }
   .aliados-link:hover,
   .aliados-link:focus-visible { opacity: 1; }
-  /* Realce al pasar el cursor: el logo cobra vida y crece ligeramente. Gated a punteros
-     finos para que un tap táctil no lo deje agrandado. :active da feedback de presión. */
+  /* Realce al pasar el cursor, gated a punteros finos (un tap táctil no lo deja agrandado).
+     Dos tonos solamente: el predeterminado (.68) y el oscuro del logo activo (1); los demás
+     se quedan en el predeterminado.
+     · el logo crece ×1,16 con una entrada larga y una ease-out fuerte (420 ms): se asienta
+       despacio, con peso, en vez de saltar;
+     · :active cede un punto (×1,11) como respuesta a la pulsación. */
   @media (hover: hover) and (pointer: fine) {
-    .aliados-link:hover { transform: scale(1.08); }
-    .aliados-link:active { transform: scale(1.03); }
+    .aliados-link:hover {
+      transform: scale(1.16);
+      transition: opacity 300ms cubic-bezier(0.23, 1, 0.32, 1), transform 420ms cubic-bezier(0.23, 1, 0.32, 1);
+    }
+    .aliados-link:active { transform: scale(1.11); transition-duration: 160ms; }
   }
   .aliados-link:focus-visible { outline: 2px solid var(--color-bronce); outline-offset: 6px; border-radius: 2px; }
-  /* Movimiento reducido: se conserva el cambio de opacidad, se quita el escalado. */
+  /* Movimiento reducido: se conserva el cambio de opacidad; se quita el escalado. */
   @media (prefers-reduced-motion: reduce) {
-    .aliados-link { transition: opacity 250ms ease; }
+    .aliados-link,
+    .aliados-link:hover { transition: opacity 220ms ease; }
     .aliados-link:hover,
     .aliados-link:active { transform: none; }
   }
@@ -288,137 +291,16 @@ const aliados = [
     object-fit: contain;
   }
 
-  /* Efecto "scroll-over" (estilo Sotheby's Realty): al deslizar, el contenido sube y se
-     posa SOBRE el hero, en vez de empujarlo. El hero queda fijo (sticky) detrás y la capa
-     de contenido, opaca y con z-index superior, lo va cubriendo. Puro layout, sin JS. */
-  .reveal-root { timeline-scope: --cover, --enter; }
-
-  .hero-sticky {
-    position: sticky;
-    top: 0;
-    z-index: 0;
-    /* Contiene la cortina de entrada: evita desbordamientos o residuos de la máscara. */
-    overflow: clip;
-  }
-
+  /* Efecto "scroll-over": al deslizar, el contenido sube y se posa SOBRE el hero, en vez de
+     empujarlo. El hero (HeroCover) queda fijo detrás y esta lámina, opaca y con z-index
+     superior, lo va cubriendo. El oscurecido del hero y la pausa del vídeo los lleva la línea
+     de tiempo de HeroCover (un solo reloj, sin view-timelines de CSS). */
   .scroll-over {
     position: relative;
     z-index: 1;
     background: var(--color-lino);
     /* Sombra superior sutil, tintada a la tinta de marca: sensación de "lámina" que se posa. */
     box-shadow: 0 -34px 60px -24px color-mix(in srgb, var(--color-tinta) 60%, transparent);
-  }
-
-  /* Centinela: declara el view-timeline que mide el avance de la cobertura.
-     1px con margen negativo para no alterar el layout. */
-  .reveal-sentinel {
-    view-timeline: --cover block;
-    height: 1px;
-    margin-bottom: -1px;
-  }
-
-  /* Velo de oscurecido sobre el hero, enganchado al MISMO recorrido de cobertura
-     (view-timeline --cover). Sube de 0 a 40% de forma proporcional a cuánto se ha
-     cubierto el hero → degradado suave, no un salto. Opacidad = válido con reduced-motion. */
-  .hero-darken {
-    position: absolute;
-    inset: 0;
-    z-index: 6;
-    pointer-events: none;
-    background: var(--color-tinta);
-    opacity: 0;
-  }
-  @keyframes gg-hero-darken {
-    from { opacity: 0; }
-    to   { opacity: 0.40; }
-  }
-  @supports (animation-timeline: view()) {
-    .hero-darken {
-      animation: gg-hero-darken linear both;
-      animation-timeline: --cover;
-      animation-range: cover 0% cover 85%;
-    }
-  }
-
-  /* ---- Cortina de entrada "Scroll & Enter" (replica de weahomes) ----
-     El hero queda fijo detrás. Esta cortina usa el MISMO degradado del hero + el logo
-     diamante centrado; al deslizar se disuelve (velo) mientras el logo crece y se apaga,
-     revelando el vídeo vivo. Puro scroll-timeline (sin JS) sobre transform/opacity →
-     compositado y fluido. Sin texto: solo el logo. */
-  .enter-cover {
-    position: absolute;
-    inset: 0;
-    z-index: 20;                 /* sobre el hero y el velo de oscurecido (6) */
-    display: none;               /* se activa solo con soporte de scroll-timeline (ver @supports) */
-    pointer-events: none;        /* decorativa: nunca intercepta; la navbar (z-50) va por encima */
-    background: radial-gradient(120% 90% at 50% 8%, #2A2037 0%, #1C1527 42%, #141019 100%);
-
-    /* Troquel de marca: el panel oscuro se recorta con la silueta del diamante para que el
-       hero (vídeo) se vea SOLO a través de los trazos del logo; el resto queda cubierto.
-       Dos capas de máscara → (rectángulo completo) XOR (logo) = "todo menos el logo".
-       La máscara es VECTORIAL (grupoglam-diamond-mask.svg, trazada del logo con potrace): al
-       crecer con mask-size se re-renderiza desde el vector → líneas rectas nítidas a cualquier
-       tamaño, sin escalonado ni fugas (el ráster de 384px escalonaba las diagonales al ampliar).
-       La capa de cobertura va a 100% 100% para tapar hasta el borde sin depender de `cover`. */
-    --enter-logo-size: clamp(280px, 38vw, 540px);
-    -webkit-mask-image: url('/brand/grupoglam-diamond-mask.svg'), linear-gradient(#000, #000);
-    -webkit-mask-repeat: no-repeat, no-repeat;
-    -webkit-mask-position: center, center;
-    -webkit-mask-size: var(--enter-logo-size) auto, 100% 100%;
-    -webkit-mask-composite: xor;
-    mask-image: url('/brand/grupoglam-diamond-mask.svg'), linear-gradient(#000, #000);
-    mask-repeat: no-repeat, no-repeat;
-    mask-position: center, center;
-    mask-size: var(--enter-logo-size) auto, 100% 100%;
-    mask-composite: exclude;
-  }
-
-  /* Pista transparente detrás del hero fijo: aporta la distancia de scroll de la entrada.
-     Sin soporte de scroll-timeline queda a 0 → no añade scroll muerto. */
-  .enter-runway { position: relative; height: 0; pointer-events: none; }
-  .enter-sentinel {
-    view-timeline: --enter block;
-    height: 1px;
-    margin-bottom: -1px;
-  }
-
-  /* Entrada por ZOOM (estilo weahomes): el panel troquelado se acerca (scale) y la silueta
-     del diamante crece hasta engullir la pantalla, revelando el hero a través de ella. La
-     silueta se mantiene durante todo el recorrido (es la máscara, solo escalada). La opacidad
-     únicamente se apaga en el tramo final para aterrizar limpio sobre el vídeo, sin bandas
-     oscuras residuales. Solo transform/opacity → compositado, fluido. */
-  /* Zoom por mask-size (NO transform): la máscara se re-renderiza nítida desde el origen a
-     cada tamaño en vez de magnificar un bitmap ya rasterizado (que era lo que pixelaba el
-     borde). La silueta crece hasta engullir la pantalla. */
-  @keyframes gg-enter-open {
-    to {
-      -webkit-mask-size: 2200px auto, 100% 100%;
-      mask-size: 2200px auto, 100% 100%;
-    }
-  }
-  /* Solo opacidad (sin visibility): visibility:hidden con fill both no revierte de forma
-     fiable en scroll-timeline y dejaba la cortina sin reaparecer al subir. */
-  @keyframes gg-enter-fade { to { opacity: 0; } }
-
-  @supports (animation-timeline: view()) {
-    .enter-cover {
-      display: block;                       /* activa la cortina troquelada */
-      animation: gg-enter-open linear both, gg-enter-fade linear both;
-      animation-timeline: --enter, --enter;
-      animation-range: cover 0% cover 40%, cover 28% cover 40%;  /* apertura rápida; apagado solo al tramo final */
-    }
-    /* Recorrido de la entrada: cover-zoom (0–40%) → vídeo limpio → reveal del texto (46–64%) →
-       respiro. El contenido (.scroll-over) empieza a subir a partir de esta altura (tras el reveal). */
-    .enter-runway { height: 70svh; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    /* Sin apertura: se conserva solo el desvanecido (opacidad = comprensión, sin movimiento). */
-    .enter-cover {
-      animation: gg-enter-fade linear both;
-      animation-timeline: --enter;
-      animation-range: cover 0% cover 40%;
-    }
   }
 
   /* ======================= Sección "Elige cómo empezar" ======================= */

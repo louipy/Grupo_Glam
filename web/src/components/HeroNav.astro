@@ -1,114 +1,100 @@
 ---
-// HeroNav · navbar de la home. Va FIJA por encima de todo (z-50) para que, cuando la
-// lámina de contenido claro sube y cubre el hero, los iconos y el logo transicionen a un
-// color oscuro que contrasta con ese fondo. El cambio se engancha al scroll con un
-// view-timeline (--cover) declarado por el centinela dentro de .scroll-over (ver index.astro).
-// Color/opacidad son transiciones válidas con prefers-reduced-motion (guía de Emil).
-// `variant`: 'hero' → navbar fija/transparente sobre el hero (timelines de scroll: la
-//               ENTRADA se revela por scroll junto al contenido del hero de la home).
-//            'overlay' → igual que 'hero' (fija/transparente + color adaptativo por scroll),
-//               pero SIEMPRE visible desde el inicio: para páginas con hero propio que no
-//               tienen la cortina/timeline "--enter" de la home (p. ej. detalle de propiedad).
-//            'solid' → navbar sticky con fondo oscuro para el RESTO de las páginas
-//               (sin hero detrás). Mismo aspecto y enlaces; solo cambia el fondo y el pin.
-//            'minimal' (prop aparte): SOLO en el detalle de propiedad. Oculta los enlaces
-//               de la derecha (queda solo el logo blanco sobre la foto). Al cubrirse por la
-//               lámina de contenido (is-on-light), el logo hace crossfade a un botón
-//               hamburguesa que abre un DRAWER lateral con esos mismos enlaces.
-interface Props { variant?: 'hero' | 'solid' | 'overlay'; minimal?: boolean; scrollReveal?: boolean }
-const { variant = 'hero', minimal = false, scrollReveal = false } = Astro.props;
+// HeroNav · navbar ÚNICA de toda la web (igual que el footer: una sola, en todas las páginas).
+//
+// Qué viene de dónde (decisión del cliente, dic-2026):
+//   · Enlaces, hamburguesa y menú lateral → los del rediseño (preview/home.html).
+//   · Logo → el diamante blanco de siempre (PNG de /brand) con el nombre GRUPOGLAM al lado.
+//   · Paso a fondo negro y contraste por secciones → los ORIGINALES: el script mira qué banda
+//     ([data-navtone]) queda bajo la nav y pone .is-on-light / .is-on-dark; sobre claro la nav
+//     toma fondo #0B0A11 con filete dorado (.4s), el logo hace crossfade al de marca, se desliza
+//     a la derecha y en su hueco aparece la hamburguesa. Sobre oscuro vuelve a transparente.
+//
+// `variant` solo dice CÓMO se coloca según la página (la nav es la misma en todas):
+//   'hero'    → home: fija y transparente sobre la portada. Oculta mientras la puerta está
+//               cerrada; baja cuando el hero se abre (lo conduce HeroCover.astro con la misma
+//               línea de tiempo de la portada).
+//   'overlay' → páginas con hero propio (Nosotros, detalle de propiedad): fija y transparente,
+//               visible desde el inicio, mismo contraste por secciones.
+//   'solid'   → resto de páginas: sticky con fondo oscuro.
+// `scrollReveal` (con 'solid'): al bajar, el logo se desliza y aparece la hamburguesa (Propiedades).
+interface Props { variant?: 'hero' | 'solid' | 'overlay'; scrollReveal?: boolean }
+const { variant = 'hero', scrollReveal = false } = Astro.props;
 
+// Enlaces del rediseño. Rutas de Astro: Inmuebles → catálogo, Vender → contacto (valoración).
 const links = [
-  { label: 'Propiedades', href: '/propiedades' },
+  { label: 'Inmuebles', href: '/propiedades' },
+  { label: 'Invertir', href: '/invertir-desde-el-extranjero' },
+  { label: 'Vender', href: '/contacto' },
   { label: 'Nosotros', href: '/nosotros' },
-  { label: 'Contáctanos', href: '/contacto' },
 ];
-// Enlaces del menú lateral (drawer): set ampliado y ÚNICO para toda la web. Incluye Inicio y,
-// entre Nosotros y Contáctanos, los dos servicios. (La navbar horizontal conserva su set corto.)
+// Menú lateral del rediseño (mismo orden y textos).
 const drawerLinks = [
-  { label: 'Inicio', href: '/' },
-  { label: 'Propiedades', href: '/propiedades' },
-  { label: 'Nosotros', href: '/nosotros' },
-  { label: 'Invierte desde el extranjero', href: '/invertir-desde-el-extranjero' },
+  { label: 'Inmuebles disponibles', href: '/propiedades' },
+  { label: 'Vender un inmueble', href: '/contacto' },
+  { label: 'Invertir desde el exterior', href: '/invertir-desde-el-extranjero' },
   { label: 'Plan de referidos', href: '/referidos' },
-  { label: 'Contáctanos', href: '/contacto' },
+  { label: 'Nosotros', href: '/nosotros' },
+  { label: 'Contacto', href: '/contacto' },
 ];
 const wa = 'https://wa.me/584122398253';
 const path = Astro.url.pathname;
 const isActive = (href: string) => path === href || path.startsWith(href + '/');
 ---
-<header class:list={['heronav', `heronav--${variant}`, minimal && 'heronav--minimal', scrollReveal && 'heronav--scroll-reveal']}>
+<header class:list={['heronav', `heronav--${variant}`, scrollReveal && 'heronav--scroll-reveal']}>
   <div class="heronav-inner">
-    {minimal ? (
-      <div class="heronav-morph">
-        <a href="/" class="heronav-logo gg-logo-link heronav-morph-logo" aria-label="Grupo Glam Inmobiliaria — inicio">
-          <img class="heronav-logo-img heronav-logo-colored" src="/brand/grupoglam-diamond-white.png" alt="Grupo Glam" width="384" height="410" />
-          <img class="heronav-logo-img heronav-logo-dark" src="/brand/grupoglam-diamond-dark.png" alt="" aria-hidden="true" width="384" height="410" />
-        </a>
-        <!-- Estado final (tras pasar la barra de specs): hamburguesa + logo negro a su derecha. -->
-        <div class="heronav-morph-bar">
-          <button id="gg-drawer-open" type="button" class="heronav-morph-burger" data-drawer-open aria-label="Abrir menú" aria-expanded="false" aria-controls="gg-drawer">
-            <span></span><span></span><span></span>
-          </button>
-          <a href="/" class="heronav-morph-mark gg-logo-link" aria-label="Grupo Glam Inmobiliaria — inicio">
-            <img class="heronav-morph-mark-img heronav-morph-mark--dark" src="/brand/grupoglam-diamond-dark.png" alt="Grupo Glam" width="384" height="410" />
-            <img class="heronav-morph-mark-img heronav-morph-mark--white" src="/brand/grupoglam-diamond-white.png" alt="" aria-hidden="true" width="384" height="410" />
-          </a>
-        </div>
-      </div>
-    ) : (
-      <Fragment>
-        <div class="heronav-left">
-          {(variant === 'hero' || scrollReveal) && (
-            <button id="gg-hero-drawer-open" type="button" class="heronav-hero-burger" data-drawer-open aria-label="Abrir menú" aria-expanded="false" aria-controls="gg-drawer">
-              <span></span><span></span><span></span>
-            </button>
-          )}
-          <a href="/" class="heronav-logo gg-logo-link" aria-label="Grupo Glam Inmobiliaria — inicio">
-            <img class="heronav-logo-img heronav-logo-colored" src="/brand/grupoglam-diamond-white.png" alt="Grupo Glam" width="384" height="410" />
-            <img class="heronav-logo-img heronav-logo-dark" src="/brand/grupoglam-diamond-dark.png" alt="" aria-hidden="true" width="384" height="410" />
-            <img class="heronav-logo-img heronav-logo-brand" src="/brand/grupoglam-diamond.png" alt="" aria-hidden="true" width="384" height="410" />
-          </a>
-        </div>
-
-        <nav class="heronav-links" aria-label="Principal">
-          {links.map((item) => (
-            <a href={item.href} class:list={['heronav-link', isActive(item.href) && 'is-active']} aria-current={isActive(item.href) ? 'page' : undefined}>{item.label}</a>
-          ))}
-          <a href={wa} target="_blank" rel="noopener" class="heronav-wa">WhatsApp</a>
-        </nav>
-
-        <button type="button" class="heronav-burger" data-drawer-open aria-label="Abrir menú" aria-expanded="false" aria-controls="gg-drawer">
+    <div class="heronav-left">
+      <!-- Hamburguesa de escritorio: aparece en el hueco del logo cuando la nav pasa a negro. -->
+      {(variant !== 'solid' || scrollReveal) && (
+        <button id="gg-hero-drawer-open" type="button" class="heronav-burger heronav-burger--desk" data-drawer-open aria-label="Abrir menú" aria-expanded="false" aria-controls="gg-drawer">
           <span></span><span></span><span></span>
         </button>
-      </Fragment>
-    )}
+      )}
+      <a href="/" class="heronav-logo gg-logo-link" aria-label="Grupo Glam Inmobiliaria, inicio">
+        <span class="heronav-mark">
+          <img class="heronav-logo-img heronav-logo-colored" src="/brand/grupoglam-diamond-white.png" alt="" width="384" height="410" />
+          <img class="heronav-logo-img heronav-logo-dark" src="/brand/grupoglam-diamond-dark.png" alt="" aria-hidden="true" width="384" height="410" />
+          <img class="heronav-logo-img heronav-logo-brand" src="/brand/grupoglam-diamond.png" alt="" aria-hidden="true" width="384" height="410" />
+        </span>
+        <span class="heronav-name" aria-hidden="true"><b>GRUPO</b>GLAM</span>
+      </a>
+    </div>
+
+    <nav class="heronav-links" aria-label="Principal">
+      {links.map((item) => (
+        <a href={item.href} class:list={['heronav-link', isActive(item.href) && 'is-active']} aria-current={isActive(item.href) ? 'page' : undefined}>{item.label}</a>
+      ))}
+      <button type="button" class="heronav-burger heronav-burger--mob" data-drawer-open aria-label="Abrir menú" aria-expanded="false" aria-controls="gg-drawer">
+        <span></span><span></span><span></span>
+      </button>
+    </nav>
   </div>
 </header>
 
-{(
-  <!-- Drawer lateral ÚNICO y compartido en TODA la web (home, detalle, Nosotros, Contáctanos,
-       Propiedades…): mismo menú en todos lados, como el footer y la navbar. Se abre desde la
-       izquierda con cualquier hamburguesa ([data-drawer-open]). En la home ocupa 30% en
-       escritorio (--home); en móvil y el resto, un ancho usable. -->
-  <div id="gg-drawer" class:list={['gg-drawer', !minimal && 'gg-drawer--home']} hidden>
-    <div class="gg-drawer-scrim" data-drawer-close></div>
-    <aside class="gg-drawer-panel" role="dialog" aria-modal="true" aria-label="Menú de navegación">
-      <div class="gg-drawer-top">
-        <img src="/brand/grupoglam-diamond-white.png" alt="Grupo Glam" width="384" height="410" class="gg-drawer-logo" />
-        <button id="gg-drawer-close" type="button" class="gg-drawer-close" aria-label="Cerrar menú" data-drawer-close>
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M2 2l14 14M16 2 2 16" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path></svg>
-        </button>
-      </div>
-      <nav class="gg-drawer-nav" aria-label="Principal">
-        {drawerLinks.map((item) => (
-          <a href={item.href} class:list={['gg-drawer-link', isActive(item.href) && 'is-active']} aria-current={isActive(item.href) ? 'page' : undefined}>{item.label}</a>
-        ))}
-      </nav>
-      <a href={wa} target="_blank" rel="noopener" class="gg-drawer-wa">WhatsApp</a>
-    </aside>
-  </div>
-)}
+<!-- Menú lateral ÚNICO y compartido en TODA la web (el del rediseño). Lo abre cualquier
+     hamburguesa ([data-drawer-open]). -->
+<div id="gg-drawer" class="gg-drawer" hidden>
+  <div class="gg-drawer-scrim" data-drawer-close></div>
+  <aside class="gg-drawer-panel" role="dialog" aria-modal="true" aria-label="Menú de navegación">
+    <div class="gg-drawer-top">
+      <img src="/brand/grupoglam-diamond-white.png" alt="Grupo Glam" width="384" height="410" class="gg-drawer-logo" />
+      <button id="gg-drawer-close" type="button" class="gg-drawer-close" aria-label="Cerrar menú" data-drawer-close>
+        <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M2 2l14 14M16 2 2 16" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path></svg>
+      </button>
+    </div>
+    <nav class="gg-drawer-nav" aria-label="Menú">
+      {drawerLinks.map((item) => (
+        <a href={item.href} class:list={['gg-drawer-link', isActive(item.href) && 'is-active']} aria-current={isActive(item.href) ? 'page' : undefined}>{item.label}</a>
+      ))}
+    </nav>
+    <div class="gg-drawer-foot">
+      <a href={wa} target="_blank" rel="noopener" class="gg-drawer-wa">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.08-.3-.15-1.26-.46-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.21 3.07.15.2 2.1 3.2 5.08 4.49.71.3 1.26.49 1.7.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2-1.41.25-.7.25-1.29.18-1.41-.08-.13-.28-.2-.57-.35m-5.42 7.4h-.01a9.87 9.87 0 0 1-5.03-1.37l-.36-.22-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.89 7c0 5.45-4.44 9.88-9.88 9.88m8.41-18.3A11.82 11.82 0 0 0 12.05 0C5.5 0 .16 5.34.16 11.89c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.88 11.88 0 0 0 5.69 1.45h.01c6.55 0 11.89-5.34 11.89-11.89a11.82 11.82 0 0 0-3.48-8.41Z" /></svg>
+        Hablar con un asesor
+      </a>
+      <p class="gg-drawer-phone">+58 412 239 8253 · Caracas</p>
+    </div>
+  </aside>
+</div>
 
 <style>
   .heronav {
@@ -117,378 +103,187 @@ const isActive = (href: string) => path === href || path.startsWith(href + '/');
     z-index: 50;
     pointer-events: none;
     font-family: 'Montserrat Variable', 'Montserrat', system-ui, sans-serif;
-    /* Sin entrada temporal: el navbar se revela POR SCROLL junto al contenido del hero
-       (ver @supports abajo). Base = visible como fallback sin soporte de scroll-timeline. */
   }
   .heronav a, .heronav button { pointer-events: auto; }
 
-  /* El color del texto/iconos vive aquí y se hereda con currentColor.
-     Estado inicial (sobre el hero): claro. Transiciona a tinta al cubrirse. */
+  /* El color del texto/iconos vive aquí y se hereda con currentColor. Gutters laterales
+     asimétricos ORIGINALES (a ellos alinean el footer y el pie del hero de la home). */
   .heronav-inner {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 24px;
-    /* Padding izquierdo menor que el derecho: corre el logo un poco a la izquierda para que
-       no choque con el contenido de abajo. El lado derecho (links/menú) se mantiene. */
     padding: clamp(20px, 3.4vw, 34px) clamp(20px, 5vw, 54px) clamp(20px, 3.4vw, 34px) clamp(16px, 3vw, 32px);
     color: #F6F3EC;
   }
 
-  /* Logo: crossfade del diamante de marca (sobre el hero) al diamante oscuro (sobre el contenido) */
+  /* ---- Logo: diamante original (crossfade blanco → marca/oscuro, sin cambios) + nombre ---- */
+  .heronav-left { position: relative; display: inline-flex; align-items: center; }
   .heronav-logo {
-    position: relative;
     display: inline-flex;
+    align-items: center;
+    gap: 14px;
     height: clamp(30px, 3.4vw, 38px);
+    color: currentColor;
+    text-decoration: none;
     border-radius: 2px;
     outline-offset: 6px;
   }
+  .heronav-mark { position: relative; display: inline-flex; height: 100%; }
   .heronav-logo-img { height: 100%; width: auto; display: block; }
   .heronav-logo-dark { position: absolute; inset: 0; opacity: 0; }
-  /* Logo de marca original (diamante morado + diamante crema): SOLO cuando el navbar tiene
-     fondo oscuro sólido (al cubrirlo la lámina clara, o en la variante sólida). Sobre el hero
-     se conserva el diamante blanco. */
+  /* Logo de marca original (diamante morado + diamante crema): SOLO con fondo oscuro sólido
+     (al cubrirlo la lámina clara, o en la variante sólida). Sobre el hero, el diamante blanco. */
   .heronav-logo-brand { position: absolute; inset: 0; opacity: 0; }
+  /* Nombre al lado del diamante (tipografía del rediseño): GRUPO en negrita, GLAM regular. */
+  .heronav-name { font-size: .8125rem; line-height: 1; letter-spacing: .06em; white-space: nowrap; }
+  .heronav-name b { font-weight: 700; }
 
-  .heronav-links {
-    display: flex;
-    align-items: center;
-    gap: clamp(24px, 3vw, 44px);
-  }
+  /* ---- Enlaces del rediseño: subrayado dorado que se dibuja en hover ---- */
+  .heronav-links { display: flex; align-items: center; gap: clamp(22px, 2.6vw, 40px); }
   .heronav-link {
+    position: relative;
+    padding: 10px 0;
     color: currentColor;
-    opacity: .82;
-    text-decoration: none;
     font-weight: 500;
-    font-size: 13px;
-    line-height: 1;
-    letter-spacing: .14em;
-    text-transform: uppercase;
-    padding: 8px 1px;
-    box-shadow: inset 0 -1px 0 rgba(201, 164, 106, 0);
-    transition: opacity .35s ease, box-shadow .35s ease;
-  }
-  .heronav-link:hover { opacity: 1; box-shadow: inset 0 -1px 0 rgba(201, 164, 106, .9); }
-  .heronav-link.is-active { opacity: 1; box-shadow: inset 0 -1px 0 rgba(201, 164, 106, .9); }
-
-  .heronav-wa {
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    color: currentColor;
-    text-decoration: none;
-    border: 1px solid rgba(201, 164, 106, .55);
-    border-radius: 2px;
-    padding: 11px 20px;
-    font-weight: 600;
-    font-size: 12px;
+    font-size: .75rem;
     line-height: 1;
     letter-spacing: .16em;
     text-transform: uppercase;
-    /* Sin `color` en la transición base: así el texto sigue AL INSTANTE al currentColor
-       que la animación de scroll (--cover) cambia, igual que los .heronav-link. Antes,
-       `color .35s` interceptaba cada cambio del scroll y lo perseguía con retraso,
-       provocando el rebote/parpadeo claro. El `color` se transiciona solo en :hover. */
-    transition: background .35s ease, border-color .35s ease, transform .16s ease;
+    text-decoration: none;
+    opacity: .86;
+    transition: opacity .3s ease;
   }
-  .heronav-wa:hover {
-    background: #C9A46A; color: #100E17; border-color: #C9A46A;
-    transition: background .35s ease, color .35s ease, border-color .35s ease, transform .16s ease;
+  .heronav-link::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 4px; height: 1px;
+    background: #DDB56C;
+    transform: scaleX(0); transform-origin: right;
+    transition: transform .45s cubic-bezier(0.23, 1, 0.32, 1);
   }
-  .heronav-wa:active { transform: scale(0.97); }
+  .heronav-link.is-active { opacity: 1; }
+  .heronav-link.is-active::after { transform: scaleX(1); }
+  @media (hover: hover) and (pointer: fine) {
+    .heronav-link:hover { opacity: 1; }
+    .heronav-link:hover::after { transform: scaleX(1); transform-origin: left; }
+  }
 
-  /* Hamburguesa (3 líneas) UNIFICADA en toda la web: mismas líneas limpias que la de la home
-     (sin recuadro ni línea dorada corta). Caja de 44px para buen área táctil; líneas de 30px. */
+  /* ---- Hamburguesa del rediseño (3 líneas, la central más corta), caja táctil de 44px ---- */
   .heronav-burger {
-    display: none;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    gap: 5px;
-    width: 44px; height: 44px;
-    padding: 0;
-    background: transparent;
-    border: 0;
-    cursor: pointer;
-  }
-  .heronav-burger span { display: block; width: 30px; height: 1.6px; background: currentColor; border-radius: 1px; }
-
-  /* ---- Home (variante hero): hamburguesa + deslizamiento del logo al aparecer el fondo negro ----
-     Sobre el hero: solo el logo en la esquina superior izquierda. Cuando la lámina clara cubre
-     el navbar y este toma fondo oscuro (is-on-light), el logo se DESLIZA a la derecha y, en su
-     hueco original, aparece una hamburguesa minimalista (3 líneas) que abre el drawer lateral. */
-  .heronav-left {
-    position: relative;
     display: inline-flex;
-    align-items: center;
-  }
-  .heronav-hero-burger {
-    position: absolute;
-    left: 0;
-    top: 50%;
-    display: none;                     /* solo escritorio; el móvil se trata aparte */
     flex-direction: column;
     justify-content: center;
-    gap: 5px;
-    width: 30px;
-    height: 24px;
-    padding: 0;
-    background: transparent;
+    gap: 6px;
+    width: 44px; height: 44px;
+    padding: 0 7px;
+    color: currentColor;
+    background: none;
     border: 0;
     cursor: pointer;
+  }
+  .heronav-burger span { display: block; height: 1.5px; background: currentColor; }
+  .heronav-burger span:nth-child(2) { width: 70%; }
+  .heronav-burger--mob { display: none; }
+
+  /* Hamburguesa de escritorio: vive en el hueco del logo y aparece cuando la nav pasa a negro
+     (gesto ORIGINAL: mismos tiempos y desplazamiento del logo). */
+  .heronav-burger--desk {
+    position: absolute;
+    left: -7px;                        /* las líneas empiezan donde empieza el logo */
+    top: 50%;
+    display: none;                     /* solo escritorio */
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
     transform: translateY(-50%) translateX(-8px);
     transition: opacity .4s ease, transform .4s ease, visibility .4s;
   }
-  .heronav-hero-burger span {
-    display: block;
-    height: 1.6px;
-    width: 100%;
-    background: currentColor;
-    border-radius: 1px;
-  }
-  /* El logo de la home desliza (transform) — se suma al crossfade de color ya existente. */
-  .heronav--hero .heronav-left .heronav-logo {
-    transition: transform .45s cubic-bezier(.4, 0, .1, 1);
-  }
+  .heronav-left .heronav-logo { transition: transform .45s cubic-bezier(.4, 0, .1, 1); }
   @media (min-width: 881px) {
-    .heronav--hero .heronav-hero-burger { display: flex; }
-    .heronav--hero.is-on-light .heronav-hero-burger {
+    .heronav-burger--desk { display: inline-flex; }
+    :is(.heronav--hero, .heronav--overlay).is-on-light .heronav-burger--desk,
+    .heronav--scroll-reveal.is-scrolled .heronav-burger--desk {
       opacity: 1;
       visibility: visible;
       pointer-events: auto;
       transform: translateY(-50%) translateX(0);
     }
-    .heronav--hero.is-on-light .heronav-left .heronav-logo {
-      transform: translateX(clamp(42px, 4vw, 54px));
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .heronav--hero .heronav-left .heronav-logo { transition: none; }
-    .heronav--hero .heronav-hero-burger { transition-property: opacity, visibility; }
-  }
-
-  /* ---- Variante SÓLIDA con revelado por scroll (página Propiedades) ----
-     El navbar arranca como el sólido normal (logo a la izquierda + enlaces). Al scrollear,
-     copia EXACTAMENTE el gesto de la home al cubrirse (sección "Inmuebles destacados"): el
-     logo se desliza a la derecha y, en su hueco, aparece la hamburguesa que despliega el
-     drawer lateral. Solo cambia de posición (transform) → compositado y fluido. */
-  .heronav--scroll-reveal .heronav-left .heronav-logo {
-    transition: transform .45s cubic-bezier(.4, 0, .1, 1);
-  }
-  @media (min-width: 881px) {
-    .heronav--scroll-reveal .heronav-hero-burger { display: flex; }
-    .heronav--scroll-reveal.is-scrolled .heronav-hero-burger {
-      opacity: 1;
-      visibility: visible;
-      pointer-events: auto;
-      transform: translateY(-50%) translateX(0);
-    }
+    :is(.heronav--hero, .heronav--overlay).is-on-light .heronav-left .heronav-logo,
     .heronav--scroll-reveal.is-scrolled .heronav-left .heronav-logo {
       transform: translateX(clamp(42px, 4vw, 54px));
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .heronav--scroll-reveal .heronav-left .heronav-logo { transition: none; }
-    .heronav--scroll-reveal .heronav-hero-burger { transition-property: opacity, visibility; }
+    .heronav-left .heronav-logo { transition: none; }
+    .heronav-burger--desk { transition-property: opacity, visibility; }
   }
 
   .gg-logo-link:focus-visible,
   .heronav-link:focus-visible,
-  .heronav-wa:focus-visible,
-  .heronav-burger:focus-visible,
-  .heronav-morph-burger:focus-visible,
-  .heronav-hero-burger:focus-visible { outline: 2px solid #C9A46A; outline-offset: 4px; }
+  .heronav-burger:focus-visible { outline: 2px solid #DDB56C; outline-offset: 4px; }
 
-  /* Responsiva (breakpoint 880px, igual que el diseño original) */
+  /* Responsiva (breakpoint 880px): enlaces y nombre fuera; hamburguesa a la derecha. */
   @media (max-width: 880px) {
-    .heronav-links { display: none; }
-    .heronav-burger { display: inline-flex; }
+    .heronav-link { display: none; }
+    .heronav-name { display: none; }
+    .heronav-burger--mob { display: inline-flex; margin-right: -7px; }
   }
 
-  @keyframes gg-fade { from { opacity: 0 } to { opacity: 1 } }
-
-  /* ---- Contraste adaptativo del navbar (lo conduce el script, vía elementFromPoint) ----
-     El navbar es fijo y cruza bandas de distinto tono: hero oscuro, lámina clara de contenido,
-     "Quiénes somos" oscuro, CTA oscuro. El script mide qué banda ([data-navtone]) queda bajo el
-     centro del navbar y le añade .is-on-dark o .is-on-light. Así el logo y los enlaces SIEMPRE
-     contrastan con lo que tienen debajo. Es un cambio de color (no de posición) → válido con
-     prefers-reduced-motion; la transición lo suaviza. */
-  /* El color adaptativo (script) aplica a 'hero' y 'overlay': ambas son navbars transparentes
-     que cruzan bandas de distinto tono. */
+  /* ---- Contraste adaptativo ORIGINAL (lo conduce el script, vía elementFromPoint) ----
+     La nav es fija y cruza bandas de distinto tono. El script mide qué banda ([data-navtone])
+     queda bajo ella y le añade .is-on-dark o .is-on-light. Cambio de color (no de posición) →
+     válido con prefers-reduced-motion; la transición lo suaviza. */
   :is(.heronav--hero, .heronav--overlay) .heronav-inner { transition: color .4s ease; }
   :is(.heronav--hero, .heronav--overlay) .heronav-logo-colored,
   :is(.heronav--hero, .heronav--overlay) .heronav-logo-dark,
   :is(.heronav--hero, .heronav--overlay) .heronav-logo-brand { transition: opacity .4s ease; }
 
-  /* OVERLAY + MINIMAL (detalle de propiedad): fondo claro debajo → tinta oscura (logo/burger).
-     El navbar sigue transparente; solo cambia el color de los trazos para contrastar. */
-  .heronav--overlay.heronav--minimal.is-on-light .heronav-inner { color: var(--color-tinta); }
-  .heronav--overlay.heronav--minimal.is-on-light .heronav-logo-colored { opacity: 0; }
-  .heronav--overlay.heronav--minimal.is-on-light .heronav-logo-dark { opacity: 1; }
-
-  /* HERO (home) y OVERLAY sin minimal (Nosotros): al cubrir el navbar la lámina de contenido
-     claro, este toma FONDO OSCURO y mantiene texto + logo claros → botones siempre legibles, sin
-     chocar con el contenido. Sobre el hero (o bandas oscuras) queda transparente. Mismas
-     proporciones delgadas y gutters laterales asimétricos (a ellos alinea el footer). */
-  :is(.heronav--hero, .heronav--overlay:not(.heronav--minimal)) {
+  /* Sobre la lámina clara, la nav toma FONDO OSCURO y mantiene texto + logo claros (legible
+     sobre claro y sobre oscuro). Sobre el hero (o bandas oscuras) queda transparente. */
+  :is(.heronav--hero, .heronav--overlay) {
     background: transparent;
     border-bottom: 1px solid transparent;
     transition: background .4s ease, border-color .4s ease;
   }
-  :is(.heronav--hero, .heronav--overlay:not(.heronav--minimal)) .heronav-inner { padding-block: clamp(16px, 1.6vw, 22px); }
-  :is(.heronav--hero, .heronav--overlay:not(.heronav--minimal)) .heronav-logo { height: clamp(28px, 3vw, 34px); }
-  :is(.heronav--hero, .heronav--overlay:not(.heronav--minimal)).is-on-light {
+  :is(.heronav--hero, .heronav--overlay) .heronav-inner { padding-block: clamp(16px, 1.6vw, 22px); }
+  :is(.heronav--hero, .heronav--overlay) .heronav-logo { height: clamp(28px, 3vw, 34px); }
+  :is(.heronav--hero, .heronav--overlay).is-on-light {
     background: #0B0A11;
     border-bottom-color: rgba(201, 164, 106, .18);
   }
-  :is(.heronav--hero, .heronav--overlay:not(.heronav--minimal)).is-on-light .heronav-inner { color: #F6F3EC; }
-  /* Fondo oscuro sólido del navbar → logo de marca original (morado + crema). */
-  :is(.heronav--hero, .heronav--overlay:not(.heronav--minimal)).is-on-light .heronav-logo-colored { opacity: 0; }
-  :is(.heronav--hero, .heronav--overlay:not(.heronav--minimal)).is-on-light .heronav-logo-dark { opacity: 0; }
-  :is(.heronav--hero, .heronav--overlay:not(.heronav--minimal)).is-on-light .heronav-logo-brand { opacity: 1; }
-
-  /* Fondo oscuro debajo → lino claro (logo blanco). Coincide con el estado base del navbar. */
+  :is(.heronav--hero, .heronav--overlay).is-on-light .heronav-inner { color: #F6F3EC; }
+  /* Fondo oscuro sólido → logo de marca original (morado + crema). */
+  :is(.heronav--hero, .heronav--overlay).is-on-light .heronav-logo-colored { opacity: 0; }
+  :is(.heronav--hero, .heronav--overlay).is-on-light .heronav-logo-dark { opacity: 0; }
+  :is(.heronav--hero, .heronav--overlay).is-on-light .heronav-logo-brand { opacity: 1; }
+  /* Fondo oscuro debajo → logo blanco (estado base). */
   :is(.heronav--hero, .heronav--overlay).is-on-dark .heronav-inner { color: #F6F3EC; }
   :is(.heronav--hero, .heronav--overlay).is-on-dark .heronav-logo-colored { opacity: 1; }
   :is(.heronav--hero, .heronav--overlay).is-on-dark .heronav-logo-dark { opacity: 0; }
 
-  /* Los timelines de scroll SOLO aplican a la variante hero (home). Aquí solo la ENTRADA
-     (aparición del navbar) sigue enganchada al recorrido del hero; el COLOR lo lleva el script.
-     `both` mantiene opacidad 0 antes del rango → navbar invisible durante el cover morado. */
-  @supports (animation-timeline: view()) {
-    .heronav--hero {
-      animation: gg-fade linear both;
-      animation-timeline: --enter;
-      animation-range: cover 46% cover 64%;
-    }
+  /* Home: con la portada activa (html.js-cover) la nav no está mientras la puerta está cerrada.
+     Su posición y opacidad las fija HeroCover.astro en cada cuadro con la línea de tiempo de la
+     portada; aquí solo el estado inicial, sin transiciones de transform/opacity que compitan con
+     el valor de cada cuadro. Sin JS (sin .js-cover) se ve desde el principio. */
+  :global(.js-cover) .heronav--hero {
+    transform: translate3d(0, -100%, 0);
+    opacity: 0;
+    visibility: hidden;
+    will-change: transform, opacity;
   }
 
-  /* El reveal del navbar es solo opacidad (no es movimiento): se conserva bajo
-     reduced-motion restaurando la duración auto que el reset global fija a .001ms
-     (rompería el scrub por scroll). */
-  @media (prefers-reduced-motion: reduce) {
-    .heronav--hero { animation-duration: auto !important; }
-  }
-
-  /* ---- Variante SÓLIDA (todas las páginas salvo la home) ----
-     Sticky con fondo oscuro de marca: mismos enlaces y logo claro que sobre el hero, pero
-     con fondo para legibilidad y ocupando su espacio en el flujo (no tapa el contenido). */
+  /* ---- Variante SÓLIDA (resto de páginas) ----
+     Sticky con fondo oscuro: mismos enlaces y logo, ocupando su sitio en el flujo. */
   .heronav--solid {
     position: sticky;
     pointer-events: auto;
     background: #0B0A11;
     border-bottom: 1px solid rgba(201, 164, 106, .18);
   }
-  .heronav--solid .heronav-inner {
-    padding-block: clamp(14px, 1.8vw, 22px);
-    color: #F6F3EC;
-  }
-  /* Navbar sólido (fondo oscuro siempre) → logo de marca original (morado + crema). */
+  .heronav--solid .heronav-inner { padding-block: clamp(14px, 1.8vw, 22px); color: #F6F3EC; }
   .heronav--solid .heronav-logo-colored { opacity: 0; }
   .heronav--solid .heronav-logo-brand { opacity: 1; }
 
-  /* ---- Variante MINIMAL (solo detalle de propiedad) ----
-     Coreografía por scroll (la conduce el script del detalle con .pd-logo-off / .pd-nav-on,
-     NO elementFromPoint). El logo y la barra final comparten la MISMA celda (se apilan):
-       · base (sobre la foto): solo el logo blanco arriba a la izquierda.
-       · .pd-logo-off (la lámina de specs llega arriba y lo cubre): el logo se desvanece.
-       · .pd-nav-on (la barra de specs ya pasó del todo): entran la hamburguesa + el logo
-         negro monocromo a su derecha, y acompañan el resto del recorrido. Sin fondo: esta
-         página es la única sin navbar con fondo. */
-  .heronav--minimal .heronav-morph {
-    display: grid;
-    align-items: center;
-    justify-items: start;
-  }
-  .heronav--minimal .heronav-morph > * { grid-area: 1 / 1; }
-  /* El logo minimal solo se ve sobre la foto → siempre el diamante blanco (sin swap a oscuro). */
-  .heronav--minimal .heronav-morph-logo .heronav-logo-dark { display: none; }
-  .heronav--minimal .heronav-morph-logo .heronav-logo-colored { opacity: 1; }
-  .heronav--minimal .heronav-morph-logo {
-    transition: opacity .45s ease, transform .45s cubic-bezier(.23, 1, .32, 1), visibility .45s;
-  }
-
-  /* Barra final: hamburguesa (izq) + logo negro (der). Oculta hasta .pd-nav-on. */
-  .heronav--minimal .heronav-morph-bar {
-    display: inline-flex;
-    align-items: center;
-    gap: clamp(13px, 1.3vw, 18px);
-    color: #14101C;                     /* líneas de la hamburguesa en tinta (sobre lámina clara) */
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transition: opacity .45s ease, visibility .45s, color .4s ease;
-  }
-  .heronav-morph-burger {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: flex-start;            /* líneas alineadas al borde izquierdo */
-    gap: 5px;
-    width: 30px;
-    height: 24px;
-    padding: 0;
-    background: transparent;
-    border: 0;
-    cursor: pointer;
-  }
-  .heronav-morph-burger span {
-    display: block;
-    width: 30px;
-    height: 1.6px;
-    background: currentColor;
-    border-radius: 1px;
-  }
-  .heronav-morph-mark { position: relative; display: inline-flex; height: clamp(28px, 3vw, 34px); }
-  .heronav-morph-mark-img { height: 100%; width: auto; display: block; transition: opacity .45s ease; }
-  /* La variante blanca se superpone a la oscura y se revela sobre fondo oscuro. */
-  .heronav-morph-mark--white { position: absolute; top: 0; left: 0; opacity: 0; }
-
-  /* Estado: la lámina cubre el navbar → el logo blanco desaparece. */
-  .heronav--minimal.pd-logo-off .heronav-morph-logo {
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transform: translateY(-6px);
-  }
-  /* Estado: la barra de specs ya pasó → entran hamburguesa + logo negro (las 3 líneas salen
-     con un leve escalonado; el logo las sigue). */
-  .heronav--minimal.pd-nav-on .heronav-morph-bar {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-  }
-  .heronav--minimal .heronav-morph-burger span,
-  .heronav--minimal .heronav-morph-mark {
-    transform: translateY(-7px);
-    transition: transform .5s cubic-bezier(.23, 1, .32, 1);
-  }
-  .heronav--minimal.pd-nav-on .heronav-morph-burger span,
-  .heronav--minimal.pd-nav-on .heronav-morph-mark { transform: none; }
-  .heronav--minimal.pd-nav-on .heronav-morph-burger span:nth-child(1) { transition-delay: .04s; }
-  .heronav--minimal.pd-nav-on .heronav-morph-burger span:nth-child(2) { transition-delay: .11s; }
-  .heronav--minimal.pd-nav-on .heronav-morph-burger span:nth-child(3) { transition-delay: .18s; }
-  .heronav--minimal.pd-nav-on .heronav-morph-mark { transition-delay: .2s; }
-
-  /* Contraste adaptativo del estado final: cuando el navbar pasa sobre una banda oscura
-     (data-navtone="dark", p. ej. "Características"), la hamburguesa y el logo monocromo se
-     animan a BLANCO; sobre fondo claro vuelven a tinta. Lo conmuta el script del detalle con
-     .pd-on-dark; la transición vive en color/opacity (arriba). */
-  .heronav--minimal.pd-on-dark .heronav-morph-bar { color: #F6F3EC; }
-  .heronav--minimal.pd-on-dark .heronav-morph-mark--dark { opacity: 0; }
-  .heronav--minimal.pd-on-dark .heronav-morph-mark--white { opacity: 1; }
-
-  @media (prefers-reduced-motion: reduce) {
-    .heronav--minimal .heronav-morph-logo,
-    .heronav--minimal .heronav-morph-bar { transition-property: opacity, visibility; }
-    .heronav--minimal .heronav-morph-burger span,
-    .heronav--minimal .heronav-morph-mark { transition: none; transform: none; }
-  }
-
-  /* ---- Drawer lateral (menú del detalle) ---- */
+  /* ---- Menú lateral (el del rediseño) ---- */
   .gg-drawer {
     position: fixed;
     inset: 0;
@@ -499,132 +294,106 @@ const isActive = (href: string) => path === href || path.startsWith(href + '/');
   .gg-drawer-scrim {
     position: absolute;
     inset: 0;
-    background: rgba(11, 10, 17, .55);
+    background: rgba(11, 10, 17, .6);
     opacity: 0;
     transition: opacity .24s ease;
   }
   .gg-drawer.is-open .gg-drawer-scrim { opacity: 1; transition-duration: .3s; }
   .gg-drawer-panel {
     position: absolute;
-    top: 0; left: 0; bottom: 0;
-    width: min(88vw, 380px);
+    inset: 0 auto 0 0;
+    width: min(88vw, 440px);
     display: flex;
     flex-direction: column;
-    padding: clamp(22px, 4vw, 36px) clamp(22px, 4vw, 34px);
-    /* Morado de la cobertura del hero (el que rodea al diamante del vídeo, #241A2E) con un
-       degradado oscuro MUY suave (solo un poco), en vez del casi-negro anterior (#0B0A11). */
-    background: radial-gradient(135% 85% at 50% 4%, #2A1F38 0%, #241A2E 48%, #1B1526 100%);
-    overflow-y: auto;                       /* con 6 enlaces, scroll si la pantalla es corta */
-    box-shadow: 24px 0 60px -30px rgba(0, 0, 0, .7);
-    /* Salida (base) más rápida que la entrada; curva de drawer iOS (Ionic). */
+    padding: 24px clamp(24px, 4vw, 44px) calc(28px + env(safe-area-inset-bottom));
+    background: #241A2E;
+    color: #F6F3EC;
+    overflow-y: auto;
+    /* Salida (base) más rápida que la entrada; curva de drawer iOS. */
     transform: translateX(-100%);
-    transition: transform .24s cubic-bezier(.32, .72, 0, 1);
-    will-change: transform;
+    transition: transform .24s cubic-bezier(0.32, 0.72, 0, 1);
   }
-  .gg-drawer.is-open .gg-drawer-panel { transform: translateX(0); transition-duration: .34s; }
-  /* Ancho ÚNICO para TODOS los drawers (home, detalle, Nosotros, etc.): en escritorio UN TERCIO
-     de la pantalla (33.33vw); en móvil el ancho usable base de arriba. El cap alto deja que el
-     tercio se vea completo también en monitores anchos. */
-  @media (min-width: 881px) {
-    .gg-drawer-panel { width: clamp(320px, 33.333vw, 680px); }
-  }
+  .gg-drawer.is-open .gg-drawer-panel { transform: none; transition-duration: .42s; }
+  @media (min-width: 881px) { .gg-drawer-panel { width: clamp(380px, 33.333vw, 600px); } }
   .gg-drawer-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: clamp(30px, 6vw, 52px);
+    margin-bottom: clamp(36px, 7vh, 72px);
   }
-  .gg-drawer-logo { width: 60px; height: auto; display: block; }
-  /* Cierre: botón circular con filete bronce que se RELLENA en hover mientras el aspa gira 90°
-     (micro-interacción cuidada; nada de la "X" pelada por defecto). */
+  .gg-drawer-logo { width: 44px; height: auto; display: block; }
   .gg-drawer-close {
-    width: 42px; height: 42px;
+    width: 44px; height: 44px;
     display: grid;
     place-items: center;
-    background: transparent;
-    border: 1px solid color-mix(in srgb, #C9A46A 42%, transparent);
-    border-radius: 999px;
     color: #F6F3EC;
+    background: none;
+    border: 1px solid rgba(221, 181, 108, .55);
+    border-radius: 999px;
     cursor: pointer;
-    transition:
-      background .35s cubic-bezier(.23, 1, .32, 1),
-      border-color .35s cubic-bezier(.23, 1, .32, 1),
-      color .35s cubic-bezier(.23, 1, .32, 1),
-      transform .45s cubic-bezier(.23, 1, .32, 1);
+    transition: background-color .3s cubic-bezier(0.23, 1, 0.32, 1), color .3s cubic-bezier(0.23, 1, 0.32, 1), transform .45s cubic-bezier(0.23, 1, 0.32, 1);
   }
-  .gg-drawer-close:hover {
-    background: #C9A46A;
-    border-color: #C9A46A;
-    color: #0B0A11;
-    transform: rotate(90deg);
+  @media (hover: hover) and (pointer: fine) {
+    .gg-drawer-close:hover { background: #DDB56C; color: #100E17; transform: rotate(90deg); }
   }
-  .gg-drawer-close:active { transform: rotate(90deg) scale(.9); }
-  @media (prefers-reduced-motion: reduce) {
-    .gg-drawer-close { transition: background .3s ease, border-color .3s ease, color .3s ease; }
-    .gg-drawer-close:hover, .gg-drawer-close:active { transform: none; }
-  }
-  .gg-drawer-nav {
-    display: flex;
-    flex-direction: column;
-    gap: clamp(16px, 2.6vw, 24px);
-    /* Enlaces corridos un poco más a la derecha (dentro del panel). */
-    padding-left: clamp(34px, 4.4vw, 54px);
-  }
-  /* Enlaces del menú: EXACTAMENTE la tipografía de los títulos de tarjeta de Contáctanos
-     (.gg-card-title) → Fraunces (display), peso 400, caja natural. El hover/activo COLOREA el
-     botón en dorado (antes se subrayaba con un filete dorado fino). */
+  .gg-drawer-nav { display: flex; flex-direction: column; gap: clamp(8px, 1.6vh, 14px); }
+  /* Serif de display del rediseño. El proyecto no instala Bodoni Moda (la del preview): se usa
+     Playfair Display, la otra serif de alto contraste ya instalada. */
   .gg-drawer-link {
     width: fit-content;
+    padding: 4px 0;
     color: #F6F3EC;
-    text-decoration: none;
-    font-family: var(--font-display);
+    font-family: 'Playfair Display Variable', 'Playfair Display', Georgia, serif;
     font-weight: 400;
-    font-size: clamp(1.5rem, 4.4vw, 1.9rem);
-    letter-spacing: -.01em;
-    text-transform: uppercase;
-    transition: color .3s ease;
+    font-size: clamp(1.8rem, 1.3rem + 1.6vw, 2.5rem);
+    line-height: 1.12;
+    text-decoration: none;
+    transition: color .25s ease;
   }
-  .gg-drawer-link:hover,
-  .gg-drawer-link.is-active { color: #C9A46A; }
+  .gg-drawer-link.is-active { color: #DDB56C; }
+  @media (hover: hover) and (pointer: fine) { .gg-drawer-link:hover { color: #DDB56C; } }
+  .gg-drawer-foot { margin-top: auto; padding-top: 40px; display: grid; gap: 14px; }
   .gg-drawer-wa {
-    margin-top: auto;                    /* ancla el botón al fondo del panel */
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 9px;
+    gap: .75em;
+    width: 100%;
+    min-height: 52px;
+    padding: 0 1.7rem;
     color: #100E17;
-    text-decoration: none;
-    background: #C9A46A;
-    border-radius: 2px;
-    padding: 15px 22px;
-    font-weight: 600;
-    font-size: 12px;
-    letter-spacing: .16em;
+    background: #DDB56C;
+    font: 600 .75rem/1 'Montserrat Variable', 'Montserrat', system-ui, sans-serif;
+    letter-spacing: .15em;
     text-transform: uppercase;
-    transition: transform .16s ease, background .3s ease;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color .3s ease, transform .16s cubic-bezier(0.23, 1, 0.32, 1);
   }
+  .gg-drawer-wa svg { width: 16px; height: 16px; flex: 0 0 auto; }
   .gg-drawer-wa:active { transform: scale(.97); }
+  @media (hover: hover) and (pointer: fine) { .gg-drawer-wa:hover { background: #EBCB8B; } }
+  .gg-drawer-phone { margin: 0; font-size: .9375rem; color: #A39DA8; font-variant-numeric: tabular-nums; }
   .gg-drawer-close:focus-visible,
   .gg-drawer-link:focus-visible,
-  .gg-drawer-wa:focus-visible { outline: 2px solid #C9A46A; outline-offset: 4px; }
-  /* <body> vive fuera del componente → :global para el bloqueo de scroll con el drawer abierto. */
+  .gg-drawer-wa:focus-visible { outline: 2px solid #DDB56C; outline-offset: 4px; }
+  /* <body> vive fuera del componente → :global para el bloqueo de scroll con el menú abierto. */
   :global(body.gg-drawer-lock) { overflow: hidden; }
   @media (prefers-reduced-motion: reduce) {
     .gg-drawer-panel { transition: none; }
+    .gg-drawer-close { transition-property: background-color, color; }
+    .gg-drawer-close:hover { transform: none; }
+    .gg-drawer-wa:active { transform: none; }
   }
 </style>
 
 <script>
-  // Drawer lateral (solo detalle de propiedad · variante minimal). Abre/cierra con animación
-  // interrumpible (clases + transición CSS), bloquea el scroll del body, mueve el foco al
-  // cierre, lo devuelve al abridor, atrapa Tab dentro del panel y cierra con Esc / scrim / enlace.
+  // Menú lateral ÚNICO compartido por toda la web. Lo abre cualquier hamburguesa
+  // [data-drawer-open]. Abre/cierra con animación interrumpible (clases + transición CSS),
+  // bloquea el scroll del body, mueve el foco al cierre, lo devuelve al abridor, atrapa Tab
+  // dentro del panel y cierra con Esc / scrim / enlace.
   const drawer = document.getElementById('gg-drawer');
-  // Drawer ÚNICO compartido por toda la web. Lo abre cualquier hamburguesa [data-drawer-open]:
-  // la de la home (#gg-hero-drawer-open), la del detalle (#gg-drawer-open) y la hamburguesa móvil
-  // (.heronav-burger) del resto de páginas. Recordamos el último abridor para devolverle el foco.
-  const drawerOpeners = Array.from(
-    document.querySelectorAll<HTMLElement>('[data-drawer-open]')
-  );
+  const drawerOpeners = Array.from(document.querySelectorAll<HTMLElement>('[data-drawer-open]'));
   if (drawer && drawerOpeners.length) {
     const EXIT_MS = 260;
     let closeTimer = 0;
@@ -653,7 +422,6 @@ const isActive = (href: string) => path === href || path.startsWith(href + '/');
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !drawer.hidden) setDrawer(false);
     });
-    // Atrapa el foco dentro del panel mientras el drawer está abierto (aria-modal).
     drawer.addEventListener('keydown', (e) => {
       if (e.key !== 'Tab') return;
       const f = drawer.querySelectorAll<HTMLElement>('a[href], button:not([disabled])');
@@ -667,16 +435,14 @@ const isActive = (href: string) => path === href || path.startsWith(href + '/');
 </script>
 
 <script>
-  // Contraste adaptativo del navbar (solo variante hero / home). El navbar es fijo y cruza
+  // Contraste adaptativo ORIGINAL de la nav (variantes hero y overlay). La nav es fija y cruza
   // bandas de distinto tono según se baja. Miramos qué elemento [data-navtone] queda bajo el
-  // CENTRO del navbar: elementFromPoint respeta el apilamiento del efecto "scroll-over" y
-  // devuelve la banda que está DELANTE (la que realmente se ve). Con eso decidimos si el
-  // navbar debe ir claro (sobre oscuro) u oscuro (sobre claro). rAF-throttled → sin jank.
-  const heronav = document.querySelector('.heronav--hero, .heronav--overlay:not(.heronav--minimal)');
+  // CENTRO de la nav: elementFromPoint respeta el apilamiento del efecto "scroll-over" y
+  // devuelve la banda que está DELANTE (la que realmente se ve). rAF-throttled → sin jank.
+  const heronav = document.querySelector('.heronav--hero, .heronav--overlay');
   if (heronav instanceof HTMLElement) {
     const inner = heronav.querySelector('.heronav-inner');
     let ticking = false;
-
     const isHeroNav = heronav.classList.contains('heronav--hero');
 
     const apply = () => {
@@ -684,24 +450,16 @@ const isActive = (href: string) => path === href || path.startsWith(href + '/');
       const ref = inner instanceof HTMLElement ? inner : heronav;
       const box = ref.getBoundingClientRect();
       const x = Math.round(window.innerWidth / 2);
-      // Franja vertical que ocupa el navbar (de su borde superior al inferior). Para el hero el
-      // navbar es más delgado que antes, pero el cambio debe seguir el MISMO timing de siempre →
-      // medimos sobre la altura del navbar ORIGINAL (más alto). clamp() replica el CSS previo
-      // (padding vertical clamp(20,3.4vw,34) + logo clamp(30,3.4vw,38)). Para 'overlay' se usa
-      // la caja real del navbar (su altura no cambió).
+      // En la home se mide sobre la altura ORIGINAL de la nav (más alta) para conservar el
+      // timing de siempre; en 'overlay', sobre la caja real.
       const clampPx = (min: number, vw: number, max: number) =>
         Math.min(Math.max(min, (vw / 100) * window.innerWidth), max);
       const top = isHeroNav ? 2 : Math.round(box.top + 2);
       const bottom = isHeroNav
         ? Math.round(clampPx(20, 3.4, 34) * 2 + clampPx(30, 3.4, 38))
         : Math.round(box.bottom - 2);
-      // Muestreamos VARIOS puntos a lo alto del navbar (no solo el centro). Regla: si CUALQUIER
-      // punto cae sobre una banda clara, el navbar conserva su fondo oscuro sólido (legible sobre
-      // claro y sobre oscuro). Solo "desaparece" (transparente) cuando TODO el navbar entra por
-      // completo en una banda oscura → ya no se transparenta cuando apenas la mitad ha entrado y
-      // la otra mitad sigue sobre el fondo claro de la sección anterior (perdía contraste).
-      // El header tiene pointer-events:none (sus enlaces no caen en el centro x), así que
-      // elementFromPoint atraviesa el navbar y devuelve la banda que hay debajo en cada punto.
+      // Si CUALQUIER punto cae sobre una banda clara, la nav conserva su fondo oscuro sólido.
+      // Solo vuelve a transparente cuando TODA la nav entra en una banda oscura.
       const ys = [top, Math.round((top + bottom) / 2), bottom];
       let anyLight = false;
       for (const y of ys) {
@@ -709,7 +467,6 @@ const isActive = (href: string) => path === href || path.startsWith(href + '/');
         const band = hit ? hit.closest('[data-navtone]') : null;
         if (band && band.getAttribute('data-navtone') === 'light') { anyLight = true; break; }
       }
-      // Sin banda clara bajo ningún punto (incl. hero, por encima de todo) → oscuro → navbar claro.
       const dark = !anyLight;
       heronav.classList.toggle('is-on-dark', dark);
       heronav.classList.toggle('is-on-light', !dark);
@@ -724,11 +481,8 @@ const isActive = (href: string) => path === href || path.startsWith(href + '/');
     apply();
   }
 
-  // Revelado por scroll del navbar sólido (página Propiedades): al bajar, añade .is-scrolled
-  // → el logo desliza y aparece la hamburguesa del drawer (mismo gesto que la home en
-  // "Inmuebles destacados"). Inicialmente, sin scroll, queda como el sólido de siempre.
-  // rAF-throttled (mismo patrón que el contraste adaptativo); histéresis mínima para no
-  // parpadear en el umbral.
+  // Revelado por scroll de la nav sólida (Propiedades): al bajar, .is-scrolled → el logo se
+  // desliza y aparece la hamburguesa. Umbral asimétrico (28 / 6 px) para no parpadear.
   const srNav = document.querySelector('.heronav--scroll-reveal');
   if (srNav instanceof HTMLElement) {
     let srTicking = false;
@@ -736,7 +490,6 @@ const isActive = (href: string) => path === href || path.startsWith(href + '/');
       srTicking = false;
       const y = window.scrollY || document.documentElement.scrollTop;
       const on = srNav.classList.contains('is-scrolled');
-      // Umbral asimétrico: activa a 28px, desactiva a 6px (evita jitter al borde del hero).
       if (!on && y > 28) srNav.classList.add('is-scrolled');
       else if (on && y < 6) srNav.classList.remove('is-scrolled');
     };
