@@ -1,21 +1,38 @@
 ---
-// PROPIETARIOS · «Publicar ya no es vender.» (banda oscura con la comparación portal / Grupo Glam)
-// Traída tal cual de la vista previa public/preview/home.html (sección C · Propietarios,
-// #vender) el 2026-12-08. Reemplaza a «Recibes un blindaje de 360°» dentro de la lámina clara
-// de ContenidoComplementario.astro.
-//   · Columna fija (sticky) con titular, texto y acciones; a la derecha, un libro de cuentas:
-//     lo habitual en un portal (se tacha) frente a lo que hace Grupo Glam (se enciende), ligado
-//     al scroll con view-timeline (solo donde el navegador lo soporta; si no, se ve estático).
+// PROPIETARIOS · «Recibes un blindaje de 360° alrededor de tu inmueble.» (banda oscura con la
+// comparación portal / Grupo Glam). Traída de la vista previa public/preview/home.html (sección
+// C · Propietarios, #vender) el 2026-12-08; el mismo día, a pedido del usuario, recuperó el
+// titular del antiguo «Blindaje 360°» (para no repetir «Publicar ya no es vender.» de la sección
+// clara de arriba), una sola acción y sin párrafo de entrada (el usuario lo quitó: la tabla ya lo dice).
+//   · Columna fija (sticky) con titular, texto y acción; a la derecha, un libro de cuentas:
+//     lo habitual en un portal (se tacha) frente a lo que hace Grupo Glam (se enciende).
+//   · Tachado: un fondo de 1 px que crece sobre el texto EN LÍNEA (box-decoration-break: slice),
+//     así una frase de dos líneas se tacha como un solo trazo de pluma que pasa a la segunda
+//     línea. Antes era un ::after absoluto dentro del span: con dos líneas se quedaba suelto
+//     bajo la primera («No sabes qué pasa con tu inmueble.»).
+//   · Disparo por tiempo, no ligado al scroll crudo: al cruzar la fila el 62 % de la pantalla
+//     se tacha (duración según el largo de la frase) y, a media pluma, la propuesta se
+//     enciende. Volviendo arriba se deshace por el mismo camino, más rápido. Con transiciones
+//     (interrumpibles). Sin JS o con movimiento reducido: todo tachado y encendido, quieto.
 //   · Tokens del preview (--night, --cream, --mist, --gold…) definidos aquí, con alcance local.
 //   · Serif de display: el preview usa Bodoni Moda, que el proyecto no instala; como en el
 //     menú lateral (HeroNav), se usa Playfair Display, la otra serif de alto contraste instalada.
-//   · WhatsApp con el mensaje prellenado del preview (vender / hero), ya codificado en el href.
+//   · WhatsApp con el mensaje prellenado del preview (vender), ya codificado en el href.
 const WA = '584122398253';
-const wa = (t: string) => `https://wa.me/${WA}?text=${encodeURIComponent(t)}`;
-const waVender = wa('Hola, quiero vender mi inmueble y solicitar una valoración.');
-const waAsesor = wa('Hola, vengo de la web de Grupo Glam y quiero hablar con un asesor.');
+const waVender = `https://wa.me/${WA}?text=${encodeURIComponent('Hola, quiero vender mi inmueble y solicitar una valoración.')}`;
 const bg = (ext: string) =>
   `/complementario/salon-interior-1280.${ext} 1280w, /complementario/salon-interior-1600.${ext} 1600w`;
+
+// Duración del trazo según el largo de la frase: la pluma va a velocidad parecida en todas.
+const pen = (s: string) => `${Math.round(Math.min(900, Math.max(480, 300 + 14 * s.length)))}ms`;
+const rows = [
+  { was: 'Un anuncio más entre cientos.', now: 'Una campaña para tu inmueble.', det: 'Audiencias segmentadas, video con dron, fotografía arquitectónica y visibilidad en sistemas MLS.' },
+  { was: 'Visitas sin filtrar.', now: 'Solo entran compradores calificados.', det: 'Cada interesado se precalifica antes de visitar tu inmueble.' },
+  { was: 'Mensajes que se enfrían.', now: 'Respuesta en menos de 2 horas.', det: 'Wasi y Toolyx centralizan cada contacto en un solo canal de atención.' },
+  { was: 'La revisión legal llega al final.', now: 'Due diligence antes de publicar.', det: 'Validamos ante SAREN y SUSCERTE antes de que el inmueble salga al mercado.' },
+  { was: 'No sabes qué pasa con tu inmueble.', now: 'Un reporte periódico.', det: 'Alcance del mercadeo, comentarios de cada visita y un análisis comparativo de mercado actualizado.' },
+  { was: 'Contrato de exclusividad.', now: 'Sin exclusividad obligatoria.', det: 'Si quieres pausar la promoción, basta con un correo.' },
+];
 ---
 <section class="owners" id="vender" data-navtone="dark" aria-labelledby="owners-title">
   <div class="owners-bg" aria-hidden="true">
@@ -27,43 +44,52 @@ const bg = (ext: string) =>
   </div>
   <div class="ow-wrap ow-grid">
     <div class="owners-aside">
-      <h2 class="ow-display" id="owners-title">Publicar ya no es vender.</h2>
-      <p class="ow-lead">Un inmueble de alto valor publicado en un portal suele quedarse ahí, esperando. El tuyo lo trabaja un consultor todos los días, hasta la firma ante el registro.</p>
+      <h2 class="ow-display" id="owners-title">Recibes un blindaje de 360<span class="deg">°</span> alrededor de tu&nbsp;inmueble.</h2>
       <div class="owners-acts">
         <a class="ow-btn" href={waVender} target="_blank" rel="noopener">Solicitar una valoración</a>
-        <a class="ow-link" href={waAsesor} target="_blank" rel="noopener">Hablar con un asesor</a>
       </div>
     </div>
 
     <div class="ledger" role="table" aria-label="Diferencias entre publicar en un portal y vender con Grupo Glam">
       <div class="ledger-head" role="row"><span role="columnheader">En un portal</span><span role="columnheader">Con Grupo Glam</span></div>
-      <div class="ledger-row" role="row">
-        <p class="was" role="cell"><span>Un anuncio más entre cientos.</span></p>
-        <div class="now" role="cell"><b>Una campaña para tu inmueble.</b><p>Audiencias segmentadas, video con dron, fotografía arquitectónica y visibilidad en sistemas MLS.</p></div>
-      </div>
-      <div class="ledger-row" role="row">
-        <p class="was" role="cell"><span>Visitas sin filtrar.</span></p>
-        <div class="now" role="cell"><b>Solo entran compradores calificados.</b><p>Cada interesado se precalifica antes de visitar tu inmueble.</p></div>
-      </div>
-      <div class="ledger-row" role="row">
-        <p class="was" role="cell"><span>Mensajes que se enfrían.</span></p>
-        <div class="now" role="cell"><b>Respuesta en menos de 2&nbsp;horas.</b><p>Wasi y Toolyx centralizan cada contacto en un solo canal de atención.</p></div>
-      </div>
-      <div class="ledger-row" role="row">
-        <p class="was" role="cell"><span>La revisión legal llega al final.</span></p>
-        <div class="now" role="cell"><b>Due diligence antes de publicar.</b><p>Validamos ante SAREN y SUSCERTE antes de que el inmueble salga al mercado.</p></div>
-      </div>
-      <div class="ledger-row" role="row">
-        <p class="was" role="cell"><span>No sabes qué pasa con tu inmueble.</span></p>
-        <div class="now" role="cell"><b>Un reporte periódico.</b><p>Alcance del mercadeo, comentarios de cada visita y un análisis comparativo de mercado actualizado.</p></div>
-      </div>
-      <div class="ledger-row" role="row">
-        <p class="was" role="cell"><span>Contrato de exclusividad.</span></p>
-        <div class="now" role="cell"><b>Sin exclusividad obligatoria.</b><p>Si quieres pausar la promoción, basta con un correo.</p></div>
-      </div>
+      {rows.map((r) => (
+        <div class="ledger-row" role="row" style={`--t:${pen(r.was)}`}>
+          <p class="was" role="cell"><span class="st">{r.was}</span></p>
+          <div class="now" role="cell"><b>{r.now}</b><p>{r.det}</p></div>
+        </div>
+      ))}
     </div>
   </div>
 </section>
+
+<script>
+  // Tachado por filas: cada fila se marca .is-on al cruzar el 62 % de la pantalla y la desmarca
+  // al volver a bajar de esa línea. El margen superior enorme mantiene «dentro» las filas que ya
+  // pasaron por arriba: así un salto brusco (tecla Fin, barra de scroll) también las marca, porque
+  // el observador solo avisa de cambios de estado.
+  const ledger = document.querySelector<HTMLElement>('.owners .ledger');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (ledger && 'IntersectionObserver' in window && !reduce) {
+    ledger.classList.add('is-armed');
+    const seen = new WeakSet<Element>();
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        const row = e.target as HTMLElement;
+        // Filas que al cargar ya estaban por encima de la pantalla: tachadas sin animación.
+        if (!seen.has(row)) {
+          seen.add(row);
+          if (e.isIntersecting && e.boundingClientRect.bottom < 0) {
+            row.classList.add('no-tr', 'is-on');
+            requestAnimationFrame(() => requestAnimationFrame(() => row.classList.remove('no-tr')));
+            continue;
+          }
+        }
+        row.classList.toggle('is-on', e.isIntersecting);
+      }
+    }, { rootMargin: '100000px 0px -38% 0px' });
+    ledger.querySelectorAll('.ledger-row').forEach((r) => io.observe(r));
+  }
+</script>
 
 <style>
   /* ---- Tokens del preview (home.html, :root), con alcance de la sección ---- */
@@ -71,13 +97,13 @@ const bg = (ext: string) =>
     --night:   #100E17;
     --cream:   #F6F3EC;
     --mist:    #A39DA8;
+    --mist-lo: rgba(163, 157, 168, .55);   /* lo habitual, ya tachado */
     --gold:    #DDB56C;
     --gold-hi: #EBCB8B;
     --line-d:  rgba(246, 243, 236, .14);
     --f-display: 'Playfair Display Variable', 'Playfair Display', Georgia, serif;
     --f-sans:    'Montserrat Variable', 'Montserrat', system-ui, sans-serif;
-    --fs-h2:    clamp(2.3rem, 1.3rem + 3.6vw, 5rem);
-    --fs-lead:  clamp(1.06rem, 1rem + .3vw, 1.25rem);
+    --fs-h2:    clamp(2.2rem, 1.25rem + 2.7vw, 4.1rem);
     --fs-small: .9375rem;
     --fs-label: .8125rem;
     --gutter:  clamp(20px, 5vw, 72px);
@@ -85,6 +111,7 @@ const bg = (ext: string) =>
     --section: clamp(5.5rem, 3rem + 8vw, 10rem);
     --nav-h:   66px;      /* alto de la nav de la home (HeroNav, variante hero) */
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-pen: cubic-bezier(0.65, 0, 0.35, 1);   /* easeInOutCubic: la pluma toma impulso, viaja y se posa */
 
     position: relative;
     background: var(--night);
@@ -108,65 +135,77 @@ const bg = (ext: string) =>
   .ow-wrap { position: relative; z-index: 1; width: min(100% - 2 * var(--gutter), var(--maxw)); margin-inline: auto; }
   .ow-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: clamp(16px, 2vw, 32px); }
 
-  /* ---- Columna fija: titular, texto, acciones ---- */
+  /* ---- Columna fija: titular, texto, acción ---- */
   .owners-aside { grid-column: 1 / span 5; position: sticky; top: calc(var(--nav-h) + 48px); align-self: start; }
   .ow-display {
     font-family: var(--f-display); font-weight: 400;
-    font-size: var(--fs-h2); line-height: 1.02; letter-spacing: -.012em;
+    font-size: var(--fs-h2); line-height: 1.04; letter-spacing: -.012em;
     font-optical-sizing: auto; text-wrap: balance;
+    font-variant-numeric: lining-nums;   /* Playfair trae cifras de estilo antiguo: «360» parecía en minúsculas */
   }
-  .ow-lead { margin-top: clamp(22px, 2.4vw, 32px); max-width: 40ch; font-size: var(--fs-lead); line-height: 1.6; color: var(--mist); }
-  .owners-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; margin-top: clamp(30px, 3vw, 44px); }
+  /* El «°» de Playfair es casi del alto de una «o» y se leía «360 o»: más pequeño y subido hasta
+     la altura de las mayúsculas, pegado a la cifra. */
+  .deg { font-size: .56em; vertical-align: .5em; line-height: 0; margin-left: .03em; }
+  .owners-acts { display: flex; margin-top: clamp(30px, 3vw, 44px); }
 
-  /* Botón dorado (familia .btn del preview: verbo + objeto). */
+  /* Botón dorado, misma familia que el botón papel del hero: al pasar el puntero lo inunda la
+     crema de izquierda a derecha y al salir se retira por donde entró (interrumpible). El relleno
+     es una capa de fondo que crece: se repinta un botón de 52 px, sin capa compuesta nueva. La
+     tinta da 9,9:1 sobre el dorado y 17:1 sobre la crema: el texto no cambia de color. */
   .ow-btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: .75em;
+    display: inline-flex; align-items: center; justify-content: center;
     min-height: 52px; padding: 0 1.7rem;
     font: 600 .75rem/1 var(--f-sans); letter-spacing: .15em; text-transform: uppercase;
     text-decoration: none; white-space: nowrap;
-    background: var(--gold); color: var(--night);
+    color: var(--night);
+    background: linear-gradient(var(--cream), var(--cream)) no-repeat 0 0 / 0% 100%, var(--gold);
+    background-origin: border-box;
     border: 1px solid transparent; border-radius: 0; cursor: pointer;
-    transition: background-color .3s ease, color .3s ease, border-color .3s ease, transform .16s var(--ease-out);
+    transition: background-size .44s var(--ease-out), transform .16s var(--ease-out);
     -webkit-tap-highlight-color: transparent;
   }
   .ow-btn:active { transform: scale(.97); }
-
-  /* Enlace con subrayado que se dibuja. */
-  .ow-link {
-    position: relative; display: inline-flex; align-items: center; gap: .55em; min-height: 44px;
-    font-weight: 600; font-size: .75rem; letter-spacing: .15em; text-transform: uppercase;
-    text-decoration: none; color: inherit;
-  }
-  .ow-link::before, .ow-link::after { content: ""; position: absolute; left: 0; right: 0; bottom: 11px; height: 1px; background: currentColor; }
-  .ow-link::before { opacity: .3; }
-  .ow-link::after { background: var(--gold); transform: scaleX(0); transform-origin: right; transition: transform .45s var(--ease-out); }
+  .ow-btn:focus-visible { background-size: 100% 100%, auto; }
   @media (hover: hover) and (pointer: fine) {
-    .ow-btn:hover { background: var(--gold-hi); }
-    .ow-link:hover::after { transform: scaleX(1); transform-origin: left; }
+    .ow-btn:hover { background-size: 100% 100%, auto; transition-duration: .72s, .16s; }
   }
 
   /* ---- Libro de cuentas: en un portal / con Grupo Glam ---- */
   .ledger { grid-column: 7 / span 6; }
   .ledger-head, .ledger-row { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 20px clamp(20px, 3vw, 44px); }
-  .ledger-head { padding-bottom: 16px; border-bottom: 1px solid var(--line-d); font-size: var(--fs-label); font-weight: 500; color: var(--mist); }
+  /* Sin filetes entre filas (pedido del usuario, 2026-12-08): el aire separa las filas. */
+  .ledger-head { padding-bottom: 16px; font-size: var(--fs-label); font-weight: 500; color: var(--mist); }
   .ledger-head span:last-child { color: var(--gold); }
-  .ledger-row { padding-block: clamp(22px, 2.4vw, 32px); border-bottom: 1px solid var(--line-d); }
-  .was { position: relative; align-self: start; font-size: var(--fs-small); line-height: 1.5; color: var(--mist); }
-  .was span { position: relative; }
-  .was span::after { content: ""; position: absolute; left: -2px; right: -2px; top: 54%; height: 1px; background: var(--gold); transform-origin: left; }
+  .ledger-row { padding-block: clamp(22px, 2.4vw, 32px); }
+  .was { align-self: start; font-size: var(--fs-small); line-height: 1.5; }
   .now b { display: block; font-family: var(--f-display); font-weight: 400; font-size: clamp(1.3rem, 1.1rem + .6vw, 1.65rem); line-height: 1.2; }
   .now p { margin-top: 8px; font-size: var(--fs-small); line-height: 1.6; color: var(--mist); }
 
-  /* Momento · al cruzar la mitad de la pantalla, lo habitual se tacha y la propuesta se enciende. */
-  @supports (animation-timeline: view()) {
-    .ledger-row { view-timeline: --row block; }
-    .was span::after { animation: strike linear both; animation-timeline: --row; animation-range: cover 30% cover 48%; }
-    .was { animation: was-dim linear both; animation-timeline: --row; animation-range: cover 30% cover 48%; }
-    .now { animation: now-lit linear both; animation-timeline: --row; animation-range: cover 26% cover 46%; }
-    @keyframes strike { from { transform: scaleX(0); } }
-    @keyframes was-dim { to { opacity: .55; } }
-    @keyframes now-lit { from { opacity: .35; } }
+  /* Tachado. El trazo es una capa de fondo de 1 px sobre el texto en línea; con slice (valor por
+     omisión, explícito aquí) el fondo se calcula como si la frase fuera una sola línea y luego se
+     reparte entre las líneas: al crecer de 0 % a 100 % recorre la primera y sigue en la segunda,
+     cubre los espacios entre palabras y no puede salirse del texto. Estado por omisión (sin JS):
+     tachado y apagado. */
+  .st {
+    color: var(--mist-lo);
+    background: linear-gradient(var(--gold), var(--gold)) no-repeat 0 56% / 100% 1px;
+    -webkit-box-decoration-break: slice;
+    box-decoration-break: slice;
   }
+
+  /* Con JS: cada fila espera sin tachar y con la propuesta en penumbra hasta cruzar la línea.
+     Salida (volver a subir): todo a la vez, 260 ms, la pluma se recoge por el mismo camino. */
+  .is-armed .st { color: var(--mist); background-size: 0% 1px; transition: background-size .26s var(--ease-out), color .26s ease; }
+  .is-armed .now { opacity: .32; transition: opacity .26s ease; }
+
+  /* Entrada: la pluma tacha (--t según el largo) y el texto de la izquierda se apaga con ella;
+     cuando va por la mitad, la propuesta se enciende (causa → efecto, solapados). */
+  .is-armed .is-on .st {
+    color: var(--mist-lo); background-size: 100% 1px;
+    transition: background-size var(--t, 640ms) var(--ease-pen), color var(--t, 640ms) ease;
+  }
+  .is-armed .is-on .now { opacity: 1; transition: opacity .7s var(--ease-out) calc(var(--t, 640ms) * .45); }
+  .is-armed .no-tr .st, .is-armed .no-tr .now { transition: none; }
 
   @media (max-width: 980px) {
     .owners-aside, .ledger { grid-column: 1 / -1; position: static; }
@@ -177,10 +216,10 @@ const bg = (ext: string) =>
     .ledger-head span:first-child { display: none; }
   }
 
-  /* Movimiento reducido: sin tachado animado ni escala al pulsar; quedan los colores. */
+  /* Movimiento reducido: el script no arma las filas (todo tachado y encendido, quieto) y el
+     botón no se encoge al pulsar; el relleno de color se conserva. */
   @media (prefers-reduced-motion: reduce) {
-    .was, .now, .was span::after { animation: none; }
-    .ow-btn { transition-property: background-color, color, border-color; }
+    .ow-btn { transition: background-size .2s ease; }
     .ow-btn:active { transform: none; }
   }
 </style>

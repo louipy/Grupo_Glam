@@ -1,749 +1,641 @@
 ---
-import { contactForms } from '../data/contactoForms';
+import { contactForms, type ContactForm, type FormField } from '../data/contactoForms';
 
-// CONTACTO DIRECTO · CTA que habita la banda oscura (.cc-oscura) que sube y cubre "Otros
-// servicios". Es el paso de conversión del relato: tras compradores (hero), vendedores
-// (blindaje) y los dos servicios abrebocas, aquí se recuerda que la prioridad es hablar
-// DIRECTO con el equipo. Muestra los MISMOS formularios de /contacto pero de forma DISTINTA y
-// dinámica: un panel con pestañas e indicador deslizante que intercambia el formulario en vivo,
-// con los campos a la mano (sin redirigir). El CONTENIDO de los formularios es compartido
-// (src/data/contactoForms.ts): editar allí sincroniza este CTA con la página /contacto.
-// Lenguaje de marca: tinta/lino/bronce, Montserrat, hairlines, radio 2px. Sin backend: el
-// envío muestra el estado "gracias".
+// CIERRE DE LA HOME · «¿Qué necesitas?» (2026-12-08). Reemplaza a «Contacta al equipo para
+// comenzar» dentro de la banda oscura (.cc-oscura de ContenidoComplementario). Vista previa de
+// referencia: public/preview/contacto.html (v3). Copia del componente anterior:
+// backups_rediseno/ContactoDirecto_antes-que-necesitas_2026-12-08.astro.
+//   · Índice por intención (de «¿Qué necesitas?» de preview/home.html): cada fila se despliega
+//     en SU tarjeta con su formulario. Contenido de los formularios: src/data/contactoForms.ts
+//     (fuente única, también la usa /contacto). Aquí solo la presentación: bloques, anchos,
+//     controles (selector de dos, contadores, opciones a la vista) y la foto de cada tarjeta.
+//   · Titular con la tipografía del titular anterior (Playfair, mayúsculas) en UNA línea que
+//     mide exactamente lo mismo que el párrafo de debajo (los dos ocupan la columna).
+//   · Margen derecho = el del muro de Aliados, clamp(16px, 2.4vw, 44px); el izquierdo, el de
+//     siempre.
+//   · Enlaces profundos: #quiero-comprar, #quiero-vender, #quiero-invertir, #quiero-referir.
+//   · Sin backend (como antes): el envío muestra el «gracias» y ofrece seguir por WhatsApp con
+//     un mensaje prellenado.
 
-const wa = 'https://wa.me/584122398253';
+const WA = '584122398253';
+const B = import.meta.env.BASE_URL.replace(/\/$/, '');
+const photo = (dir: string, name: string) => ({
+  avif: `${B}/${dir}/${name}-1280.avif`, webp: `${B}/${dir}/${name}-1280.webp`, jpg: `${B}/${dir}/${name}-1280.jpg`,
+});
 
-// Fondo tenue del panel: torre residencial (misma familia de assets del contenido complementario).
-const bgSrcset = (ext: string) =>
-  `/complementario/edificio-torre-640.${ext} 640w, /complementario/edificio-torre-1280.${ext} 1280w`;
+interface Pres {
+  hash: string; t: string; d: string; cta: string;
+  photo: { avif: string; webp: string; jpg: string };
+  blocks: [string, string[]][] | null;   // null: los grupos del propio formulario
+}
+const PRES: Record<string, Pres> = {
+  comprar: {
+    hash: 'quiero-comprar', t: 'Comprar o alquilar', cta: 'Recibir opciones',
+    d: 'Te enviamos opciones que encajan con tu búsqueda, con la documentación ya revisada.',
+    photo: photo('destacados', 'los-palos-grandes-interior'),
+    blocks: [['Lo que buscas', ['operacion', 'nota']], ['Tus datos', ['nombre', 'email', 'whatsapp']]],
+  },
+  vender: {
+    hash: 'quiero-vender', t: 'Vender tu inmueble', cta: 'Solicitar la valoración',
+    d: 'Valoración, gestión activa todos los días y sin exclusividad obligatoria.',
+    photo: photo('complementario', 'edificio-torre'),
+    blocks: [['La operación', ['operacion']], ['Tus datos', ['nombre', 'email']], ['El inmueble', ['area', 'habitaciones', 'banos', 'estacionamientos', 'estado', 'nota']]],
+  },
+  invertir: {
+    hash: 'quiero-invertir', t: 'Invertir desde el exterior', cta: 'Hablar con un consultor',
+    d: 'Compra en Caracas sin viajar: la misma revisión legal, coordinada a distancia.',
+    photo: { avif: `${B}/hero/hero-poster-1280.avif`, webp: `${B}/hero/hero-poster-1280.webp`, jpg: `${B}/hero/hero-poster-1920.jpg` },
+    blocks: [['Tus datos', ['nombre', 'email', 'whatsapp']], ['Tu interés', ['nota']]],
+  },
+  referidos: {
+    hash: 'quiero-referir', t: 'Referir a un cliente', cta: 'Enviar el referido',
+    d: 'Gana hasta el 20 % de la comisión si la operación cierra con nosotros.',
+    photo: photo('destacados', 'altamira-terraza'),
+    blocks: null,
+  },
+};
+const STEPPERS = new Set(['habitaciones', 'banos', 'estacionamientos']);
+
+type Span = 'wide' | 'num' | '';
+// Bloques: los de la presentación o los grupos del formulario. En un bloque de tres datos, el
+// nombre va a todo el ancho; una nota opcional, a todo el ancho; los números, de a cuatro.
+const blocksOf = (fm: ContactForm) => {
+  const all = fm.groups.flatMap((g) => g.fields);
+  const by = Object.fromEntries(all.map((f) => [f.name, f]));
+  const p = PRES[fm.key];
+  const raw = p.blocks
+    ? p.blocks.map(([t, names]) => ({ t, fields: names.map((n) => by[n]).filter(Boolean) }))
+    : fm.groups.map((g) => ({ t: g.legend ?? '', fields: g.fields }));
+  return raw.map((b) => ({
+    t: b.t,
+    fields: b.fields.map((f, i): [FormField, Span] => {
+      if (f.kind === 'toggle' || f.kind === 'select') return [f, 'wide'];
+      if (f.inputmode === 'numeric') return [f, 'num'];
+      const note = f.kind === 'text' && f.optional;
+      const lead = b.fields.length === 3 && i === 0 && f.kind === 'text';
+      return [f, note || lead ? 'wide' : ''];
+    }),
+  }));
+};
+const forms = contactForms.filter((fm) => PRES[fm.key]).map((fm) => {
+  const all = fm.groups.flatMap((g) => g.fields);
+  return {
+    fm, p: PRES[fm.key], blocks: blocksOf(fm),
+    nReq: all.filter((f) => f.required).length,
+    hasOpt: all.some((f) => f.optional),
+  };
+});
 ---
-<div class="cd">
-  <div class="cd-wrap max-w-[1280px] mx-auto px-5 md:px-6">
-    <div class="cd-grid">
-      <!-- Mensaje: la prioridad es hablar directo con el equipo -->
-      <header class="cd-intro">
-        <h2 class="cd-title"><span class="cd-ln">Contacta al equipo</span><span class="cd-ln">para <span class="cd-gold">comenzar</span></span></h2>
-        <p class="cd-lead">Elige por dónde empezar, llena los datos y nos contactaremos lo antes posible.</p>
-        <p class="cd-alt-label">O puedes:</p>
-        <div class="cd-alt">
-          <a class="cd-wa" href={wa} target="_blank" rel="noopener">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2c-5.46 0-9.9 4.44-9.9 9.9 0 1.75.46 3.45 1.32 4.95L2 22l5.3-1.38a9.86 9.86 0 0 0 4.74 1.21h.01c5.46 0 9.9-4.44 9.9-9.9 0-2.64-1.03-5.12-2.9-6.99A9.82 9.82 0 0 0 12.04 2Zm0 1.8c2.16 0 4.19.84 5.72 2.37a8.03 8.03 0 0 1 2.37 5.73c0 4.46-3.63 8.1-8.1 8.1-1.45 0-2.87-.39-4.11-1.12l-.3-.17-3.15.82.84-3.07-.2-.31a8.05 8.05 0 0 1-1.24-4.3c0-4.46 3.63-8.09 8.1-8.09Zm4.68 11.43c-.26-.13-1.5-.74-1.74-.83-.23-.08-.4-.13-.57.13-.17.26-.65.82-.8 1-.14.17-.29.19-.55.06-.26-.13-1.08-.4-2.05-1.26-.76-.68-1.27-1.51-1.42-1.77-.15-.26-.02-.4.11-.53.11-.11.26-.29.39-.44.13-.15.17-.26.26-.43.09-.17.04-.32-.02-.45-.06-.13-.57-1.38-.78-1.89-.21-.5-.42-.43-.57-.44h-.49c-.17 0-.44.06-.67.32-.23.26-.88.86-.88 2.1 0 1.24.9 2.44 1.03 2.6.13.17 1.77 2.7 4.29 3.79.6.26 1.07.41 1.43.53.6.19 1.15.16 1.58.1.48-.07 1.5-.61 1.71-1.2.21-.59.21-1.1.15-1.2-.06-.11-.23-.17-.49-.3Z"/></svg>
-            Escribirnos por WhatsApp
-          </a>
-        </div>
-      </header>
+<section class="qn" id="que-necesitas" aria-labelledby="qn-title">
+  <div class="qn-wrap qn-grid">
+    <header class="qn-head">
+      <h2 class="qn-h" id="qn-title">¿Qué necesitas?</h2>
+      <p class="qn-lead">Cada caso lo lleva un consultor distinto. Elige el tuyo, déjanos tus datos y te escribe quien corresponde en menos de 2&nbsp;horas.</p>
+    </header>
 
-      <!-- Panel dinámico: pestañas + formulario intercambiable en vivo -->
-      <div class="cd-panel">
-        <div class="cd-panel-bg" aria-hidden="true">
-          <picture>
-            <source type="image/avif" srcset={bgSrcset('avif')} sizes="(min-width: 980px) 52vw, 92vw" />
-            <source type="image/webp" srcset={bgSrcset('webp')} sizes="(min-width: 980px) 52vw, 92vw" />
-            <img src="/complementario/edificio-torre-1280.jpg" srcset={bgSrcset('jpg')} sizes="(min-width: 980px) 52vw, 92vw" alt="" loading="lazy" decoding="async" />
-          </picture>
-        </div>
-        <div class="cd-tabs" role="tablist" aria-label="Tipo de solicitud">
-          <span class="cd-tab-ink" aria-hidden="true"></span>
-          {contactForms.map((it, i) => (
-            <button
-              type="button"
-              role="tab"
-              id={`cd-tab-${it.key}`}
-              class:list={['cd-tab', i === 0 && 'is-active']}
-              aria-selected={i === 0 ? 'true' : 'false'}
-              aria-controls={`cd-panel-${it.key}`}
-              tabindex={i === 0 ? '0' : '-1'}
-              data-tab={it.key}
-            >{it.tab}</button>
-          ))}
-        </div>
-
-        <div class="cd-stack">
-          {contactForms.map((it, i) => (
-            <section
-              class:list={['cd-pane', i !== 0 && 'is-hidden']}
-              id={`cd-panel-${it.key}`}
-              role="tabpanel"
-              aria-labelledby={`cd-tab-${it.key}`}
-              aria-hidden={i !== 0 ? 'true' : 'false'}
-              data-pane={it.key}
-            >
-              <p class="cd-pane-title">{it.title}</p>
-
-              <form class="cd-form" novalidate data-form={it.key}>
-                {it.groups.map((g) => (
-                  <>
-                    {g.legend && <p class="cd-group-legend">{g.legend}</p>}
-                    {g.fields.map((f) => (
-                      <div class:list={['cd-field', f.full && 'cd-field--full', f.kind === 'toggle' && 'cd-field--seg']}>
-                        {f.kind === 'toggle' && f.options ? (
-                          <fieldset class="cd-seg">
-                            <legend class="cd-label">{f.label}</legend>
-                            <div class="cd-seg-track" role="radiogroup" aria-label={f.label}>
-                              {f.options.map((opt, oi) => (
-                                <button
-                                  type="button"
-                                  class:list={['cd-seg-btn', oi === 0 && 'is-on']}
-                                  role="radio"
-                                  aria-checked={oi === 0 ? 'true' : 'false'}
-                                  data-seg-val={opt}
-                                >{opt}</button>
-                              ))}
-                            </div>
-                            <input type="hidden" name={f.name} value={f.options[0]} />
-                          </fieldset>
-                        ) : (
-                          <>
-                            <label class="cd-label" id={`${it.key}-${f.name}-label`} for={`${it.key}-${f.name}`}>
-                              {f.label}
-                              {f.kind !== 'textarea' && f.required && <span class="cd-req" aria-hidden="true"> *</span>}
-                              {f.optional && <span class="cd-opt"> (opcional)</span>}
-                            </label>
-
-                            {f.kind === 'select' && f.options ? (
-                              <div class="cd-combo" data-combo data-required={f.required ? '' : undefined}>
-                                <button
-                                  type="button"
-                                  class="cd-combo-btn"
-                                  id={`${it.key}-${f.name}`}
-                                  role="combobox"
-                                  aria-haspopup="listbox"
-                                  aria-expanded="false"
-                                  aria-labelledby={`${it.key}-${f.name}-label`}
-                                >
-                                  <span class="cd-combo-val is-empty" data-placeholder={f.placeholder}>{f.placeholder}</span>
-                                  <span class="cd-combo-chev" aria-hidden="true">
-                                    <svg width="11" height="7" viewBox="0 0 11 7" fill="none"><path d="M1 1l4.5 4.5L10 1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                                  </span>
-                                </button>
-                                <ul class="cd-combo-list" role="listbox" aria-label={f.label} hidden>
-                                  {f.options.map((opt) => (
-                                    <li class="cd-combo-opt" role="option" aria-selected="false" data-val={opt}>{opt}</li>
-                                  ))}
-                                </ul>
-                                <input type="hidden" name={f.name} value="" data-combo-input />
-                              </div>
-                            ) : f.kind === 'textarea' ? (
-                              <textarea id={`${it.key}-${f.name}`} name={f.name} rows="2"></textarea>
-                            ) : (
-                              <input
-                                id={`${it.key}-${f.name}`}
-                                name={f.name}
-                                type={f.kind as 'text' | 'email' | 'tel'}
-                                required={f.required}
-                                placeholder={f.placeholder}
-                                inputmode={f.inputmode}
-                                autocomplete={f.autocomplete}
-                              />
-                            )}
-                          </>
-                        )}
-                      </div>
-                    ))}
-                  </>
-                ))}
-
-                <div class="cd-foot cd-field--full">
-                  <button type="submit" class="cd-submit">Enviar solicitud</button>
-                  <p class="cd-note">Tus datos se usan solo para gestionar tu solicitud.</p>
+    <div class="qn-paths" data-qn-list>
+      {forms.map(({ fm, p, blocks, nReq, hasOpt }) => (
+        <div class="qn-path" data-key={fm.key} id={p.hash}>
+          <button type="button" class="qn-btn" aria-expanded="false" aria-controls={`qn-panel-${fm.key}`}>
+            <span class="qn-t">{p.t}</span>
+            <span class="qn-d">{p.d}</span>
+            <span class="qn-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12h16M14 6l6 6-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+          </button>
+          <div class="qn-panel" id={`qn-panel-${fm.key}`} role="region" aria-label={fm.title}>
+            <div class="qn-inner"><div class="qn-body">
+              <div class="qn-card">
+                <div class="qn-card-bg" aria-hidden="true">
+                  <picture>
+                    <source type="image/avif" srcset={p.photo.avif} />
+                    <source type="image/webp" srcset={p.photo.webp} />
+                    <img src={p.photo.jpg} alt="" loading="lazy" decoding="async" />
+                  </picture>
                 </div>
-              </form>
-
-              <!-- Estado "gracias" -->
-              <div class="cd-done" data-done={it.key} hidden>
-                <span class="cd-tick" aria-hidden="true"></span>
-                <h3 class="cd-done-h" tabindex="-1">{it.done.h}</h3>
-                <p class="cd-done-p">{it.done.p1}</p>
-                <div class="cd-done-actions">
-                  <a href={wa} target="_blank" rel="noopener" class="cd-submit cd-submit--link">Abrir WhatsApp</a>
-                  <button type="button" class="cd-reset" data-reset={it.key}>Enviar otra</button>
+                <div class="qn-prog" aria-hidden="true"><i></i></div>
+                <div class="qn-card-head">
+                  <h3 class="qn-card-t">{fm.title}</h3>
+                  <p class="qn-meta"><b>{nReq} datos obligatorios</b>{hasOpt ? '; el resto es opcional' : ''}.</p>
+                </div>
+                <div class="qn-main">
+                  <form class="qn-form" novalidate data-form={fm.key} aria-label={fm.title}>
+                    {blocks.map((b) => (
+                      <fieldset class="qn-blk">
+                        <legend class="qn-blk-t">{b.t}</legend>
+                        <div class="qn-grid4">
+                          {b.fields.map(([f, span]) => {
+                            const id = `qn-${fm.key}-${f.name}`, err = `${id}-err`;
+                            if (f.kind === 'toggle' && f.options) return (
+                              <div class="qn-f qn-f--wide" data-field={f.name}>
+                                <span class="qn-sr" id={`${id}-label`}>{f.label}</span>
+                                <div class="qn-seg" role="radiogroup" aria-labelledby={`${id}-label`}>
+                                  <span class="qn-seg-ind" aria-hidden="true"></span>
+                                  {f.options.map((o, i) => (
+                                    <button type="button" class="qn-seg-btn" role="radio" aria-checked={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-val={o}>{o}</button>
+                                  ))}
+                                </div>
+                                <input type="hidden" name={f.name} value={f.options[0]} />
+                              </div>
+                            );
+                            if (f.kind === 'select' && f.options) return (
+                              <div class="qn-f qn-f--wide" data-field={f.name} data-chips data-required={f.required ? 'true' : 'false'}>
+                                <span class="qn-lab" id={`${id}-label`}>{f.label}{f.required && <span class="qn-req" aria-hidden="true"> *</span>}</span>
+                                <div class="qn-chips" role="radiogroup" aria-labelledby={`${id}-label`} aria-describedby={err}>
+                                  {f.options.map((o, i) => (
+                                    <button type="button" class="qn-chip" role="radio" aria-checked="false" tabindex={i === 0 ? 0 : -1} data-val={o}>{o}</button>
+                                  ))}
+                                </div>
+                                <input type="hidden" name={f.name} value="" />
+                                <p class="qn-err" id={err} aria-live="polite"></p>
+                              </div>
+                            );
+                            const isStep = STEPPERS.has(f.name), isArea = f.name === 'area';
+                            const input = (
+                              <input id={id} name={f.name} type={f.kind as 'text' | 'email' | 'tel'}
+                                required={f.required} aria-required={f.required ? 'true' : undefined}
+                                placeholder={isStep ? '—' : f.placeholder} inputmode={f.inputmode}
+                                autocomplete={f.autocomplete} aria-describedby={err} />
+                            );
+                            return (
+                              <div class:list={['qn-f', span === 'wide' && 'qn-f--wide', span === 'num' && 'qn-f--num']} data-field={f.name}>
+                                <label id={`${id}-label`} for={id}>
+                                  {isArea ? 'Área o superficie' : f.label}
+                                  {isArea && <span class="qn-sr"> en metros cuadrados</span>}
+                                  {f.required && <span class="qn-req" aria-hidden="true"> *</span>}
+                                  {f.optional && <span class="qn-opt"> (opcional)</span>}
+                                </label>
+                                {isStep ? (
+                                  <div class="qn-box qn-step">
+                                    <button type="button" class="qn-step-b" data-d="-1" aria-label={`Restar uno: ${f.label}`}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
+                                    {input}
+                                    <button type="button" class="qn-step-b" data-d="1" aria-label={`Sumar uno: ${f.label}`}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
+                                  </div>
+                                ) : (
+                                  <div class="qn-box">{input}{isArea && <span class="qn-suf" aria-hidden="true">m²</span>}</div>
+                                )}
+                                <p class="qn-err" id={err} aria-live="polite"></p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </fieldset>
+                    ))}
+                    <div class="qn-foot">
+                      <button type="submit" class="qn-cta"><span class="qn-cta-l">{p.cta}</span></button>
+                      <p class="qn-note">Tus datos se usan solo para responder tu solicitud.</p>
+                    </div>
+                  </form>
+                  <div class="qn-done" hidden data-done-h={fm.done.h}>
+                    <span class="qn-tick" aria-hidden="true"></span>
+                    <h3 class="qn-done-h" tabindex="-1">{fm.done.h}</h3>
+                    <p class="qn-done-p">{fm.done.p1}</p>
+                    <div class="qn-done-acts">
+                      <a class="qn-cta qn-done-wa" href={`https://wa.me/${WA}`} target="_blank" rel="noopener">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.04 2c-5.46 0-9.9 4.44-9.9 9.9 0 1.75.46 3.45 1.32 4.95L2 22l5.3-1.38a9.86 9.86 0 0 0 4.74 1.21h.01c5.46 0 9.9-4.44 9.9-9.9 0-2.64-1.03-5.12-2.9-6.99A9.82 9.82 0 0 0 12.04 2Zm0 1.8c2.16 0 4.19.84 5.72 2.37a8.03 8.03 0 0 1 2.37 5.73c0 4.46-3.63 8.1-8.1 8.1-1.45 0-2.87-.39-4.11-1.12l-.3-.17-3.15.82.84-3.07-.2-.31a8.05 8.05 0 0 1-1.24-4.3c0-4.46 3.63-8.09 8.1-8.09Zm4.68 11.43c-.26-.13-1.5-.74-1.74-.83-.23-.08-.4-.13-.57.13-.17.26-.65.82-.8 1-.14.17-.29.19-.55.06-.26-.13-1.08-.4-2.05-1.26-.76-.68-1.27-1.51-1.42-1.77-.15-.26-.02-.4.11-.53.11-.11.26-.29.39-.44.13-.15.17-.26.26-.43.09-.17.04-.32-.02-.45-.06-.13-.57-1.38-.78-1.89-.21-.5-.42-.43-.57-.44h-.49c-.17 0-.44.06-.67.32-.23.26-.88.86-.88 2.1 0 1.24.9 2.44 1.03 2.6.13.17 1.77 2.7 4.29 3.79.6.26 1.07.41 1.43.53.6.19 1.15.16 1.58.1.48-.07 1.5-.61 1.71-1.2.21-.59.21-1.1.15-1.2-.06-.11-.23-.17-.49-.3Z"/></svg>
+                        <span class="qn-cta-l">Seguir por WhatsApp</span>
+                      </a>
+                      <button type="button" class="qn-link qn-again">Enviar otra solicitud</button>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </section>
-          ))}
+            </div></div>
+          </div>
         </div>
-      </div>
+      ))}
     </div>
   </div>
-</div>
+</section>
 
 <style>
-  .cd {
-    --oro: #C9A46A;
-    --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  .qn {
+    --cream:   #F6F3EC;
+    --lino:    #E8E4DB;
+    --mist:    #A39DA8;
+    --gold:    #DDB56C;
+    --error:   #F2A897;                    /* 8,9:1 sobre la noche */
+    --line:    rgba(246, 243, 236, .14);
+    --fill:    rgba(246, 243, 236, .075);
+    --fill-hi: rgba(246, 243, 236, .095);
+    --f-display: 'Playfair Display Variable', 'Playfair Display', Georgia, serif;
+    --f-sans:    'Montserrat Variable', 'Montserrat', system-ui, sans-serif;
+    --gutter:  clamp(20px, 5vw, 72px);
+    --ali:     clamp(16px, 2.4vw, 44px);   /* margen del muro de Aliados */
+    --maxw:    1400px;
+    --nav-h:   66px;
+    --r:       2px;
+    --ease-out:    cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
     width: 100%;
-    font-family: 'Montserrat Variable', 'Montserrat', system-ui, sans-serif;
-    color: var(--color-lino);
+    /* Arriba libra la nav fija cuando la banda cubre la pantalla. */
+    padding-block: clamp(96px, 13vh, 150px) clamp(72px, 9vw, 140px);
+    color: var(--cream);
+    font-family: var(--f-sans);
+    font-size: 1.0625rem;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
   }
-  .cd-wrap {
-    /* Holgura arriba para librar la navbar fija cuando la banda cubre la pantalla. */
-    padding-top: clamp(96px, 13vh, 150px);
-    padding-bottom: clamp(56px, 9vh, 110px);
+  .qn :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+  .qn-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* Sin resets del tipo «.qn p { margin: 0 }»: en Astro pesan más que las clases (el atributo de
+     alcance cuenta) y pisaban márgenes, colores y tamaños. El preflight de Tailwind ya los hace. */
+
+  /* Izquierda: la de siempre (gutter o centrado a 1400). Derecha: la de Aliados. */
+  .qn-wrap { margin-left: max(var(--gutter), (100% - var(--maxw)) / 2); margin-right: var(--ali); }
+  .qn-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: clamp(16px, 2vw, 32px); }
+
+  /* ---- Columna fija: titular (tipografía del titular anterior) + párrafo ----
+     Titular y párrafo ocupan exactamente la columna: el titular, en una línea, se ajusta a su
+     ancho (cqi) y el párrafo la llena; así los dos comparten bordes y centro. */
+  .qn-head { grid-column: 1 / span 4; position: sticky; top: calc(var(--nav-h) + 48px); align-self: start; container-type: inline-size; }
+  .qn-h {
+    font-family: var(--f-display); font-weight: 300;
+    font-size: min(4.4rem, var(--qn-fit, 11.7cqi));   /* 8,5 em de ancho en mayúsculas → 11,7cqi ≈ 99 % de la columna */ line-height: 1.04; letter-spacing: .005em;
+    text-transform: uppercase; white-space: nowrap; color: var(--lino);
+  }
+  .qn-lead { margin-top: clamp(16px, 1.8vw, 22px); font-size: clamp(.98rem, .94rem + .2vw, 1.1rem); line-height: 1.6; color: var(--mist); text-wrap: pretty; }
+
+  /* ---- Índice por intención ---- */
+  .qn-paths { grid-column: 6 / span 7; border-top: 1px solid var(--line); }
+  .qn-path { position: relative; border-bottom: 1px solid var(--line); }
+  .qn-path::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--gold);
+    transform: scaleX(0); transform-origin: left; transition: transform .6s var(--ease-out);
+  }
+  .qn-path.is-open::after { transform: scaleX(1); }
+  .qn-btn {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 24px;
+    width: 100%; padding: clamp(22px, 2.6vw, 34px) 0; text-align: left;
+    background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .qn-t {
+    font-family: var(--f-display); font-weight: 400;
+    font-size: clamp(1.9rem, 1.25rem + 2.1vw, 3.2rem); line-height: 1.06; letter-spacing: -.01em;
+    transition: transform .5s var(--ease-out), opacity .35s ease;
+  }
+  .qn-d { grid-column: 1; max-width: 50ch; font-size: .9375rem; line-height: 1.6; color: var(--mist); transition: transform .5s var(--ease-out) .03s, opacity .35s ease; }
+  /* Flecha sola con la fila cerrada; círculo dorado solo al abrir. */
+  .qn-go {
+    grid-column: 2; grid-row: 1 / span 2;
+    width: 52px; height: 52px; display: grid; place-items: center;
+    border: 1px solid transparent; border-radius: 999px;
+    transition: background-color .3s ease, border-color .3s ease, color .3s ease, transform .16s var(--ease-out);
+  }
+  .qn-go svg { width: 22px; height: 22px; transition: transform .45s var(--ease-out); }
+  .qn-btn:active .qn-go { transform: scale(.94); }
+  @media (hover: hover) and (pointer: fine) {
+    .qn-path:not(.is-open):hover::after { transform: scaleX(1); }
+    .qn-path:not(.is-open) .qn-btn:hover .qn-t,
+    .qn-path:not(.is-open) .qn-btn:hover .qn-d { transform: translateX(10px); }
+    .qn-path:not(.is-open) .qn-btn:hover .qn-go { color: var(--gold); }
+    .qn-path:not(.is-open) .qn-btn:hover .qn-go svg { transform: translateX(6px); }
+  }
+  .qn-path.is-open .qn-go { background: var(--gold); border-color: var(--gold); color: #100E17; }
+  .qn-path.is-open .qn-go svg { width: 18px; height: 18px; transform: rotate(90deg); }
+  .qn-paths.has-open .qn-path:not(.is-open) .qn-t { opacity: .42; }
+  .qn-paths.has-open .qn-path:not(.is-open) .qn-d { opacity: .55; }
+  @media (hover: hover) and (pointer: fine) {
+    .qn-paths.has-open .qn-path:not(.is-open) .qn-btn:hover .qn-t,
+    .qn-paths.has-open .qn-path:not(.is-open) .qn-btn:hover .qn-d { opacity: 1; }
   }
 
-  /* Split: mensaje (izq) + panel dinámico (der). En móvil se apila. */
-  .cd-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: clamp(34px, 5vw, 72px);
-    /* El mensaje se alinea con la parte superior del panel (no centrado). */
-    align-items: start;
-  }
-  @media (min-width: 980px) {
-    .cd-grid { grid-template-columns: minmax(0, 0.82fr) minmax(0, 1fr); gap: clamp(48px, 5vw, 88px); }
-    /* El mensaje usa el gutter IZQUIERDO para ganar ancho (el título cabe en 2 líneas) SIN
-       mover el formulario de la derecha, que conserva su posición y tamaño. */
-    .cd-intro { margin-left: clamp(-150px, calc((1280px - 100vw) / 2 - 16px), -16px); }
-  }
+  /* Despliegue (acordeón 0fr → 1fr): entrada 560 ms, salida 340 ms; la tarjeta entra en bloque. */
+  .qn-panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .34s var(--ease-out); }
+  .qn-path.is-open .qn-panel { grid-template-rows: 1fr; transition-duration: .56s; transition-timing-function: var(--ease-drawer); }
+  .qn-inner { min-height: 0; overflow: hidden; }
+  .qn-body { padding: 0 0 clamp(28px, 3.4vw, 44px); opacity: 0; transform: translateY(10px); transition: opacity .16s ease, transform .16s ease; }
+  .qn-path.is-open .qn-body { opacity: 1; transform: none; transition: opacity .42s var(--ease-out) .1s, transform .56s var(--ease-out) .1s; }
+  .qn-path:not(.is-open) .qn-panel { visibility: hidden; transition: grid-template-rows .34s var(--ease-out), visibility 0s .34s; }
 
-  /* --- Mensaje --- */
-  .cd-title {
-    margin: 0;
-    font-family: 'Playfair Display Variable', 'Playfair Display', Georgia, serif;
-    font-weight: 300;
-    font-size: clamp(2rem, 3.4vw, 3rem);
-    line-height: 1.04;
-    letter-spacing: .005em;
-    text-transform: uppercase;
-    color: var(--color-lino);
-    max-width: none;
+  /* ---- Tarjeta: su foto apagada en lo oscuro ---- */
+  .qn-card { position: relative; isolation: isolate; overflow: hidden; border-radius: var(--r); background: #15121D; }
+  .qn-card-bg { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+  .qn-card-bg picture { display: block; height: 100%; }
+  .qn-card-bg img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+    opacity: .36; filter: grayscale(.3) contrast(1.05);
+    transform: scale(1.06); transition: transform 1.6s var(--ease-out);
   }
-  /* Cada parte en su propia línea y sin partirse → exactamente 2 líneas. */
-  .cd-title .cd-ln { display: block; white-space: nowrap; }
-  .cd-title .cd-gold { color: var(--oro); }
-  .cd-lead {
-    margin: clamp(16px, 1.8vw, 22px) 0 0;
-    font-weight: 300;
-    font-size: clamp(.98rem, 1.1vw, 1.1rem);
-    line-height: 1.6;
-    color: color-mix(in srgb, var(--color-lino) 74%, transparent);
-    max-width: 42ch;
+  .qn-path.is-open .qn-card-bg img { transform: none; }
+  .qn-card-bg::after {
+    content: ""; position: absolute; inset: 0;
+    background:
+      linear-gradient(180deg, rgba(16, 14, 23, .55) 0%, rgba(16, 14, 23, .86) 34%, rgba(16, 14, 23, .95) 100%),
+      linear-gradient(90deg, rgba(16, 14, 23, .35), rgba(16, 14, 23, 0) 60%);
   }
-  .cd-alt-label {
-    margin: clamp(24px, 3vw, 36px) 0 0;
-    font-weight: 300;
-    font-size: clamp(.98rem, 1.1vw, 1.1rem);
-    line-height: 1.6;
-    color: color-mix(in srgb, var(--color-lino) 74%, transparent);
-  }
-  .cd-alt {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 14px 28px;
-    margin-top: clamp(12px, 1.4vw, 16px);
-  }
-  .cd-wa {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    color: var(--color-lino);
-    text-decoration: none;
-    border: 1px solid color-mix(in srgb, var(--oro) 55%, transparent);
-    border-radius: 2px;
-    padding: 12px 22px;
-    font-weight: 600;
-    font-size: 12px;
-    letter-spacing: .14em;
-    text-transform: uppercase;
-    transition: background .35s ease, color .35s ease, border-color .35s ease, transform .16s ease;
-  }
-  .cd-wa:hover { background: var(--oro); color: #100E17; border-color: var(--oro); }
-  .cd-wa:active { transform: scale(.97); }
+  .qn-prog { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: rgba(246, 243, 236, .08); }
+  .qn-prog i { position: absolute; inset: 0; background: var(--gold); transform: scaleX(0); transform-origin: left; transition: transform .6s var(--ease-out); }
+  .qn-card-head { padding: clamp(26px, 3vw, 40px) clamp(22px, 3vw, 40px) clamp(20px, 2.2vw, 28px); }
+  .qn-card-head[hidden] { display: none; }
+  .qn-card-t { font-family: var(--f-display); font-weight: 400; font-size: clamp(1.45rem, 1.15rem + .9vw, 1.9rem); line-height: 1.15; text-wrap: balance; max-width: 26ch; }
+  .qn-meta { margin-top: 10px; font-size: .8125rem; color: var(--mist); }
+  .qn-meta b { font-weight: 600; color: var(--cream); }
+  .qn-main { padding: 0 clamp(22px, 3vw, 40px) clamp(24px, 3vw, 36px); }
+  .qn-main.is-done { padding-top: clamp(30px, 3.4vw, 44px); }
 
-  /* --- Panel dinámico --- */
-  .cd-panel {
-    position: relative;
-    isolation: isolate;
-    background: color-mix(in srgb, var(--color-lino) 4%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-lino) 12%, transparent);
-    border-radius: 2px;
-    padding: clamp(20px, 2.4vw, 32px);
+  /* ---- Bloques y campos ---- */
+  .qn-form[hidden] { display: none; }
+  .qn-blk { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .qn-blk + .qn-blk { margin-top: clamp(22px, 2.6vw, 30px); }
+  .qn-blk-t {
+    display: flex; align-items: center; gap: 14px; width: 100%;
+    margin-bottom: 14px; padding: 0;
+    font-size: .8125rem; font-weight: 600; letter-spacing: .02em; color: var(--gold);
   }
-  /* Fondo tenue (técnica de .cc-blindaje-bg): foto atenuada + degradado oscuro encima para
-     legibilidad. El fondo se recorta a sí mismo (el panel queda overflow:visible para que el
-     desplegable personalizado pueda salir de sus bordes). */
-  .cd-panel-bg { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; border-radius: 2px; }
-  .cd-panel-bg img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .26; filter: grayscale(18%); }
-  .cd-panel-bg::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(180deg,
-      color-mix(in srgb, #100E17 74%, transparent),
-      color-mix(in srgb, #100E17 90%, transparent));
+  .qn-blk-t::after { content: ""; flex: 1; height: 1px; background: rgba(246, 243, 236, .08); }
+  .qn-grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 14px clamp(12px, 1.4vw, 18px); }
+  .qn-f { position: relative; display: flex; flex-direction: column; min-width: 0; grid-column: span 2; }
+  .qn-f--wide { grid-column: 1 / -1; }
+  .qn-f--num { grid-column: span 1; }
+  @media (min-width: 1201px), (max-width: 720px) {
+    .qn-f--num label { min-height: 2.6em; display: flex; align-items: flex-end; flex-wrap: wrap; column-gap: .25em; }
   }
-  /* Contenido del panel por encima del fondo. */
-  .cd-tabs, .cd-stack { position: relative; z-index: 1; }
+  @media (min-width: 721px) and (max-width: 1200px) { .qn-f--num { grid-column: span 2; } }
+  .qn-f > label, .qn-lab { display: block; margin-bottom: 7px; font-size: .8125rem; font-weight: 500; line-height: 1.3; color: rgba(246, 243, 236, .84); }
+  .qn-req { color: var(--gold); }
+  .qn-opt { font-weight: 400; color: var(--mist); }
 
-  /* Pestañas con indicador deslizante (lo posiciona el script). */
-  .cd-tabs {
-    position: relative;
-    display: flex;
-    gap: clamp(6px, 1.4vw, 20px);
-    border-bottom: 1px solid color-mix(in srgb, var(--color-lino) 14%, transparent);
-    /* En pantallas estrechas las 4 pestañas se deslizan horizontalmente en vez de romper línea. */
-    overflow-x: auto;
-    scrollbar-width: none;
+  .qn-box {
+    position: relative; display: flex; align-items: center;
+    min-height: 50px; background: var(--fill); border-radius: var(--r);
+    box-shadow: inset 0 0 0 1px transparent;
+    transition: background-color .25s ease, box-shadow .25s ease;
   }
-  .cd-tabs::-webkit-scrollbar { display: none; }
-  .cd-tab-ink {
-    position: absolute;
-    left: 0; bottom: -1px;
-    height: 2px;
-    width: 0;
-    background: var(--oro);
-    transform: translateX(0);
-    transition: transform .4s var(--ease), width .4s var(--ease);
-    pointer-events: none;
-  }
-  .cd-tab {
-    appearance: none;
-    flex: 0 0 auto;
-    white-space: nowrap;
-    background: transparent;
-    border: 0;
-    padding: 0 2px 14px;
-    font-family: inherit;
-    font-weight: 600;
-    font-size: 12px;
-    letter-spacing: .16em;
-    text-transform: uppercase;
-    color: color-mix(in srgb, var(--color-lino) 56%, transparent);
-    cursor: pointer;
-    transition: color .3s ease;
-  }
-  .cd-tab:hover { color: color-mix(in srgb, var(--color-lino) 85%, transparent); }
-  .cd-tab.is-active { color: var(--color-lino); }
-  .cd-tab:focus-visible { outline: 2px solid var(--oro); outline-offset: 3px; border-radius: 2px; }
-
-  /* Todos los paneles comparten la MISMA celda (se solapan): la altura del stack es la del
-     formulario más ALTO y NO cambia al alternar pestañas → la sección tiene tamaño fijo. El
-     panel inactivo se oculta con visibility/opacity (no display:none, que colapsaría la altura). */
-  .cd-stack { margin-top: clamp(20px, 2.4vw, 28px); display: grid; }
-  .cd-pane { grid-area: 1 / 1; }
-  .cd-pane.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
-  .cd-pane-title {
-    margin: 0 0 clamp(16px, 2vw, 22px);
-    font-weight: 300;
-    font-size: clamp(1.05rem, 1.4vw, 1.3rem);
-    line-height: 1.3;
-    letter-spacing: .02em;
-    text-transform: uppercase;
-    color: color-mix(in srgb, var(--color-lino) 90%, transparent);
-    max-width: 32ch;
-  }
-
-  /* Form: rejilla de 2 columnas; algunos campos ocupan toda la fila. */
-  .cd-form {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: clamp(16px, 1.8vw, 22px) clamp(16px, 2vw, 26px);
-  }
-  .cd-field { display: flex; flex-direction: column; min-width: 0; }
-  .cd-field--full { grid-column: 1 / -1; }
-  @media (max-width: 560px) {
-    .cd-form { grid-template-columns: 1fr; }
-    .cd-field { grid-column: 1 / -1; }
-  }
-
-  /* Encabezado de grupo (formularios con varios grupos, p. ej. referidos). */
-  .cd-group-legend {
-    grid-column: 1 / -1;
-    margin: clamp(30px, 4vw, 46px) 0 clamp(8px, 1.2vw, 14px);
-    padding-top: clamp(24px, 3vw, 34px);
-    border-top: 1px solid color-mix(in srgb, var(--color-lino) 16%, transparent);
-    font-weight: 600;
-    font-size: clamp(14px, 1.3vw, 16px);
-    letter-spacing: .1em;
-    text-transform: uppercase;
-    color: var(--oro);
-  }
-  .cd-form > .cd-group-legend:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
-
-  .cd-label {
-    display: block;
-    margin: 0 0 7px;
-    font-weight: 600;
-    font-size: 12px;
-    letter-spacing: .02em;
-    color: color-mix(in srgb, var(--color-lino) 82%, transparent);
-  }
-  .cd-req { color: var(--oro); }
-  .cd-opt { font-weight: 400; color: color-mix(in srgb, var(--color-lino) 45%, transparent); }
-
-  .cd-field input,
-  .cd-field textarea,
-  .cd-select select {
-    width: 100%;
-    background: transparent;
-    border: 0;
-    border-bottom: 1px solid color-mix(in srgb, var(--color-lino) 26%, transparent);
-    padding: 9px 2px;
-    font-family: inherit;
-    font-weight: 400;
-    font-size: 15px;
-    line-height: 1.5;
-    color: var(--color-lino);
-    outline: none;
-    transition: border-color .3s ease;
-  }
-  .cd-field textarea { resize: vertical; min-height: 60px; }
-  .cd-field input:focus,
-  .cd-field textarea:focus,
-  .cd-select select:focus { border-bottom-color: var(--oro); }
-  .cd-field input::placeholder,
-  .cd-field textarea::placeholder { color: color-mix(in srgb, var(--color-lino) 38%, transparent); }
-
-  /* Autocompletar de Windows/Chrome: por defecto pinta el campo de blanco (rompe el fondo
-     oscuro). Mantenemos texto claro y evitamos el relleno blanco retrasando indefinidamente el
-     pintado del fondo (truco estándar de transition larga). */
-  .cd-field input:-webkit-autofill,
-  .cd-field input:-webkit-autofill:hover,
-  .cd-field input:-webkit-autofill:focus,
-  .cd-field textarea:-webkit-autofill,
-  .cd-select select:-webkit-autofill {
-    -webkit-text-fill-color: var(--color-lino);
-    caret-color: var(--color-lino);
+  @media (hover: hover) and (pointer: fine) { .qn-box:hover { background: var(--fill-hi); } }
+  .qn-box:focus-within { background: var(--fill-hi); box-shadow: inset 0 0 0 1px var(--gold); }
+  .qn-box input { flex: 1; min-width: 0; height: 48px; padding: 0 14px; background: transparent; border: 0; outline: none; font-size: 1rem; color: var(--cream); }
+  .qn-box input::placeholder { color: rgba(246, 243, 236, .34); }
+  .qn-box input:-webkit-autofill, .qn-box input:-webkit-autofill:hover, .qn-box input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--cream); caret-color: var(--cream);
     transition: background-color 100000s ease-in-out 0s;
   }
+  .qn-suf { padding-right: 14px; font-size: .875rem; color: var(--mist); pointer-events: none; }
+  .qn-f.is-bad .qn-box { box-shadow: inset 0 0 0 1px var(--error); }
+  .qn-err { font-size: .8125rem; line-height: 1.4; color: var(--error); }
+  .qn-err:not(:empty) { margin-top: 7px; }
 
-  /* Desplegable del select en tono de marca (en Windows el <option> sí acepta color/fondo): el
-     menú deja de ser blanco con selección azul del SO y encaja con la sección oscura. */
-  .cd-select select option {
-    background-color: #17131F;
-    color: var(--color-lino);
+  .qn-step input { text-align: center; padding: 0 2px; font-variant-numeric: tabular-nums; }
+  .qn-step-b {
+    flex: 0 0 auto; width: 38px; height: 48px; display: grid; place-items: center;
+    background: none; border: 0; cursor: pointer; color: var(--mist);
+    transition: color .2s ease, transform .16s var(--ease-out); -webkit-tap-highlight-color: transparent;
   }
-  .cd-select select option:checked,
-  .cd-select select option:hover {
-    background-color: #241D30;
-    color: var(--oro);
-  }
+  .qn-step-b svg { width: 14px; height: 14px; }
+  .qn-step-b:active { transform: scale(.88); }
+  @media (hover: hover) and (pointer: fine) { .qn-step-b:hover { color: var(--gold); } }
 
-  /* Desplegable personalizado (reemplaza el <select> nativo → sin el resaltado azul del SO). */
-  .cd-combo { position: relative; }
-  .cd-combo-btn {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    background: transparent;
-    border: 0;
-    border-bottom: 1px solid color-mix(in srgb, var(--color-lino) 26%, transparent);
-    padding: 9px 2px;
-    font-family: inherit;
-    font-size: 15px;
-    line-height: 1.5;
-    color: var(--color-lino);
-    text-align: left;
-    cursor: pointer;
-    transition: border-color .3s ease;
-  }
-  .cd-combo-btn:focus-visible { outline: none; border-bottom-color: var(--oro); }
-  .cd-combo-btn[aria-expanded="true"] { border-bottom-color: var(--oro); }
-  .cd-combo.is-invalid .cd-combo-btn { border-bottom-color: #C98A6A; }
-  .cd-combo-val.is-empty { color: color-mix(in srgb, var(--color-lino) 38%, transparent); }
-  .cd-combo-chev { flex: 0 0 auto; display: inline-flex; color: var(--oro); transition: transform .25s var(--ease); }
-  .cd-combo-btn[aria-expanded="true"] .cd-combo-chev { transform: rotate(180deg); }
+  .qn-seg { position: relative; align-self: flex-start; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 4px; background: var(--fill); border-radius: var(--r); }
+  .qn-seg-ind { position: absolute; top: 4px; bottom: 4px; left: 4px; width: 0; border-radius: 1px; background: var(--gold); transition: transform .42s var(--ease-out); }
+  .qn-seg-btn { position: relative; z-index: 1; min-width: 128px; min-height: 42px; padding: 0 22px; background: none; border: 0; cursor: pointer; font-size: .9375rem; font-weight: 500; color: var(--mist); transition: color .3s ease; }
+  .qn-seg-btn[aria-checked="true"] { color: #100E17; font-weight: 600; }
+  @media (hover: hover) and (pointer: fine) { .qn-seg-btn[aria-checked="false"]:hover { color: var(--cream); } }
 
-  .cd-combo-list {
-    position: absolute;
-    left: 0; right: 0;
-    top: calc(100% + 6px);
-    z-index: 20;
-    margin: 0;
-    padding: 6px;
-    list-style: none;
-    background: #17131F;
-    border: 1px solid color-mix(in srgb, var(--color-lino) 16%, transparent);
-    border-radius: 2px;
-    box-shadow: 0 26px 54px -26px rgba(0, 0, 0, .66);
-    max-height: 244px;
-    overflow-y: auto;
+  .qn-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .qn-chip {
+    min-height: 44px; padding: 0 18px; cursor: pointer;
+    background: var(--fill); border: 1px solid transparent; border-radius: 999px;
+    font-size: .9375rem; color: rgba(246, 243, 236, .84);
+    transition: background-color .25s ease, border-color .25s ease, color .25s ease, transform .16s var(--ease-out);
   }
-  .cd-combo-list[hidden] { display: none; }
-  .cd-combo-opt {
-    padding: 10px 12px;
-    font-size: 14.5px;
-    line-height: 1.4;
-    color: color-mix(in srgb, var(--color-lino) 82%, transparent);
-    border-radius: 2px;
-    cursor: pointer;
-    outline: none;
-    transition: background .18s ease, color .18s ease;
-  }
-  .cd-combo-opt:hover,
-  .cd-combo-opt:focus { background: color-mix(in srgb, var(--color-lino) 9%, transparent); color: var(--color-lino); }
-  .cd-combo-opt[aria-selected="true"] { color: var(--oro); }
+  .qn-chip:active { transform: scale(.97); }
+  .qn-chip[aria-checked="true"] { background: rgba(221, 181, 108, .16); border-color: var(--gold); color: var(--cream); }
+  @media (hover: hover) and (pointer: fine) { .qn-chip[aria-checked="false"]:hover { background: var(--fill-hi); color: var(--cream); } }
+  .qn-f.is-bad .qn-chip { border-color: rgba(242, 168, 151, .6); }
 
-  .cd-seg { border: 0; margin: 0; padding: 0; min-width: 0; }
-  .cd-seg legend { padding: 0; }
-  .cd-seg-track { display: flex; align-items: center; margin-top: 2px; }
-  .cd-seg-btn {
-    flex: 0 0 auto;
-    background: transparent;
-    border: 0;
-    padding: 8px 0;
-    margin-right: 30px;
-    font-family: inherit;
-    font-weight: 500;
-    font-size: 15px;
-    color: color-mix(in srgb, var(--color-lino) 55%, transparent);
-    cursor: pointer;
-    transition: color .25s ease, transform .16s var(--ease);
-  }
-  .cd-seg-btn:active { transform: scale(.96); }
-  /* Seleccionado: solo color/peso (sin la línea dorada bajo el botón). */
-  .cd-seg-btn.is-on { color: var(--oro); font-weight: 600; }
-  .cd-seg-btn:focus-visible { outline: 2px solid var(--oro); outline-offset: 3px; }
+  .qn-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; margin-top: clamp(26px, 3vw, 34px); }
+  .qn-note { font-size: .8125rem; color: var(--mist); max-width: 38ch; }
 
-  .cd-foot { margin-top: clamp(4px, 1vw, 10px); }
-  .cd-submit {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--oro);
-    color: #100E17;
-    border: 0;
-    border-radius: 2px;
-    padding: 14px 32px;
-    font-family: inherit;
-    font-weight: 600;
-    font-size: 12px;
-    letter-spacing: .16em;
-    text-transform: uppercase;
-    text-decoration: none;
-    cursor: pointer;
-    transition: background .3s ease, transform .16s var(--ease);
+  /* Botón dorado: lo inunda la crema de izquierda a derecha (familia del botón del hero). */
+  .qn-cta {
+    display: inline-flex; align-items: center; justify-content: center; gap: .75em;
+    min-height: 54px; padding: 0 1.9rem;
+    font: 600 .75rem/1 var(--f-sans); letter-spacing: .15em; text-transform: uppercase; white-space: nowrap;
+    color: #100E17; text-decoration: none; cursor: pointer;
+    background: linear-gradient(var(--cream), var(--cream)) no-repeat 0 0 / 0% 100%, var(--gold);
+    background-origin: border-box; border: 1px solid transparent; border-radius: 0;
+    transition: background-size .44s var(--ease-out), transform .16s var(--ease-out);
+    -webkit-tap-highlight-color: transparent;
   }
-  .cd-submit:hover { background: #DCC08C; }
-  .cd-submit:active { transform: scale(.97); }
-  .cd-note {
-    margin: 14px 0 0;
-    font-size: 12px;
-    line-height: 1.5;
-    color: color-mix(in srgb, var(--color-lino) 52%, transparent);
-    max-width: 52ch;
-  }
+  .qn-cta svg { width: 16px; height: 16px; flex: 0 0 auto; }
+  .qn-cta:active { transform: scale(.97); }
+  .qn-cta:focus-visible { background-size: 100% 100%, auto; }
+  @media (hover: hover) and (pointer: fine) { .qn-cta:hover { background-size: 100% 100%, auto; transition-duration: .72s, .16s; } }
+  .qn-cta[aria-busy="true"] { pointer-events: none; }
+  .qn-cta-l { transition: opacity .2s ease; }
+  .qn-cta[aria-busy="true"] .qn-cta-l { opacity: .55; }
+  .qn-link { background: none; border: 0; padding: 10px 0; cursor: pointer; font-size: .75rem; font-weight: 600; letter-spacing: .15em; text-transform: uppercase; color: var(--cream); box-shadow: inset 0 -1px 0 rgba(221, 181, 108, .55); transition: color .25s ease; }
+  @media (hover: hover) and (pointer: fine) { .qn-link:hover { color: var(--gold); } }
 
-  /* Estado "gracias" */
-  .cd-done[hidden] { display: none; }
-  .cd-tick { display: block; width: 44px; height: 2px; background: var(--oro); margin-bottom: clamp(16px, 2vw, 22px); }
-  .cd-done-h {
-    margin: 0 0 12px;
-    font-weight: 300;
-    font-size: clamp(1.3rem, 2.2vw, 1.7rem);
-    line-height: 1.12;
-    color: var(--color-lino);
-    outline: none;
-  }
-  .cd-done-p {
-    margin: 0 0 clamp(18px, 2.2vw, 26px);
-    font-weight: 300;
-    font-size: 1rem;
-    line-height: 1.6;
-    color: color-mix(in srgb, var(--color-lino) 74%, transparent);
-    max-width: 44ch;
-  }
-  .cd-done-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 24px; }
-  .cd-reset {
-    background: transparent;
-    border: 0;
-    padding: 6px 0;
-    font-family: inherit;
-    font-weight: 600;
-    font-size: 12px;
-    letter-spacing: .12em;
-    text-transform: uppercase;
-    color: var(--oro);
-    cursor: pointer;
-    box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--oro) 45%, transparent);
-    transition: color .25s ease;
-  }
-  .cd-reset:hover { color: var(--color-lino); }
+  .qn-done[hidden] { display: none; }
+  .qn-tick { display: block; width: 56px; height: 2px; background: var(--gold); transform-origin: left; animation: qn-draw .7s var(--ease-out) backwards; }
+  .qn-done-h { margin-top: 22px; font-family: var(--f-display); font-weight: 400; font-size: clamp(1.5rem, 1.15rem + 1.2vw, 2.1rem); line-height: 1.15; outline: none; animation: qn-rise .55s var(--ease-out) .12s backwards; }
+  .qn-done-p { margin-top: 12px; max-width: 46ch; color: var(--mist); animation: qn-rise .55s var(--ease-out) .18s backwards; }
+  .qn-done-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; margin-top: 26px; animation: qn-rise .55s var(--ease-out) .24s backwards; }
+  @keyframes qn-draw { from { transform: scaleX(0); } }
+  @keyframes qn-rise { from { opacity: 0; transform: translateY(8px); } }
 
-  /* Motion: el panel entrante hace un fundido-ascenso corto (state transition). */
-  @keyframes cd-pane-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-  .cd-pane:not(.is-hidden) { animation: cd-pane-in .42s var(--ease) both; }
-  .cd-done:not([hidden]) { animation: cd-pane-in .32s var(--ease) both; }
-
+  @media (max-width: 980px) {
+    .qn-head, .qn-paths { grid-column: 1 / -1; }
+    .qn-head { position: static; }
+    .qn-paths { margin-top: 56px; }
+  }
+  @media (max-width: 720px) {
+    .qn-grid4 { grid-template-columns: 1fr 1fr; }
+    .qn-f { grid-column: 1 / -1; }
+    .qn-f--num { grid-column: span 1; }
+  }
+  @media (max-width: 560px) {
+    .qn-go { width: 44px; height: 44px; }
+    .qn-foot .qn-cta { width: 100%; }
+    .qn-seg { display: grid; width: 100%; align-self: stretch; }
+    .qn-seg-btn { min-width: 0; }
+  }
   @media (prefers-reduced-motion: reduce) {
-    .cd-tab-ink { transition: none; }
-    .cd-pane:not([hidden]), .cd-done:not([hidden]) { animation: none; }
-    .cd-seg-btn, .cd-wa { transition: none; }
+    .qn-panel, .qn-path.is-open .qn-panel { transition: none; }
+    .qn-body, .qn-path.is-open .qn-body { transform: none; }
+    .qn-card-bg img { transform: none; transition: none; }
+    .qn-t, .qn-d, .qn-go svg, .qn-seg-ind, .qn-prog i { transition-property: opacity; }
+    .qn-cta:active, .qn-chip:active, .qn-step-b:active, .qn-btn:active .qn-go { transform: none; }
+    .qn-tick, .qn-done-h, .qn-done-p, .qn-done-acts { animation: none; }
   }
 </style>
 
 <script>
-  // CTA de contacto directo: pestañas que intercambian el formulario en vivo + segmented toggle
-  // + envío a estado "gracias" + reset. Solo transform/opacity; sin librerías.
-  (function () {
-    const root = document.querySelector<HTMLElement>('.cd');
-    if (!root) return;
+  // «¿Qué necesitas?»: abrir/cerrar filas, controles, validación en línea, progreso y envío.
+  (() => {
+    const list = document.querySelector<HTMLElement>('[data-qn-list]');
+    if (!list) return;
+    const WA = '584122398253';
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const rows = Array.from(list.querySelectorAll<HTMLElement>('.qn-path'));
+    const hashOf = (row: HTMLElement) => row.id;
 
-    const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('.cd-tab'));
-    const ink = root.querySelector<HTMLElement>('.cd-tab-ink');
-    const panes = new Map<string, HTMLElement>();
-    root.querySelectorAll<HTMLElement>('.cd-pane').forEach((p) => {
-      if (p.dataset.pane) panes.set(p.dataset.pane, p);
-    });
+    // ---------- Abrir / cerrar ----------
+    // Al cambiar de fila, la que se cierra ARRIBA encoge la página: se compensa SOLO ese cambio de
+    // maquetación (la posición de la cabecera en el documento), nunca el scroll del usuario, y
+    // cualquier gesto (rueda, tecla, toque) lo corta. La página no se mueve sola.
+    let hold = 0;
+    const stopAuto = () => { cancelAnimationFrame(hold); hold = 0; };
+    for (const ev of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(ev, stopAuto, { passive: true, capture: true });
+    const keepInPlace = (row: HTMLElement) => {
+      cancelAnimationFrame(hold);
+      const btn = row.querySelector<HTMLElement>('.qn-btn')!;
+      let docY = btn.getBoundingClientRect().top + scrollY;
+      const t0 = performance.now();
+      const step = () => {
+        const now = btn.getBoundingClientRect().top + scrollY;
+        const dy = now - docY;
+        if (Math.abs(dy) > .5) { window.scrollTo(0, scrollY + dy); docY = now; }
+        hold = performance.now() - t0 < 620 ? requestAnimationFrame(step) : 0;
+      };
+      hold = requestAnimationFrame(step);
+    };
+    const setOpen = (row: HTMLElement, open: boolean, focus = false) => {
+      row.classList.toggle('is-open', open);
+      row.querySelector('.qn-btn')!.setAttribute('aria-expanded', String(open));
+      if (open) {
+        requestAnimationFrame(() => placeSeg(row));
+        if (focus) setTimeout(() => row.querySelector<HTMLElement>('.qn-form:not([hidden]) .qn-seg-btn[aria-checked="true"], .qn-form:not([hidden]) input:not([type=hidden])')?.focus({ preventScroll: true }), reduce ? 0 : 380);
+      }
+    };
+    const toggle = (row: HTMLElement, focus = false) => {
+      const opening = !row.classList.contains('is-open');
+      rows.forEach((r) => { if (r !== row && r.classList.contains('is-open')) setOpen(r, false); });
+      setOpen(row, opening, focus);
+      list.classList.toggle('has-open', opening);
+      keepInPlace(row);
+      if (opening) history.replaceState(null, '', '#' + hashOf(row));
+    };
+    rows.forEach((row) => row.querySelector('.qn-btn')!.addEventListener('click', (e) => toggle(row, (e as MouseEvent).detail === 0)));
 
-    const moveInk = (tab: HTMLButtonElement) => {
-      if (!ink) return;
-      ink.style.width = tab.offsetWidth + 'px';
-      ink.style.transform = `translateX(${tab.offsetLeft}px)`;
+    // ---------- Validación en línea + progreso ----------
+    const setErr = (f: HTMLElement, msg: string) => {
+      f.classList.toggle('is-bad', !!msg);
+      const e = f.querySelector('.qn-err'); if (e) e.textContent = msg;
+      const ctl = f.querySelector('input:not([type=hidden])') || f.querySelector('.qn-chips');
+      if (ctl) { if (msg) ctl.setAttribute('aria-invalid', 'true'); else ctl.removeAttribute('aria-invalid'); }
+    };
+    const clearErr = (f: HTMLElement | null) => { if (f) setErr(f, ''); };
+    const check = (f: HTMLElement) => {
+      if (f.hasAttribute('data-chips')) return f.dataset.required === 'true' && !f.querySelector<HTMLInputElement>('input[type=hidden]')!.value ? 'Elige una opción.' : '';
+      const input = f.querySelector<HTMLInputElement>('input:not([type=hidden])');
+      if (!input) return '';
+      const v = input.value.trim();
+      if (!v) return input.required ? 'Completa este campo.' : '';
+      if (input.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return 'Revisa el correo: debe verse como nombre@dominio.com.';
+      if (input.type === 'tel' && v.replace(/\D/g, '').length < 7) return 'Revisa el número: faltan dígitos.';
+      if (input.inputMode === 'numeric' && !/^\d+([.,]\d+)?$/.test(v)) return 'Escribe solo el número.';
+      return '';
+    };
+    const progress = (form: HTMLFormElement) => {
+      const req = Array.from(form.querySelectorAll<HTMLElement>('.qn-f[data-field]')).filter((f) => f.querySelector('[required]') || f.dataset.required === 'true');
+      const ok = req.filter((f) => f.hasAttribute('data-chips')
+        ? !!f.querySelector<HTMLInputElement>('input[type=hidden]')!.value
+        : !!f.querySelector<HTMLInputElement>('input:not([type=hidden])')!.value.trim() && !check(f)).length;
+      form.closest('.qn-card')!.querySelector<HTMLElement>('.qn-prog i')!.style.transform = `scaleX(${req.length ? ok / req.length : 0})`;
     };
 
-    const activate = (key: string) => {
-      tabs.forEach((t) => {
-        const on = t.dataset.tab === key;
-        t.classList.toggle('is-active', on);
-        t.setAttribute('aria-selected', String(on));
-        t.tabIndex = on ? 0 : -1;
-        if (on) moveInk(t);
+    // ---------- Una sola elección (selector de dos y opciones), con flechas ----------
+    const radios = (group: HTMLElement, sel: string, onPick: (b: HTMLElement) => void) => {
+      const btns = Array.from(group.querySelectorAll<HTMLElement>(sel));
+      const pick = (b: HTMLElement, focus = false) => {
+        btns.forEach((x) => { const on = x === b; x.setAttribute('aria-checked', String(on)); x.tabIndex = on ? 0 : -1; });
+        onPick(b); if (focus) b.focus();
+      };
+      btns.forEach((b, i) => {
+        b.addEventListener('click', () => pick(b));
+        b.addEventListener('keydown', (e) => {
+          const n = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+          if (n) { e.preventDefault(); pick(btns[(i + n + btns.length) % btns.length], true); }
+        });
       });
-      panes.forEach((pane, k) => {
-        const hide = k !== key;
-        pane.classList.toggle('is-hidden', hide);
-        pane.setAttribute('aria-hidden', String(hide));
-      });
+      return () => btns.forEach((x, i) => { x.setAttribute('aria-checked', 'false'); x.tabIndex = i === 0 ? 0 : -1; });
     };
+    const placeSeg = (scope: Element) => scope.querySelectorAll<HTMLElement>('.qn-seg').forEach((seg) => {
+      const on = seg.querySelector<HTMLElement>('.qn-seg-btn[aria-checked="true"]'), ind = seg.querySelector<HTMLElement>('.qn-seg-ind')!;
+      if (!on || !on.offsetWidth) return;
+      ind.style.width = `${on.offsetWidth}px`;
+      ind.style.transform = `translateX(${on.offsetLeft - 4}px)`;
+    });
+    list.querySelectorAll<HTMLElement>('.qn-seg').forEach((seg) => {
+      const input = seg.parentElement!.querySelector<HTMLInputElement>('input[type=hidden]')!;
+      radios(seg, '.qn-seg-btn', (b) => { input.value = b.dataset.val!; placeSeg(seg.parentElement!); });
+    });
+    const chipReset = new Map<HTMLElement, () => void>();
+    list.querySelectorAll<HTMLElement>('[data-chips]').forEach((f) => {
+      const input = f.querySelector<HTMLInputElement>('input[type=hidden]')!;
+      chipReset.set(f, radios(f.querySelector<HTMLElement>('.qn-chips')!, '.qn-chip', (b) => { input.value = b.dataset.val!; clearErr(f); progress(f.closest('form')!); }));
+    });
+    addEventListener('resize', () => rows.forEach(placeSeg));
+    document.fonts?.ready.then(() => rows.forEach(placeSeg));
 
-    tabs.forEach((tab, i) => {
-      tab.addEventListener('click', () => { if (tab.dataset.tab) activate(tab.dataset.tab); });
-      // Navegación por teclado entre pestañas (flechas / inicio / fin).
-      tab.addEventListener('keydown', (e) => {
-        let next = -1;
-        if (e.key === 'ArrowRight') next = (i + 1) % tabs.length;
-        else if (e.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length;
-        else if (e.key === 'Home') next = 0;
-        else if (e.key === 'End') next = tabs.length - 1;
-        if (next < 0) return;
+    // ---------- Contadores ----------
+    list.querySelectorAll<HTMLElement>('.qn-step').forEach((box) => {
+      const input = box.querySelector<HTMLInputElement>('input')!, f = box.closest<HTMLElement>('.qn-f')!;
+      box.querySelectorAll<HTMLElement>('.qn-step-b').forEach((b) => b.addEventListener('click', () => {
+        const cur = parseInt(input.value, 10), d = Number(b.dataset.d);
+        input.value = String(Math.max(0, Math.min(99, Number.isNaN(cur) ? Math.max(0, d) : cur + d)));
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        if (f.classList.contains('is-bad')) setErr(f, check(f));
+      }));
+    });
+    list.querySelectorAll<HTMLInputElement>('.qn-f[data-field] input:not([type=hidden])').forEach((input) => {
+      const f = input.closest<HTMLElement>('.qn-f')!, form = input.closest('form')!;
+      input.addEventListener('blur', () => { if (input.value.trim() || f.classList.contains('is-bad')) setErr(f, check(f)); });
+      input.addEventListener('input', () => { if (f.classList.contains('is-bad') && !check(f)) clearErr(f); progress(form); });
+    });
+
+    // ---------- Envío → gracias (sin backend, como antes) ----------
+    const INTENT: Record<string, (v: Record<string, string>) => string> = {
+      comprar: (v) => (v.operacion || 'Comprar').toLowerCase(),
+      vender: (v) => v.operacion === 'Alquilar' ? 'alquilar mi inmueble' : 'vender mi inmueble',
+      invertir: () => 'invertir desde el exterior',
+      referidos: () => 'referir a un cliente',
+    };
+    list.querySelectorAll<HTMLFormElement>('.qn-form').forEach((form) => {
+      const row = form.closest<HTMLElement>('.qn-path')!, key = row.dataset.key!;
+      const done = row.querySelector<HTMLElement>('.qn-done')!, btn = form.querySelector<HTMLElement>('[type=submit]')!;
+      const head = row.querySelector<HTMLElement>('.qn-card-head')!, main = row.querySelector<HTMLElement>('.qn-main')!;
+      const doneH = done.querySelector<HTMLElement>('.qn-done-h')!;
+      form.addEventListener('submit', (e) => {
         e.preventDefault();
-        const t = tabs[next];
-        t.focus();
-        if (t.dataset.tab) activate(t.dataset.tab);
+        let first: HTMLElement | null = null;
+        form.querySelectorAll<HTMLElement>('.qn-f[data-field]').forEach((f) => { const m = check(f); setErr(f, m); if (m && !first) first = f; });
+        if (first) { (first as HTMLElement).querySelector<HTMLElement>('input:not([type=hidden]), .qn-chip')?.focus(); return; }
+        const v = Object.fromEntries(new FormData(form)) as Record<string, string>;
+        btn.setAttribute('aria-busy', 'true');
+        setTimeout(() => {                                   // aquí irá el envío real
+          btn.removeAttribute('aria-busy');
+          const full = (v.nombre || v.ref_nombre || '').trim(), name = full.split(/\s+/)[0];
+          const h = done.dataset.doneH || '';
+          doneH.textContent = name ? h.replace(/^Gracias\./, `Gracias, ${name}.`) : h;
+          const msg = `Hola, soy ${full}. Acabo de dejar una solicitud en la web para ${(INTENT[key] || (() => 'hablar con un asesor'))(v)}.`;
+          done.querySelector<HTMLAnchorElement>('.qn-done-wa')!.href = `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`;
+          form.hidden = true; head.hidden = true; done.hidden = false; main.classList.add('is-done');
+          doneH.focus({ preventScroll: true });
+        }, reduce ? 0 : 420);
+      });
+      row.querySelector<HTMLElement>('.qn-again')!.addEventListener('click', () => {
+        form.reset();
+        form.querySelectorAll<HTMLElement>('.qn-f[data-field]').forEach(clearErr);
+        form.querySelectorAll<HTMLElement>('[data-chips]').forEach((f) => { chipReset.get(f)?.(); f.querySelector<HTMLInputElement>('input[type=hidden]')!.value = ''; });
+        form.querySelectorAll<HTMLElement>('.qn-seg').forEach((seg) => seg.querySelector<HTMLElement>('.qn-seg-btn')?.click());
+        done.hidden = true; form.hidden = false; head.hidden = false; main.classList.remove('is-done');
+        progress(form);
+        form.querySelector<HTMLElement>('.qn-seg-btn[aria-checked="true"], input:not([type=hidden])')?.focus();
       });
     });
 
-    // Posición inicial del indicador (y recálculo al redimensionar).
-    const initInk = () => { const act = tabs.find((t) => t.classList.contains('is-active')); if (act) moveInk(act); };
-    if ('requestAnimationFrame' in window) requestAnimationFrame(initInk); else initInk();
-    addEventListener('resize', initInk);
-    addEventListener('load', initInk);
+    // ---------- Fotos de las tarjetas: se cargan y decodifican en reposo ----------
+    const warm = () => list.querySelectorAll<HTMLImageElement>('.qn-card-bg img').forEach((im) => { im.loading = 'eager'; im.decode?.().catch(() => {}); });
+    if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 4000 }); else setTimeout(warm, 2500);
 
-    // Desplegables personalizados (reemplazan el <select> nativo → sin resaltado azul del SO).
-    root.querySelectorAll<HTMLElement>('.cd-combo').forEach((combo) => {
-      const btn = combo.querySelector<HTMLButtonElement>('.cd-combo-btn');
-      const list = combo.querySelector<HTMLElement>('.cd-combo-list');
-      const val = combo.querySelector<HTMLElement>('.cd-combo-val');
-      const input = combo.querySelector<HTMLInputElement>('[data-combo-input]');
-      if (!btn || !list || !val || !input) return;
-      const opts = Array.from(list.querySelectorAll<HTMLElement>('.cd-combo-opt'));
-      opts.forEach((o) => (o.tabIndex = -1));
-
-      const setOpen = (open: boolean) => {
-        list.hidden = !open;
-        btn.setAttribute('aria-expanded', String(open));
-        if (open) {
-          const sel = opts.find((o) => o.getAttribute('aria-selected') === 'true') || opts[0];
-          sel?.focus();
-        }
-      };
-      const choose = (opt: HTMLElement) => {
-        opts.forEach((o) => o.setAttribute('aria-selected', String(o === opt)));
-        val.textContent = opt.dataset.val || '';
-        val.classList.remove('is-empty');
-        input.value = opt.dataset.val || '';
-        combo.classList.remove('is-invalid');
-        setOpen(false);
-        btn.focus();
-      };
-
-      btn.addEventListener('click', () => setOpen(list.hidden));
-      btn.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(true); }
-      });
-      opts.forEach((o, i) => {
-        o.addEventListener('click', () => choose(o));
-        o.addEventListener('keydown', (e) => {
-          if (e.key === 'ArrowDown') { e.preventDefault(); opts[(i + 1) % opts.length].focus(); }
-          else if (e.key === 'ArrowUp') { e.preventDefault(); opts[(i - 1 + opts.length) % opts.length].focus(); }
-          else if (e.key === 'Home') { e.preventDefault(); opts[0].focus(); }
-          else if (e.key === 'End') { e.preventDefault(); opts[opts.length - 1].focus(); }
-          else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(o); }
-          else if (e.key === 'Escape') { e.preventDefault(); setOpen(false); btn.focus(); }
-          else if (e.key === 'Tab') { setOpen(false); }
-        });
-      });
-      document.addEventListener('click', (e) => {
-        if (!list.hidden && !combo.contains(e.target as Node)) setOpen(false);
-      });
-    });
-
-    // Lógica por formulario: segmented toggle, envío → gracias, reset.
-    root.querySelectorAll<HTMLElement>('.cd-pane').forEach((pane) => {
-      const form = pane.querySelector<HTMLFormElement>('.cd-form');
-      const done = pane.querySelector<HTMLElement>('.cd-done');
-
-      pane.querySelectorAll<HTMLElement>('.cd-seg').forEach((seg) => {
-        const btns = Array.from(seg.querySelectorAll<HTMLButtonElement>('.cd-seg-btn'));
-        const hidden = seg.querySelector<HTMLInputElement>('input[type="hidden"]');
-        btns.forEach((btn) => {
-          btn.addEventListener('click', () => {
-            btns.forEach((b) => {
-              const on = b === btn;
-              b.classList.toggle('is-on', on);
-              b.setAttribute('aria-checked', String(on));
-            });
-            if (hidden) hidden.value = btn.dataset.segVal ?? hidden.value;
-          });
-        });
-      });
-
-      form?.addEventListener('submit', (e) => {
-        e.preventDefault();
-        if (!form.reportValidity()) return;
-        // Validación de los desplegables personalizados (el input oculto no lo valida el navegador).
-        let ok = true;
-        form.querySelectorAll<HTMLElement>('.cd-combo[data-required]').forEach((combo) => {
-          const input = combo.querySelector<HTMLInputElement>('[data-combo-input]');
-          const bad = !input || !input.value;
-          combo.classList.toggle('is-invalid', bad);
-          if (bad) ok = false;
-        });
-        if (!ok) { form.querySelector<HTMLElement>('.cd-combo.is-invalid .cd-combo-btn')?.focus(); return; }
-        form.hidden = true;
-        if (done) {
-          done.hidden = false;
-          (done.querySelector<HTMLElement>('.cd-done-h'))?.focus();
-        }
-      });
-
-      pane.querySelector<HTMLButtonElement>('.cd-reset')?.addEventListener('click', () => {
-        form?.reset();
-        if (done) done.hidden = true;
-        if (form) form.hidden = false;
-        // Reinicia los combos personalizados (form.reset no limpia la UI custom).
-        pane.querySelectorAll<HTMLElement>('.cd-combo').forEach((combo) => {
-          const input = combo.querySelector<HTMLInputElement>('[data-combo-input]');
-          const val = combo.querySelector<HTMLElement>('.cd-combo-val');
-          if (input) input.value = '';
-          if (val) { val.textContent = val.dataset.placeholder ?? ''; val.classList.add('is-empty'); }
-          combo.classList.remove('is-invalid');
-          combo.querySelectorAll('[aria-selected="true"]').forEach((o) => o.setAttribute('aria-selected', 'false'));
-        });
-        pane.querySelectorAll<HTMLElement>('.cd-seg').forEach((seg) => {
-          const btns = Array.from(seg.querySelectorAll<HTMLButtonElement>('.cd-seg-btn'));
-          const hidden = seg.querySelector<HTMLInputElement>('input[type="hidden"]');
-          btns.forEach((b, i) => {
-            b.classList.toggle('is-on', i === 0);
-            b.setAttribute('aria-checked', String(i === 0));
-          });
-          if (hidden && btns[0]) hidden.value = btns[0].dataset.segVal ?? hidden.value;
-        });
-      });
-    });
+    // ---------- Enlace profundo (#quiero-vender…) ----------
+    const fromHash = () => {
+      const row = rows.find((r) => '#' + hashOf(r) === location.hash);
+      if (row && !row.classList.contains('is-open')) toggle(row);
+    };
+    addEventListener('hashchange', fromHash);
+    fromHash();
   })();
 </script>

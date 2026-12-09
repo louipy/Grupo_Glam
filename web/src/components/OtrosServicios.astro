@@ -2,7 +2,7 @@
 // OTROS SERVICIOS · experimento SPLIT 50/50. Dos tiles fotográficos a sangre, cada uno al 50%
 // del ancho y a toda la altura (100svh), como el ÚLTIMO contenido de la lámina clara (.cc-clara):
 // la banda oscura que sigue (.cc-oscura) sube y lo CUBRE al escrollear (animación "cover").
-// Sin título de sección ni lead: solo el gancho por tile (kicker + titular + cuerpo + CTA) que
+// Sin título de sección ni lead: solo el gancho por tile (titular + cuerpo + CTA; sin etiqueta encima desde 2026-12-08, pedido del usuario) que
 // enlaza a su página dedicada. Sombreado trabajado: foto a opacidad plena + degradado anclado
 // SOLO al tercio inferior + text-shadow sutil → la foto no se opaca y la letra mantiene contraste.
 // Lenguaje de marca: lino/tinta/bronce, Montserrat, hairline bronce entre mitades, radio 2px.
@@ -10,7 +10,6 @@
 
 const servicios = [
   {
-    kicker: 'Programa de referidos',
     title: 'Gana hasta 20% por cada cliente que refieras.',
     body: 'Recomienda a quien quiera comprar, vender o alquilar. Si cierra con nosotros, tú ganas comisión.',
     cta: 'Conocer el programa',
@@ -21,7 +20,6 @@ const servicios = [
     responsive: true,
   },
   {
-    kicker: 'Inversión internacional',
     title: 'Invierte en Venezuela desde el extranjero.',
     body: 'El mismo respaldo legal y blindaje, sin viajar. Tu capital trabaja en dólares.',
     cta: 'Ver cómo invertir',
@@ -43,7 +41,7 @@ const splitSizes = '(min-width: 768px) 50vw, 100vw';
 <section class="svc" data-navtone="dark" aria-label="Otros servicios">
   <div class="svc-grid">
     {servicios.map((s) => (
-      <a class="svc-card reveal" href={s.href} aria-label={`${s.kicker}: ${s.title}`}>
+      <a class="svc-card reveal" href={s.href} aria-label={s.title}>
         <div class="svc-media" aria-hidden="true">
           {s.responsive ? (
             <picture>
@@ -64,7 +62,6 @@ const splitSizes = '(min-width: 768px) 50vw, 100vw';
         </div>
 
         <div class="svc-body">
-          <span class="svc-k">{s.kicker}</span>
           <h3 class="svc-h">{s.title}</h3>
           <p class="svc-p">{s.body}</p>
           <span class="svc-cta">{s.cta} <span class="arw" aria-hidden="true">&rarr;</span></span>
@@ -180,14 +177,6 @@ const splitSizes = '(min-width: 768px) 50vw, 100vw';
     justify-content: flex-end;
     gap: clamp(9px, 1vw, 13px);
     padding: clamp(26px, 3.4vw, 52px);
-  }
-  .svc-k {
-    font-weight: 600;
-    font-size: 11px;
-    letter-spacing: .22em;
-    text-transform: uppercase;
-    color: var(--oro);
-    text-shadow: 0 1px 10px rgba(0, 0, 0, .35);
   }
   .svc-h {
     margin: 0;

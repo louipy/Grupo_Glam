@@ -684,6 +684,9 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
         }
       }
       render();
+      // La lámina negra de la nav (HeroNav) se calcula con la geometría YA escrita en este
+      // cuadro: si la lee antes que este render, va un cuadro tarde y deja ver el blanco.
+      (window as any).ggNavPlate?.();
       const waiting = doneAt >= 0 && !open && target > sheetTop - viewH - GATE_PAD;
       if (s !== target || gateO > 0 || waiting || !camRest) raf = requestAnimationFrame(tick); else last = 0;
     };

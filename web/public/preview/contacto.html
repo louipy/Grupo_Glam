@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>¿Qué necesitas? · Contacto · Grupo Glam (vista previa)</title>
+<meta name="description" content="Cierre de la home de Grupo Glam: elige qué necesitas y deja tus datos. Te escribe el consultor que corresponde en menos de 2 horas." />
+<meta name="theme-color" content="#100E17" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet" />
+<!--
+  CIERRE DE LA HOME · «¿Qué necesitas?» (vista previa independiente; v2 del 2026-12-08)
+  Fusión de dos piezas:
+    · ORGANIZACIÓN de «¿Qué necesitas?» (preview/home.html, sección B): índice tipográfico por
+      intención, filas grandes en serif, flecha redonda, filete que se dibuja.
+    · FORMULARIOS de «Contacta al equipo para comenzar» (src/components/ContactoDirecto.astro):
+      los cuatro reales, con su contenido copiado literal de src/data/contactoForms.ts (FORMS).
+      Del original se recupera también el panel con foto tenue «en lo oscuro», ahora uno por
+      formulario.
+  El índice es el selector: cada fila se despliega en su tarjeta. La tarjeta lleva su propia
+  foto apagada, una cabecera (título + cuántos datos son obligatorios + barra de progreso) y los
+  campos ordenados en bloques con nombre. La presentación decide bloques, anchos y controles
+  (selector de dos, contadores, opciones a la vista); el contenido no cambia.
+  v2 (pedido del usuario): margen DERECHO = el del muro de Aliados, clamp(16px, 2.4vw, 44px); el
+  izquierdo igual que antes. Sin el bloque «¿Prefieres hablar ya?».
+  Enlace profundo: #quiero-comprar, #quiero-vender, #quiero-invertir, #quiero-referir.
+-->
+<style>
+  :root {
+    --night:   #100E17;
+    --cream:   #F6F3EC;
+    --mist:    #A39DA8;
+    --gold:    #DDB56C;
+    --gold-hi: #EBCB8B;
+    --error:   #F2A897;                      /* 8,9:1 sobre la noche */
+    --line:    rgba(246, 243, 236, .14);
+    --line-hi: rgba(246, 243, 236, .30);
+    --fill:    rgba(246, 243, 236, .045);    /* relleno de los campos */
+    --fill-hi: rgba(246, 243, 236, .075);
+    --f-display: 'Playfair Display', Georgia, serif;
+    --f-sans:    'Montserrat', system-ui, sans-serif;
+    --gutter:  clamp(20px, 5vw, 72px);
+    --ali:     clamp(16px, 2.4vw, 44px);     /* margen del muro de Aliados (home) */
+    --maxw:    1400px;
+    --section: clamp(5.5rem, 3rem + 8vw, 10rem);
+    --nav-h:   66px;
+    --r:       2px;
+    --ease-out:    cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--night); color: var(--cream);
+    font: 400 1.0625rem/1.65 var(--f-sans);
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  }
+  h2, h3, p { margin: 0; }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* ===================================================================== Sección */
+  .ask { position: relative; padding-block: var(--section); min-height: 100svh; }
+  /* Izquierda: la de siempre (gutter o centrado a 1400). Derecha: la de Aliados. */
+  .ask-wrap { margin-left: max(var(--gutter), (100% - var(--maxw)) / 2); margin-right: var(--ali); }
+  .ask-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: clamp(16px, 2vw, 32px); }
+
+  .ask-head { grid-column: 1 / span 4; position: sticky; top: calc(var(--nav-h) + 48px); align-self: start; container-type: inline-size; }
+  /* Una sola línea: el tamaño sale del ancho de la columna (cqi), con tope de 5rem. */
+  .ask-h {
+    font-family: var(--f-display); font-weight: 400;
+    font-size: min(5rem, var(--h-fit, 14cqi)); line-height: 1.02; letter-spacing: -.012em;
+    white-space: nowrap;
+  }
+  .ask-lead { margin-top: clamp(20px, 2.2vw, 28px); max-width: 34ch; font-size: clamp(1.02rem, .98rem + .2vw, 1.125rem); line-height: 1.6; color: var(--mist); text-wrap: pretty; }
+
+  /* ---- Índice por intención = selector de formulario ---- */
+  .paths { grid-column: 6 / span 7; border-top: 1px solid var(--line); }
+  .path { position: relative; border-bottom: 1px solid var(--line); }
+  .path::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--gold);
+    transform: scaleX(0); transform-origin: left; transition: transform .6s var(--ease-out);
+  }
+  .path.is-open::after { transform: scaleX(1); }
+  .path-btn {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 24px;
+    width: 100%; padding: clamp(22px, 2.6vw, 34px) 0; text-align: left;
+    background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .path-t {
+    font-family: var(--f-display); font-weight: 400;
+    font-size: clamp(1.9rem, 1.25rem + 2.1vw, 3.2rem); line-height: 1.06; letter-spacing: -.01em;
+    transition: transform .5s var(--ease-out), opacity .35s ease;
+  }
+  .path-d { grid-column: 1; max-width: 50ch; font-size: .9375rem; line-height: 1.6; color: var(--mist); transition: transform .5s var(--ease-out) .03s, opacity .35s ease; }
+  .path-go {
+    grid-column: 2; grid-row: 1 / span 2;
+    width: 52px; height: 52px; display: grid; place-items: center;
+    border: 1px solid transparent; border-radius: 999px;
+    transition: background-color .3s ease, border-color .3s ease, color .3s ease, transform .16s var(--ease-out);
+  }
+  .path-go svg { width: 22px; height: 22px; transition: transform .45s var(--ease-out); }
+  .path-btn:active .path-go { transform: scale(.94); }
+  @media (hover: hover) and (pointer: fine) {
+    .path:not(.is-open):hover::after { transform: scaleX(1); }
+    .path:not(.is-open) .path-btn:hover .path-t,
+    .path:not(.is-open) .path-btn:hover .path-d { transform: translateX(10px); }
+    .path:not(.is-open) .path-btn:hover .path-go svg { transform: translateX(6px); }
+    .path:not(.is-open) .path-btn:hover .path-go { color: var(--gold); }
+  }
+  .path.is-open .path-go { background: var(--gold); border-color: var(--gold); color: var(--night); }
+  .path.is-open .path-go svg { width: 18px; height: 18px; transform: rotate(90deg); }
+  .paths.has-open .path:not(.is-open) .path-t { opacity: .42; }
+  .paths.has-open .path:not(.is-open) .path-d { opacity: .55; }
+  @media (hover: hover) and (pointer: fine) {
+    .paths.has-open .path:not(.is-open) .path-btn:hover .path-t,
+    .paths.has-open .path:not(.is-open) .path-btn:hover .path-d { opacity: 1; }
+  }
+
+  /* Despliegue (acordeón 0fr → 1fr): entrada 560 ms con curva de cajón, salida 340 ms. La
+     tarjeta entra una vez, en bloque; su foto se asienta (1,06 → 1) mientras se abre. */
+  .path-panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .34s var(--ease-out); }
+  .path.is-open .path-panel { grid-template-rows: 1fr; transition-duration: .56s; transition-timing-function: var(--ease-drawer); }
+  .path-inner { min-height: 0; overflow: hidden; }
+  .path-body { padding: 0 0 clamp(28px, 3.4vw, 44px); opacity: 0; transform: translateY(10px); transition: opacity .16s ease, transform .16s ease; }
+  .path.is-open .path-body { opacity: 1; transform: none; transition: opacity .42s var(--ease-out) .1s, transform .56s var(--ease-out) .1s; }
+  .path:not(.is-open) .path-panel { visibility: hidden; transition: grid-template-rows .34s var(--ease-out), visibility 0s .34s; }
+
+  /* ===================================================================== Tarjeta */
+  .card {
+    position: relative; isolation: isolate; overflow: hidden;
+    border-radius: var(--r);
+    background: #15121D;
+  }
+  .card-bg { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+  .card-bg picture { display: block; height: 100%; }
+  .card-bg img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+    opacity: .36; filter: grayscale(.3) contrast(1.05);
+    transform: scale(1.06); transition: transform 1.6s var(--ease-out);
+  }
+  .path.is-open .card-bg img { transform: none; }
+  /* Foto en lo oscuro: se ve arriba (donde va la cabecera) y se apaga hacia los campos. */
+  .card-bg::after {
+    content: ""; position: absolute; inset: 0;
+    background:
+      linear-gradient(180deg, rgba(16, 14, 23, .55) 0%, rgba(16, 14, 23, .86) 34%, rgba(16, 14, 23, .95) 100%),
+      linear-gradient(90deg, rgba(16, 14, 23, .35), rgba(16, 14, 23, 0) 60%);
+  }
+  /* Barra de progreso: se llena con los datos obligatorios completos. */
+  .card-prog { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: rgba(246, 243, 236, .08); }
+  .card-prog i { position: absolute; inset: 0; background: var(--gold); transform: scaleX(0); transform-origin: left; transition: transform .6s var(--ease-out); }
+
+  .card-head { padding: clamp(26px, 3vw, 40px) clamp(22px, 3vw, 40px) clamp(20px, 2.2vw, 28px); }
+  .card-head[hidden] { display: none; }
+  .card-t { font-family: var(--f-display); font-weight: 400; font-size: clamp(1.45rem, 1.15rem + .9vw, 1.9rem); line-height: 1.15; text-wrap: balance; max-width: 26ch; }
+  .card-meta { margin-top: 10px; font-size: .8125rem; color: var(--mist); }
+  .card-meta b { font-weight: 600; color: var(--cream); }
+
+  .card-main { padding: 0 clamp(22px, 3vw, 40px) clamp(24px, 3vw, 36px); }
+  .card-main.is-done { padding-top: clamp(30px, 3.4vw, 44px); }
+
+  /* ===================================================================== Bloques y campos */
+  .form[hidden] { display: none; }
+  .blk { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .blk + .blk { margin-top: clamp(22px, 2.6vw, 30px); }
+  .blk-t {
+    display: flex; align-items: center; gap: 14px; width: 100%;
+    margin-bottom: 14px; padding: 0;
+    font-size: .8125rem; font-weight: 600; letter-spacing: .02em; color: var(--gold);
+  }
+  .blk-t::after { content: ""; flex: 1; height: 1px; background: rgba(246, 243, 236, .08); }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 14px clamp(12px, 1.4vw, 18px); }
+  .f { position: relative; display: flex; flex-direction: column; min-width: 0; grid-column: span 2; }
+  .f--wide { grid-column: 1 / -1; }
+  .f--num { grid-column: span 1; }
+  @media (min-width: 1201px), (max-width: 720px) {
+    .f--num label { min-height: 2.6em; display: flex; align-items: flex-end; flex-wrap: wrap; column-gap: .25em; }
+  }
+  @media (min-width: 721px) and (max-width: 1200px) { .f--num { grid-column: span 2; } }
+  .f > label, .f > .lab { display: block; margin-bottom: 7px; font-size: .8125rem; font-weight: 500; line-height: 1.3; color: rgba(246, 243, 236, .84); }
+  .f-req { color: var(--gold); }
+  .f-opt { font-weight: 400; color: var(--mist); }
+
+  /* Campo en caja: relleno tenue, filete, foco dorado. */
+  .box {
+    position: relative; display: flex; align-items: center;
+    min-height: 50px; background: var(--fill-hi); border: 0; border-radius: var(--r);
+    box-shadow: inset 0 0 0 1px transparent;
+    transition: background-color .25s ease, box-shadow .25s ease;
+  }
+  @media (hover: hover) and (pointer: fine) { .box:hover { background: rgba(246, 243, 236, .095); } }
+  .box:focus-within { background: rgba(246, 243, 236, .095); box-shadow: inset 0 0 0 1px var(--gold); }
+  .box input {
+    flex: 1; min-width: 0; height: 48px; padding: 0 14px;
+    background: transparent; border: 0; outline: none;
+    font-size: 1rem; color: var(--cream);
+  }
+  .box input::placeholder { color: rgba(246, 243, 236, .34); }
+  .box input:-webkit-autofill, .box input:-webkit-autofill:hover, .box input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--cream); caret-color: var(--cream);
+    transition: background-color 100000s ease-in-out 0s;
+  }
+  .box-suf { padding-right: 14px; font-size: .875rem; color: var(--mist); pointer-events: none; }
+  .f.is-bad .box { box-shadow: inset 0 0 0 1px var(--error); }
+  .f-err { font-size: .8125rem; line-height: 1.4; color: var(--error); }
+  .f-err:not(:empty) { margin-top: 7px; }
+
+  /* Contador (habitaciones, baños, puestos): − valor +; también se puede escribir. */
+  .step input { text-align: center; padding: 0 2px; font-variant-numeric: tabular-nums; }
+  .step-b {
+    flex: 0 0 auto; width: 38px; height: 48px; display: grid; place-items: center;
+    background: none; border: 0; cursor: pointer; color: var(--mist);
+    transition: color .2s ease, transform .16s var(--ease-out);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .step-b svg { width: 14px; height: 14px; }
+  .step-b:active { transform: scale(.88); }
+  @media (hover: hover) and (pointer: fine) { .step-b:hover { color: var(--gold); } }
+
+  /* Selector de dos (Comprar / Alquilar): caja partida; un indicador dorado se desliza. */
+  .seg { position: relative; align-self: flex-start; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 4px; background: var(--fill-hi); border-radius: var(--r); }
+  .seg-ind { position: absolute; top: 4px; bottom: 4px; left: 4px; width: 0; border-radius: 1px; background: var(--gold); transition: transform .42s var(--ease-out); }
+  .seg-btn { position: relative; z-index: 1; min-width: 128px; min-height: 42px; padding: 0 22px; background: none; border: 0; cursor: pointer; font-size: .9375rem; font-weight: 500; color: var(--mist); transition: color .3s ease; }
+  .seg-btn[aria-checked="true"] { color: var(--night); font-weight: 600; }
+  @media (hover: hover) and (pointer: fine) { .seg-btn[aria-checked="false"]:hover { color: var(--cream); } }
+
+  /* Opciones a la vista (estado del inmueble): una sola elección. */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    min-height: 44px; padding: 0 18px; cursor: pointer;
+    background: var(--fill-hi); border: 1px solid transparent; border-radius: 999px;
+    font-size: .9375rem; color: rgba(246, 243, 236, .84);
+    transition: background-color .25s ease, border-color .25s ease, color .25s ease, transform .16s var(--ease-out);
+  }
+  .chip:active { transform: scale(.97); }
+  .chip[aria-checked="true"] { background: rgba(221, 181, 108, .16); border-color: var(--gold); color: var(--cream); }
+  @media (hover: hover) and (pointer: fine) { .chip[aria-checked="false"]:hover { background: rgba(246, 243, 236, .095); color: var(--cream); } }
+  .f.is-bad .chip { border-color: rgba(242, 168, 151, .6); }
+
+  /* Pie de la tarjeta: botón + nota, separados por un filete. */
+  .card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; margin-top: clamp(26px, 3vw, 34px); }
+  .form-note { font-size: .8125rem; color: var(--mist); max-width: 38ch; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .75em;
+    min-height: 54px; padding: 0 1.9rem;
+    font: 600 .75rem/1 var(--f-sans); letter-spacing: .15em; text-transform: uppercase; white-space: nowrap;
+    color: var(--night); text-decoration: none; cursor: pointer;
+    background: linear-gradient(var(--cream), var(--cream)) no-repeat 0 0 / 0% 100%, var(--gold);
+    background-origin: border-box; border: 1px solid transparent; border-radius: 0;
+    transition: background-size .44s var(--ease-out), transform .16s var(--ease-out);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn svg { width: 16px; height: 16px; flex: 0 0 auto; }
+  .btn:active { transform: scale(.97); }
+  .btn:focus-visible { background-size: 100% 100%, auto; }
+  @media (hover: hover) and (pointer: fine) { .btn:hover { background-size: 100% 100%, auto; transition-duration: .72s, .16s; } }
+  .btn[aria-busy="true"] { pointer-events: none; }
+  .btn-label { transition: opacity .2s ease; }
+  .btn[aria-busy="true"] .btn-label { opacity: .55; }
+  .link { background: none; border: 0; padding: 10px 0; cursor: pointer; font-size: .75rem; font-weight: 600; letter-spacing: .15em; text-transform: uppercase; color: var(--cream); box-shadow: inset 0 -1px 0 rgba(221, 181, 108, .55); transition: color .25s ease; }
+  @media (hover: hover) and (pointer: fine) { .link:hover { color: var(--gold); } }
+
+  .done[hidden] { display: none; }
+  .done-tick { display: block; width: 56px; height: 2px; background: var(--gold); transform-origin: left; animation: draw .7s var(--ease-out) backwards; }
+  .done-h { margin-top: 22px; font-family: var(--f-display); font-weight: 400; font-size: clamp(1.5rem, 1.15rem + 1.2vw, 2.1rem); line-height: 1.15; outline: none; animation: rise .55s var(--ease-out) .12s backwards; }
+  .done-p { margin-top: 12px; max-width: 46ch; color: var(--mist); animation: rise .55s var(--ease-out) .18s backwards; }
+  .done-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; margin-top: 26px; animation: rise .55s var(--ease-out) .24s backwards; }
+  @keyframes draw { from { transform: scaleX(0); } }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+
+  /* ===================================================================== Responsiva */
+  @media (max-width: 980px) {
+    .ask-head, .paths { grid-column: 1 / -1; }
+    .ask-head { position: static; }
+    .paths { margin-top: 56px; }
+  }
+  @media (max-width: 720px) {
+    .grid { grid-template-columns: 1fr 1fr; }
+    .f { grid-column: 1 / -1; }
+    .f--num { grid-column: span 1; }
+  }
+  @media (max-width: 560px) {
+    .path-go { width: 44px; height: 44px; }
+    .card-foot .btn { width: 100%; }
+    .seg { display: grid; width: 100%; align-self: stretch; }
+    .seg-btn { min-width: 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .path-panel, .path.is-open .path-panel { transition: none; }
+    .path-body, .path.is-open .path-body { transform: none; }
+    .card-bg img { transform: none; transition: none; }
+    .path-t, .path-d, .path-go svg, .seg-ind, .card-prog i { transition-property: opacity; }
+    .btn:active, .chip:active, .step-b:active, .path-btn:active .path-go { transform: none; }
+    .done-tick, .done-h, .done-p, .done-acts { animation: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <section class="ask" id="contacto" data-navtone="dark" aria-labelledby="ask-title">
+    <div class="ask-wrap ask-grid">
+      <header class="ask-head">
+        <h2 class="ask-h" id="ask-title">¿Qué necesitas?</h2>
+        <p class="ask-lead">Cada caso lo lleva un consultor distinto. Elige el tuyo, déjanos tus datos y te escribe quien corresponde en menos de 2&nbsp;horas.</p>
+      </header>
+      <div class="paths" id="paths"></div>
+    </div>
+  </section>
+</main>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+  <symbol id="i-minus" viewBox="0 0 16 16"><path d="M3 8h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M3 8h10M8 3v10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></symbol>
+  <symbol id="i-wa" viewBox="0 0 24 24"><path fill="currentColor" d="M12.04 2c-5.46 0-9.9 4.44-9.9 9.9 0 1.75.46 3.45 1.32 4.95L2 22l5.3-1.38a9.86 9.86 0 0 0 4.74 1.21h.01c5.46 0 9.9-4.44 9.9-9.9 0-2.64-1.03-5.12-2.9-6.99A9.82 9.82 0 0 0 12.04 2Zm0 1.8c2.16 0 4.19.84 5.72 2.37a8.03 8.03 0 0 1 2.37 5.73c0 4.46-3.63 8.1-8.1 8.1-1.45 0-2.87-.39-4.11-1.12l-.3-.17-3.15.82.84-3.07-.2-.31a8.05 8.05 0 0 1-1.24-4.3c0-4.46 3.63-8.09 8.1-8.09Zm4.68 11.43c-.26-.13-1.5-.74-1.74-.83-.23-.08-.4-.13-.57.13-.17.26-.65.82-.8 1-.14.17-.29.19-.55.06-.26-.13-1.08-.4-2.05-1.26-.76-.68-1.27-1.51-1.42-1.77-.15-.26-.02-.4.11-.53.11-.11.26-.29.39-.44.13-.15.17-.26.26-.43.09-.17.04-.32-.02-.45-.06-.13-.57-1.38-.78-1.89-.21-.5-.42-.43-.57-.44h-.49c-.17 0-.44.06-.67.32-.23.26-.88.86-.88 2.1 0 1.24.9 2.44 1.03 2.6.13.17 1.77 2.7 4.29 3.79.6.26 1.07.41 1.43.53.6.19 1.15.16 1.58.1.48-.07 1.5-.61 1.71-1.2.21-.59.21-1.1.15-1.2-.06-.11-.23-.17-.49-.3Z"/></symbol>
+</svg>
+
+<script>
+// ---- Contenido: copia literal de src/data/contactoForms.ts (fuente única en el sitio) ----
+const WA = '584122398253';
+const FORMS = [
+  { key: 'comprar', title: 'Compra o alquila tu próximo patrimonio',
+    groups: [{ fields: [
+      { name: 'operacion', label: '¿Comprar o alquilar?', kind: 'toggle', options: ['Comprar', 'Alquilar'], full: true },
+      { name: 'nombre', label: 'Nombre completo', kind: 'text', required: true, autocomplete: 'name', full: true },
+      { name: 'email', label: 'Correo electrónico', kind: 'email', required: true, autocomplete: 'email' },
+      { name: 'whatsapp', label: 'WhatsApp', kind: 'tel', optional: true, autocomplete: 'tel', inputmode: 'tel' },
+      { name: 'nota', label: 'Nota', kind: 'text', optional: true, placeholder: 'Cuéntanos qué buscas', full: true },
+    ] }],
+    done: { h: 'Gracias. Hemos recibido tu solicitud.', p1: 'Te responde un consultor dedicado a tu búsqueda en menos de 2 horas.' } },
+  { key: 'vender', title: 'Vende o alquila tu propiedad',
+    groups: [{ fields: [
+      { name: 'operacion', label: '¿Vender o alquilar?', kind: 'toggle', options: ['Vender', 'Alquilar'], full: true },
+      { name: 'nombre', label: 'Nombre y apellido', kind: 'text', required: true, autocomplete: 'name', full: true },
+      { name: 'email', label: 'Correo electrónico', kind: 'email', required: true, autocomplete: 'email', full: true },
+      { name: 'area', label: 'Área o superficie (m²)', kind: 'text', required: true, inputmode: 'numeric' },
+      { name: 'habitaciones', label: 'Nro. de habitaciones', kind: 'text', required: true, inputmode: 'numeric' },
+      { name: 'banos', label: 'Nro. de baños', kind: 'text', required: true, inputmode: 'numeric' },
+      { name: 'estacionamientos', label: 'Puestos de estacionamiento', kind: 'text', required: true, inputmode: 'numeric' },
+      { name: 'estado', label: 'Estado de la propiedad', kind: 'select', required: true, placeholder: 'Selecciona el estado', options: ['Original para remodelar', 'Habitable', 'Remodelada sin detalles'], full: true },
+      { name: 'nota', label: 'Nota', kind: 'text', optional: true, placeholder: 'Agrega un detalle', full: true },
+    ] }],
+    done: { h: 'Gracias. Hemos recibido tu propiedad.', p1: 'Te respondemos en menos de 2 horas para coordinar la valoración y el due diligence.' } },
+  { key: 'invertir', title: 'Invierte en Venezuela desde el extranjero',
+    groups: [{ fields: [
+      { name: 'nombre', label: 'Nombre completo', kind: 'text', required: true, autocomplete: 'name', full: true },
+      { name: 'email', label: 'Correo electrónico', kind: 'email', required: true, autocomplete: 'email' },
+      { name: 'whatsapp', label: 'WhatsApp', kind: 'tel', optional: true, autocomplete: 'tel', inputmode: 'tel' },
+      { name: 'nota', label: 'Mensaje', kind: 'text', optional: true, placeholder: 'Cuéntanos tu interés', full: true },
+    ] }],
+    done: { h: 'Gracias. Hemos recibido tu solicitud.', p1: 'Te responde el consultor indicado para inversión en menos de 2 horas.' } },
+  { key: 'referidos', title: 'Refiere a alguien y gana comisión',
+    groups: [
+      { legend: 'Tus datos', fields: [
+        { name: 'ref_nombre', label: 'Nombre completo', kind: 'text', required: true, autocomplete: 'name', full: true },
+        { name: 'ref_email', label: 'Correo electrónico', kind: 'email', required: true, autocomplete: 'email' },
+        { name: 'ref_whatsapp', label: 'WhatsApp', kind: 'tel', optional: true, autocomplete: 'tel', inputmode: 'tel' },
+      ] },
+      { legend: 'Datos del referido', fields: [
+        { name: 'referido_nombre', label: 'Nombre completo', kind: 'text', required: true, full: true },
+        { name: 'referido_email', label: 'Correo electrónico', kind: 'email', required: true },
+        { name: 'referido_whatsapp', label: 'WhatsApp', kind: 'tel', optional: true, inputmode: 'tel' },
+      ] },
+    ],
+    done: { h: 'Gracias. Hemos recibido tu referido.', p1: 'Nos pondremos en contacto con ambos para dar el siguiente paso.' } },
+];
+
+// ---- Presentación por formulario: fila del índice, foto de la tarjeta y bloques ----
+const img = (dir, name) => ({ avif: `/${dir}/${name}-1280.avif`, webp: `/${dir}/${name}-1280.webp`, jpg: `/${dir}/${name}-1280.jpg` });
+const PATHS = {
+  comprar: {
+    hash: 'quiero-comprar', t: 'Comprar o alquilar', cta: 'Recibir opciones',
+    d: 'Te enviamos opciones que encajan con tu búsqueda, con la documentación ya revisada.',
+    photo: img('destacados', 'los-palos-grandes-interior'),
+    blocks: [['Lo que buscas', ['operacion', 'nota']], ['Tus datos', ['nombre', 'email', 'whatsapp']]],
+    intent: (v) => (v.operacion || 'Comprar').toLowerCase(),
+  },
+  vender: {
+    hash: 'quiero-vender', t: 'Vender tu inmueble', cta: 'Solicitar la valoración',
+    d: 'Valoración, gestión activa todos los días y sin exclusividad obligatoria.',
+    photo: img('complementario', 'edificio-torre'),
+    blocks: [['La operación', ['operacion']], ['Tus datos', ['nombre', 'email']], ['El inmueble', ['area', 'habitaciones', 'banos', 'estacionamientos', 'estado', 'nota']]],
+    intent: (v) => v.operacion === 'Alquilar' ? 'alquilar mi inmueble' : 'vender mi inmueble',
+  },
+  invertir: {
+    hash: 'quiero-invertir', t: 'Invertir desde el exterior', cta: 'Hablar con un consultor',
+    d: 'Compra en Caracas sin viajar: la misma revisión legal, coordinada a distancia.',
+    photo: { avif: '/hero/hero-poster-1280.avif', webp: '/hero/hero-poster-1280.webp', jpg: '/hero/hero-poster-1920.jpg' },
+    blocks: [['Tus datos', ['nombre', 'email', 'whatsapp']], ['Tu interés', ['nota']]],
+    intent: () => 'invertir desde el exterior',
+  },
+  referidos: {
+    hash: 'quiero-referir', t: 'Referir a un cliente', cta: 'Enviar el referido',
+    d: 'Gana hasta el 20 % de la comisión si la operación cierra con nosotros.',
+    photo: img('destacados', 'altamira-terraza'),
+    blocks: null,                                   // usa los grupos del propio formulario
+    intent: () => 'referir a un cliente',
+  },
+};
+const STEPPERS = new Set(['habitaciones', 'banos', 'estacionamientos']);
+
+(() => {
+  const list = document.getElementById('paths');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const svg = (id) => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
+
+  // ---------- Marcado de un campo ----------
+  const field = (fk, f, span) => {
+    const id = `${fk}-${f.name}`, err = `${id}-err`;
+    const req = f.required ? '<span class="f-req" aria-hidden="true"> *</span>' : '';
+    const opt = f.optional ? '<span class="f-opt"> (opcional)</span>' : '';
+    if (f.kind === 'toggle') {
+      return `<div class="f f--wide" data-field="${f.name}">
+        <span class="sr-only" id="${id}-label">${esc(f.label)}</span>
+        <div class="seg" role="radiogroup" aria-labelledby="${id}-label">
+          <span class="seg-ind" aria-hidden="true"></span>
+          ${f.options.map((o, i) => `<button type="button" class="seg-btn" role="radio" aria-checked="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-val="${esc(o)}">${esc(o)}</button>`).join('')}
+        </div><input type="hidden" name="${f.name}" value="${esc(f.options[0])}" /></div>`;
+    }
+    if (f.kind === 'select') {                       // opciones a la vista (una sola elección)
+      return `<div class="f f--wide" data-field="${f.name}" data-chips data-required="${!!f.required}">
+        <span class="lab" id="${id}-label">${esc(f.label)}${req}</span>
+        <div class="chips" role="radiogroup" aria-labelledby="${id}-label" aria-describedby="${err}">
+          ${f.options.map((o, i) => `<button type="button" class="chip" role="radio" aria-checked="false" tabindex="${i === 0 ? 0 : -1}" data-val="${esc(o)}">${esc(o)}</button>`).join('')}
+        </div><input type="hidden" name="${f.name}" value="" />
+        <p class="f-err" id="${err}" aria-live="polite"></p></div>`;
+    }
+    const isStep = STEPPERS.has(f.name), isArea = f.name === 'area';
+    const input = `<input id="${id}" name="${f.name}" type="${f.kind}" ${f.required ? 'required aria-required="true"' : ''}
+        ${f.placeholder ? `placeholder="${esc(f.placeholder)}"` : ''} ${f.inputmode ? `inputmode="${f.inputmode}"` : ''}
+        ${f.autocomplete ? `autocomplete="${f.autocomplete}"` : ''} ${STEPPERS.has(f.name) ? 'placeholder="—"' : ''} aria-describedby="${err}" />`;
+    const lbl = isArea ? 'Área o superficie' : f.label;     // el «(m²)» pasa al sufijo del campo
+    const ctl = isStep
+      ? `<div class="box step"><button type="button" class="step-b" data-d="-1" aria-label="Restar uno: ${esc(f.label)}">${svg('i-minus')}</button>${input}<button type="button" class="step-b" data-d="1" aria-label="Sumar uno: ${esc(f.label)}">${svg('i-plus')}</button></div>`
+      : `<div class="box">${input}${isArea ? '<span class="box-suf" aria-hidden="true">m²</span>' : ''}</div>`;
+    const cls = f.inputmode === 'numeric' ? 'f f--num' : span === 'wide' ? 'f f--wide' : 'f';
+    return `<div class="${cls}" data-field="${f.name}">
+      <label id="${id}-label" for="${id}">${esc(lbl)}${isArea ? '<span class="sr-only"> en metros cuadrados</span>' : ''}${req}${opt}</label>
+      ${ctl}<p class="f-err" id="${err}" aria-live="polite"></p></div>`;
+  };
+
+  // Bloques: los del formulario (referidos) o los de la presentación. En un bloque de tres datos
+  // de contacto, el nombre va a todo el ancho y los otros dos a medias; una nota, a todo el ancho.
+  const blocksOf = (fm) => {
+    const all = fm.groups.flatMap((g) => g.fields);
+    const by = Object.fromEntries(all.map((f) => [f.name, f]));
+    const raw = PATHS[fm.key].blocks
+      ? PATHS[fm.key].blocks.map(([t, names]) => ({ t, fields: names.map((n) => by[n]) }))
+      : fm.groups.map((g) => ({ t: g.legend, fields: g.fields }));
+    return raw.map((b) => ({ ...b, fields: b.fields.map((f, i) => {
+      const note = f.kind === 'text' && !f.inputmode && f.optional;          // nota / mensaje
+      const lead = b.fields.length === 3 && i === 0 && f.kind === 'text';    // nombre en bloque de tres
+      return [f, note || lead ? 'wide' : ''];
+    }) }));
+  };
+
+  list.innerHTML = FORMS.map((fm) => {
+    const p = PATHS[fm.key];
+    const all = fm.groups.flatMap((g) => g.fields);
+    const nReq = all.filter((f) => f.required).length;
+    const nOpt = all.filter((f) => f.optional).length;
+    const meta = `<b>${nReq} datos obligatorios</b>${nOpt ? '; el resto es opcional' : ''}.`;
+    return `<div class="path" data-key="${fm.key}" id="${p.hash}">
+      <button type="button" class="path-btn" aria-expanded="false" aria-controls="panel-${fm.key}">
+        <span class="path-t">${esc(p.t)}</span>
+        <span class="path-d">${esc(p.d)}</span>
+        <span class="path-go" aria-hidden="true">${svg('i-arrow')}</span>
+      </button>
+      <div class="path-panel" id="panel-${fm.key}" role="region" aria-label="${esc(fm.title)}">
+        <div class="path-inner"><div class="path-body">
+          <div class="card">
+            <div class="card-bg" aria-hidden="true"><picture>
+              <source type="image/avif" srcset="${p.photo.avif}" /><source type="image/webp" srcset="${p.photo.webp}" />
+              <img src="${p.photo.jpg}" alt="" loading="lazy" decoding="async" />
+            </picture></div>
+            <div class="card-prog" aria-hidden="true"><i></i></div>
+            <div class="card-head">
+              <h3 class="card-t">${esc(fm.title)}</h3>
+              <p class="card-meta">${meta}</p>
+            </div>
+            <div class="card-main">
+              <form class="form" novalidate data-form="${fm.key}" aria-label="${esc(fm.title)}">
+                ${blocksOf(fm).map((b) => `<fieldset class="blk"><legend class="blk-t">${esc(b.t)}</legend>
+                  <div class="grid">${b.fields.map(([f, span]) => field(fm.key, f, span)).join('')}</div></fieldset>`).join('')}
+                <div class="card-foot">
+                  <button type="submit" class="btn"><span class="btn-label">${esc(p.cta)}</span></button>
+                  <p class="form-note">Tus datos se usan solo para responder tu solicitud.</p>
+                </div>
+              </form>
+              <div class="done" hidden>
+                <span class="done-tick" aria-hidden="true"></span>
+                <h3 class="done-h" tabindex="-1"></h3>
+                <p class="done-p">${esc(fm.done.p1)}</p>
+                <div class="done-acts">
+                  <a class="btn done-wa" href="https://wa.me/${WA}" target="_blank" rel="noopener">${svg('i-wa')}<span class="btn-label">Seguir por WhatsApp</span></a>
+                  <button type="button" class="link done-again">Enviar otra solicitud</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  const rows = Array.from(list.querySelectorAll('.path'));
+
+  // ---------- Abrir / cerrar ----------
+  // Al cambiar de fila, la que se cierra ARRIBA encoge la página: para que la cabecera pulsada no
+  // salte, se compensa SOLO ese cambio de maquetación (su posición en el documento), nunca el
+  // scroll del usuario. Antes se fijaba su posición en pantalla y el bucle peleaba con la rueda
+  // («la web se traba»), y al final un scroll automático acercaba el formulario: quitado (la
+  // página no se mueve sola). Cualquier gesto del usuario (rueda, tecla, toque) corta la
+  // compensación.
+  let hold = 0;
+  const stopAuto = () => { cancelAnimationFrame(hold); hold = 0; };
+  for (const ev of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(ev, stopAuto, { passive: true, capture: true });
+  const keepInPlace = (row) => {
+    cancelAnimationFrame(hold);
+    const btn = row.querySelector('.path-btn');
+    let docY = btn.getBoundingClientRect().top + scrollY;
+    const t0 = performance.now();
+    const step = () => {
+      const now = btn.getBoundingClientRect().top + scrollY;
+      const dy = now - docY;
+      if (Math.abs(dy) > .5) { window.scrollTo(0, scrollY + dy); docY = now; }
+      if (performance.now() - t0 < 620) hold = requestAnimationFrame(step); else hold = 0;
+    };
+    hold = requestAnimationFrame(step);
+  };
+  const setOpen = (row, open, focus) => {
+    row.classList.toggle('is-open', open);
+    row.querySelector('.path-btn').setAttribute('aria-expanded', String(open));
+    if (open) {
+      requestAnimationFrame(() => placeSeg(row));
+      if (focus) setTimeout(() => row.querySelector('.form:not([hidden]) .seg-btn[aria-checked="true"], .form:not([hidden]) input:not([type=hidden])')?.focus({ preventScroll: true }), reduce ? 0 : 380);
+    }
+  };
+  const toggle = (row, focus = false) => {
+    const opening = !row.classList.contains('is-open');
+    rows.forEach((r) => { if (r !== row && r.classList.contains('is-open')) setOpen(r, false); });
+    setOpen(row, opening, focus);
+    list.classList.toggle('has-open', opening);
+    keepInPlace(row);            // tras el pointerdown del propio clic, que ya no la corta
+    if (opening) history.replaceState(null, '', '#' + PATHS[row.dataset.key].hash);
+  };
+  rows.forEach((row) => row.querySelector('.path-btn').addEventListener('click', (e) => toggle(row, e.detail === 0)));
+
+  // ---------- Validación en línea + progreso ----------
+  const setErr = (f, msg) => {
+    f.classList.toggle('is-bad', !!msg);
+    const e = f.querySelector('.f-err'); if (e) e.textContent = msg || '';
+    const ctl = f.querySelector('input:not([type=hidden])') || f.querySelector('.chips');
+    if (ctl) { if (msg) ctl.setAttribute('aria-invalid', 'true'); else ctl.removeAttribute('aria-invalid'); }
+  };
+  const clearErr = (f) => f && setErr(f, '');
+  const check = (f) => {
+    if (f.hasAttribute('data-chips')) return f.dataset.required === 'true' && !f.querySelector('input[type=hidden]').value ? 'Elige una opción.' : '';
+    const input = f.querySelector('input:not([type=hidden])');
+    if (!input) return '';
+    const v = input.value.trim();
+    if (!v) return input.required ? 'Completa este campo.' : '';
+    if (input.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return 'Revisa el correo: debe verse como nombre@dominio.com.';
+    if (input.type === 'tel' && v.replace(/\D/g, '').length < 7) return 'Revisa el número: faltan dígitos.';
+    if (input.inputMode === 'numeric' && !/^\d+([.,]\d+)?$/.test(v)) return 'Escribe solo el número.';
+    return '';
+  };
+  // Progreso: fracción de obligatorios ya válidos (la barra dorada de la tarjeta).
+  const progress = (form) => {
+    const req = Array.from(form.querySelectorAll('.f[data-field]')).filter((f) => f.querySelector('[required]') || f.dataset.required === 'true');
+    const ok = req.filter((f) => f.hasAttribute('data-chips') ? !!f.querySelector('input[type=hidden]').value : !!f.querySelector('input:not([type=hidden])').value.trim() && !check(f)).length;
+    form.closest('.card').querySelector('.card-prog i').style.transform = `scaleX(${req.length ? ok / req.length : 0})`;
+  };
+
+  // ---------- Grupos de una sola elección (selector de dos y opciones): flechas ----------
+  const radios = (group, btnSel, onPick) => {
+    const btns = Array.from(group.querySelectorAll(btnSel));
+    const pick = (b, focus) => {
+      btns.forEach((x) => { const on = x === b; x.setAttribute('aria-checked', String(on)); x.tabIndex = on ? 0 : -1; });
+      onPick(b); if (focus) b.focus();
+    };
+    btns.forEach((b, i) => {
+      b.addEventListener('click', () => pick(b));
+      b.addEventListener('keydown', (e) => {
+        const n = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+        if (n) { e.preventDefault(); pick(btns[(i + n + btns.length) % btns.length], true); }
+      });
+    });
+    return { reset: () => btns.forEach((x, i) => { x.setAttribute('aria-checked', 'false'); x.tabIndex = i === 0 ? 0 : -1; }) };
+  };
+  const placeSeg = (scope) => scope.querySelectorAll('.seg').forEach((seg) => {
+    const on = seg.querySelector('.seg-btn[aria-checked="true"]'), ind = seg.querySelector('.seg-ind');
+    if (!on || !on.offsetWidth) return;
+    ind.style.width = `${on.offsetWidth}px`;
+    ind.style.transform = `translateX(${on.offsetLeft - 4}px)`;
+  });
+  list.querySelectorAll('.seg').forEach((seg) => {
+    const input = seg.parentElement.querySelector('input[type=hidden]');
+    radios(seg, '.seg-btn', (b) => { input.value = b.dataset.val; placeSeg(seg.parentElement); });
+  });
+  const chipGroups = new Map();
+  list.querySelectorAll('[data-chips]').forEach((f) => {
+    const input = f.querySelector('input[type=hidden]');
+    chipGroups.set(f, radios(f.querySelector('.chips'), '.chip', (b) => { input.value = b.dataset.val; clearErr(f); progress(f.closest('form')); }));
+  });
+  addEventListener('resize', () => rows.forEach(placeSeg));
+  document.fonts?.ready.then(() => rows.forEach(placeSeg));
+
+  // ---------- Contadores ----------
+  list.querySelectorAll('.step').forEach((box) => {
+    const input = box.querySelector('input'), f = box.closest('.f');
+    box.querySelectorAll('.step-b').forEach((b) => b.addEventListener('click', () => {
+      const cur = parseInt(input.value, 10), d = +b.dataset.d;
+      input.value = String(Math.max(0, Math.min(99, Number.isNaN(cur) ? Math.max(0, d) : cur + d)));
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      if (f.classList.contains('is-bad')) setErr(f, check(f));
+    }));
+  });
+
+  list.querySelectorAll('.f[data-field] input:not([type=hidden])').forEach((input) => {
+    const f = input.closest('.f'), form = input.closest('form');
+    input.addEventListener('blur', () => { if (input.value.trim() || f.classList.contains('is-bad')) setErr(f, check(f)); });
+    input.addEventListener('input', () => { if (f.classList.contains('is-bad') && !check(f)) clearErr(f); progress(form); });
+  });
+
+  // ---------- Envío → gracias (sin backend en la vista previa, como el componente actual) ----------
+  list.querySelectorAll('.form').forEach((form) => {
+    const row = form.closest('.path'), key = row.dataset.key, p = PATHS[key];
+    const fm = FORMS.find((x) => x.key === key);
+    const done = row.querySelector('.done'), btn = form.querySelector('[type=submit]');
+    const head = row.querySelector('.card-head'), main = row.querySelector('.card-main');
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      let first = null;
+      form.querySelectorAll('.f[data-field]').forEach((f) => { const m = check(f); setErr(f, m); if (m && !first) first = f; });
+      if (first) { first.querySelector('input:not([type=hidden]), .chip').focus(); return; }
+      const v = Object.fromEntries(new FormData(form));
+      btn.setAttribute('aria-busy', 'true');
+      setTimeout(() => {                                   // aquí irá el envío real
+        btn.removeAttribute('aria-busy');
+        const name = (v.nombre || v.ref_nombre || '').trim().split(/\s+/)[0];
+        done.querySelector('.done-h').textContent = name ? fm.done.h.replace(/^Gracias\./, `Gracias, ${name}.`) : fm.done.h;
+        const msg = `Hola, soy ${(v.nombre || v.ref_nombre || '').trim()}. Acabo de dejar una solicitud en la web para ${p.intent(v)}.`;
+        done.querySelector('.done-wa').href = `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`;
+        form.hidden = true; head.hidden = true; done.hidden = false; main.classList.add('is-done');
+        done.querySelector('.done-h').focus({ preventScroll: true });
+      }, reduce ? 0 : 420);
+    });
+    row.querySelector('.done-again').addEventListener('click', () => {
+      form.reset();
+      form.querySelectorAll('.f[data-field]').forEach(clearErr);
+      form.querySelectorAll('[data-chips]').forEach((f) => { chipGroups.get(f).reset(); f.querySelector('input[type=hidden]').value = ''; });
+      form.querySelectorAll('.seg').forEach((seg) => seg.querySelector('.seg-btn')?.click());
+      done.hidden = true; form.hidden = false; head.hidden = false; main.classList.remove('is-done');
+      progress(form);
+      form.querySelector('.seg-btn[aria-checked="true"], input:not([type=hidden])')?.focus();
+    });
+  });
+
+  // ---------- Fotos de las tarjetas: se cargan y decodifican en reposo ----------
+  // (si no, la primera apertura decodifica una foto de 1280 px en pleno despliegue).
+  const warm = () => list.querySelectorAll('.card-bg img').forEach((im) => { im.loading = 'eager'; im.decode?.().catch(() => {}); });
+  if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 2500 }); else setTimeout(warm, 1200);
+
+  // ---------- Enlace profundo (#quiero-vender…) ----------
+  const fromHash = () => {
+    const row = rows.find((r) => '#' + PATHS[r.dataset.key].hash === location.hash);
+    if (row && !row.classList.contains('is-open')) toggle(row);
+  };
+  addEventListener('hashchange', fromHash);
+  fromHash();
+})();
+</script>
+</body>
+</html>

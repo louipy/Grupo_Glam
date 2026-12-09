@@ -45,6 +45,20 @@ const path = Astro.url.pathname;
 const isActive = (href: string) => path === href || path.startsWith(href + '/');
 ---
 <header class:list={['heronav', `heronav--${variant}`, scrollReveal && 'heronav--scroll-reveal', !SHOW_DESK_BURGER && 'heronav--no-desk-burger']}>
+  {variant !== 'solid' && (
+    <!-- Lámina negra de la nav (variantes hero y overlay): una capa que la sección oscura
+         empuja y la clara trae de vuelta, pegada al borde entre las dos (script de abajo). -->
+    <div class="heronav-bar" aria-hidden="true">
+      <div class="heronav-win heronav-plate">
+        <div class="heronav-win-in"><img class="heronav-ghost" src="/brand/grupoglam-diamond.png" alt="" width="384" height="410" /></div>
+        <i class="heronav-seam heronav-seam--top"><b></b></i>
+        <i class="heronav-seam heronav-seam--bot"><b></b></i>
+      </div>
+      <div class="heronav-win heronav-open">
+        <div class="heronav-win-in"><img class="heronav-ghost" src="/brand/grupoglam-diamond-white.png" alt="" width="384" height="410" /></div>
+      </div>
+    </div>
+  )}
   <div class="heronav-inner">
     <div class="heronav-left">
       <!-- Hamburguesa de escritorio: aparece en el hueco del logo cuando la nav pasa a negro. -->
@@ -234,29 +248,49 @@ const isActive = (href: string) => path === href || path.startsWith(href + '/');
     .heronav-burger--mob { display: inline-flex; margin-right: -7px; }
   }
 
-  /* ---- Contraste adaptativo ORIGINAL (lo conduce el script, vía elementFromPoint) ----
-     La nav es fija y cruza bandas de distinto tono. El script mide qué banda ([data-navtone])
-     queda bajo ella y le añade .is-on-dark o .is-on-light. Cambio de color (no de posición) →
-     válido con prefers-reduced-motion; la transición lo suaviza. */
-  :is(.heronav--hero, .heronav--overlay) .heronav-inner { transition: color .4s ease; }
-  :is(.heronav--hero, .heronav--overlay) .heronav-logo-colored,
-  :is(.heronav--hero, .heronav--overlay) .heronav-logo-dark,
-  :is(.heronav--hero, .heronav--overlay) .heronav-logo-brand { transition: opacity .4s ease; }
-
-  /* Sobre la lámina clara, la nav toma FONDO OSCURO y mantiene texto + logo claros (legible
-     sobre claro y sobre oscuro). Sobre el hero (o bandas oscuras) queda transparente. */
-  :is(.heronav--hero, .heronav--overlay) {
-    background: transparent;
-    border-bottom: 1px solid transparent;
-    transition: background .4s ease, border-color .4s ease;
+  /* ---- Contraste por bandas (lo conduce el script, vía elementFromPoint) ----
+     La nav es fija y cruza bandas de distinto tono ([data-navtone]). Sobre las claras lleva una
+     lámina negra; sobre las oscuras (hero, banda de propietarios…) queda transparente. La lámina
+     no se funde: es una capa (.heronav-plate) que se desplaza en Y pegada al borde entre la banda
+     clara y la oscura dentro de la altura de la nav. Al bajar, la banda oscura la empuja hacia
+     arriba; al volver a una clara, la lámina entra montada en su borde. Solo cubre la parte clara:
+     el texto crema nunca queda sobre blanco. El filete dorado va en la costura y se aviva al
+     cruzar. Todo es función de la geometría (cuadro a cuadro, reversible), sin transiciones que
+     lo retrasen. Con movimiento reducido es igual: es el propio scroll el que mueve la lámina. */
+  /* Logo en el cruce (técnica del duplicado recortado): dos ventanas siguen al borde. La de la
+     lámina lleva el diamante de marca; la del lado oscuro, el blanco. Cada ventana se desplaza
+     con el borde y su interior se desplaza al revés (contra-transform), así el diamante queda
+     quieto y lo que cambia es qué ventana lo enseña: el color del logo cambia justo en la línea
+     dorada, como un barrido. Con script, los diamantes reales se ocultan (.has-plate) y el
+     enlace del logo sigue siendo el real (foco, clic, nombre). */
+  :is(.heronav--hero, .heronav--overlay) { background: transparent; }
+  .heronav-bar { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .heronav-win {
+    position: absolute; inset: 0; overflow: hidden;
+    transform: translate3d(0, -100%, 0);   /* sin script: sin lámina (como antes sobre el hero) */
+    will-change: transform;                /* se mueve en cada cuadro del cruce: capa propia */
   }
+  .heronav-plate { background: #0B0A11; }
+  .heronav-open { transform: translate3d(0, 100%, 0); }
+  .heronav-win-in { position: absolute; inset: 0; will-change: transform; }
+  .heronav-ghost { position: absolute; left: 0; top: 0; width: auto; display: none; }
+  .has-plate .heronav-ghost { display: block; }
+  .has-plate .heronav-mark { visibility: hidden; }
+  /* Costura: filete en reposo (el de siempre, .18) y un reflejo más vivo en el centro que solo
+     aparece mientras la costura cruza (luz que roza un canto). */
+  .heronav-seam { position: absolute; left: 0; right: 0; height: 1px; background: rgba(201, 164, 106, .18); opacity: 0; }
+  .heronav-seam--top { top: 0; }
+  .heronav-seam--bot { bottom: 0; opacity: 1; }
+  .heronav-seam b {
+    position: absolute; inset: 0;
+    background: linear-gradient(90deg, rgba(235, 203, 139, 0) 0%, rgba(235, 203, 139, .55) 22%, #EBCB8B 50%, rgba(235, 203, 139, .55) 78%, rgba(235, 203, 139, 0) 100%);
+    opacity: 0;
+  }
+  .heronav-inner { position: relative; }   /* por encima de la lámina */
+
   /* dic-2026: algo más baja (66 px a 1440; antes 78): la franja negra sobre la lámina clara. */
   :is(.heronav--hero, .heronav--overlay) .heronav-inner { padding-block: clamp(12px, 1.1vw, 16px); }
   :is(.heronav--hero, .heronav--overlay) .heronav-logo { height: clamp(28px, 3vw, 34px); }
-  :is(.heronav--hero, .heronav--overlay).is-on-light {
-    background: #0B0A11;
-    border-bottom-color: rgba(201, 164, 106, .18);
-  }
   :is(.heronav--hero, .heronav--overlay).is-on-light .heronav-inner { color: #F6F3EC; }
   /* Fondo oscuro sólido → logo de marca original (morado + crema). */
   :is(.heronav--hero, .heronav--overlay).is-on-light .heronav-logo-colored { opacity: 0; }
@@ -442,50 +476,161 @@ const isActive = (href: string) => path === href || path.startsWith(href + '/');
 </script>
 
 <script>
-  // Contraste adaptativo ORIGINAL de la nav (variantes hero y overlay). La nav es fija y cruza
-  // bandas de distinto tono según se baja. Miramos qué elemento [data-navtone] queda bajo el
-  // CENTRO de la nav: elementFromPoint respeta el apilamiento del efecto "scroll-over" y
-  // devuelve la banda que está DELANTE (la que realmente se ve). rAF-throttled → sin jank.
+  // Lámina de la nav (variantes hero y overlay). La nav es fija y cruza bandas de distinto tono
+  // ([data-navtone]). En cada cuadro se busca, en la vertical del centro de la pantalla, dónde
+  // está el borde entre banda clara y oscura DENTRO de la altura de la nav (bisección con
+  // elementFromPoint, que respeta el apilado de las láminas «scroll-over» y la compuerta del
+  // hero: devuelve la banda que de verdad se ve). La lámina negra cubre exactamente la parte
+  // clara y se desplaza con el borde:
+  //   · clara arriba, oscura abajo (la banda oscura sube): la banda oscura empuja la lámina
+  //     hacia arriba; su filete inferior es la costura y se aviva a mitad de camino.
+  //   · oscura arriba, clara abajo (vuelve el blanco): la lámina entra montada en el borde de la
+  //     banda clara, con un filete superior que se aviva igual.
+  // Una segunda ventana (.heronav-open) cubre el resto, la parte oscura: cada ventana enseña su
+  // diamante (marca / blanco) y el logo cambia de color justo en la costura.
+  // Por cuadro solo transform y opacity, y solo si cambian. Como también hay movimiento sin
+  // evento de scroll (compuerta del hero, seguidor amortiguado), el bucle sigue 1,5 s tras el
+  // último gesto y luego se duerme.
   const heronav = document.querySelector('.heronav--hero, .heronav--overlay');
-  if (heronav instanceof HTMLElement) {
-    const inner = heronav.querySelector('.heronav-inner');
-    let ticking = false;
-    const isHeroNav = heronav.classList.contains('heronav--hero');
+  const bar = heronav?.querySelector<HTMLElement>('.heronav-bar');
+  if (heronav instanceof HTMLElement && bar) {
+    const plate = bar.querySelector<HTMLElement>('.heronav-plate')!;
+    const open = bar.querySelector<HTMLElement>('.heronav-open')!;
+    const plateIn = plate.querySelector<HTMLElement>('.heronav-win-in')!;
+    const openIn = open.querySelector<HTMLElement>('.heronav-win-in')!;
+    const ghosts = Array.from(bar.querySelectorAll<HTMLElement>('.heronav-ghost'));
+    const seamTop = plate.querySelector<HTMLElement>('.heronav-seam--top')!;
+    const sheenTop = seamTop.querySelector<HTMLElement>('b')!;
+    const sheenBot = plate.querySelector<HTMLElement>('.heronav-seam--bot b')!;
+    const mark = heronav.querySelector<HTMLElement>('.heronav-mark');
+    heronav.classList.add('has-plate');
 
-    const apply = () => {
-      ticking = false;
-      const ref = inner instanceof HTMLElement ? inner : heronav;
-      const box = ref.getBoundingClientRect();
-      const x = Math.round(window.innerWidth / 2);
-      // En la home se mide sobre la altura ORIGINAL de la nav (más alta) para conservar el
-      // timing de siempre; en 'overlay', sobre la caja real.
-      const clampPx = (min: number, vw: number, max: number) =>
-        Math.min(Math.max(min, (vw / 100) * window.innerWidth), max);
-      const top = isHeroNav ? 2 : Math.round(box.top + 2);
-      const bottom = isHeroNav
-        ? Math.round(clampPx(20, 3.4, 34) * 2 + clampPx(30, 3.4, 38))
-        : Math.round(box.bottom - 2);
-      // Si CUALQUIER punto cae sobre una banda clara, la nav conserva su fondo oscuro sólido.
-      // Solo vuelve a transparente cuando TODA la nav entra en una banda oscura.
-      const ys = [top, Math.round((top + bottom) / 2), bottom];
-      let anyLight = false;
-      for (const y of ys) {
-        const hit = document.elementFromPoint(x, y);
-        const band = hit ? hit.closest('[data-navtone]') : null;
-        if (band && band.getAttribute('data-navtone') === 'light') { anyLight = true; break; }
+    // Tono en un punto. Dentro de la pantalla manda elementFromPoint. Si el punto no cae en
+    // ninguna banda (la junta de 2-3 px entre dos láminas, donde asoma el fondo de la página), se
+    // mira 3 px arriba y abajo; si tampoco hay banda, OSCURO (como el script original: sin lámina
+    // sobre la portada ni sobre lo que no está marcado). Por encima de la pantalla (predicción al
+    // subir) elementFromPoint no llega: se usa la geometría de las bandas, ganando la última en
+    // el orden del documento (la que va delante en este sitio).
+    const bands = Array.from(document.querySelectorAll<HTMLElement>('[data-navtone]'));
+    const toneAt = (x: number, y: number): boolean | null => {
+      const hit = document.elementFromPoint(x, y);
+      const band = hit ? hit.closest('[data-navtone]') : null;
+      return band ? band.getAttribute('data-navtone') === 'light' : null;
+    };
+    const light = (x: number, y: number) => {
+      if (y < 0) {
+        let t = false;
+        for (const el of bands) { const r = el.getBoundingClientRect(); if (r.height && y >= r.top && y < r.bottom) t = el.dataset.navtone === 'light'; }
+        return t;
       }
-      const dark = !anyLight;
-      heronav.classList.toggle('is-on-dark', dark);
-      heronav.classList.toggle('is-on-light', !dark);
+      return toneAt(x, y) ?? toneAt(x, Math.max(0, y - 3)) ?? toneAt(x, y + 3) ?? false;
+    };
+    // Escrituras solo si cambian (sin invalidar estilos en los cuadros de reposo).
+    const memo = new Map<string, string>();
+    const set = (key: string, el: HTMLElement, prop: 'transform' | 'opacity' | 'left' | 'top' | 'height', v: string) => {
+      if (memo.get(key) !== v) { el.style[prop] = v; memo.set(key, v); }
+    };
+    const ty3 = (y: number) => `translate3d(0, ${y.toFixed(2)}px, 0)`;
+
+    // Tramo [s0, s1] de la nav (px desde su borde superior) que queda sobre claro, con la página
+    // desplazada `sh` px (sh = 0: ahora). null: todo oscuro.
+    const span = (x: number, top: number, H: number, sh: number): [number, number] | null => {
+      const yA = top + .5 + sh, yB = top + H - .5 + sh;
+      const a = light(x, yA), b = light(x, yB);
+      if (a && b) return [0, H];
+      if (!a && !b) return null;
+      let lo = yA, hi = yB;               // bisección del borde (≈ 0,3 px en 66 px)
+      for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; if (light(x, m) === a) lo = m; else hi = m; }
+      const e = Math.min(H, Math.max(0, (lo + hi) / 2 - sh - top));
+      return a ? [0, e] : [e, H];
     };
 
-    const onScroll = () => {
-      if (!ticking) { ticking = true; requestAnimationFrame(apply); }
+    let park = -1;                       // lado por el que salió la lámina (-1 arriba, 1 abajo)
+    // Desplazamiento del scroll en el último cuadro. Por CUADRO, no por llamada (en la home la
+    // portada vuelve a llamar en el mismo cuadro): currentTime es igual en todo un cuadro.
+    let fT: number | null = -1, fY = scrollY, fPrev = scrollY;
+    let wheelHint = 0, wheelT = -1e9;
+    addEventListener('wheel', (e) => {
+      const px = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? innerHeight : 1);
+      wheelHint = Math.sign(px) * Math.min(Math.abs(px) * .4, 40);   // ~lo que avanza el scroll suave en su primer cuadro
+      wheelT = performance.now();
+    }, { passive: true });
+    const frameDelta = () => {
+      const t = document.timeline.currentTime as number | null;
+      if (t !== fT) { fT = t; fPrev = fY; fY = scrollY; }
+      return fY - fPrev;
     };
-    addEventListener('scroll', onScroll, { passive: true });
-    addEventListener('resize', onScroll, { passive: true });
-    addEventListener('load', apply);
+    const apply = () => {
+      // Se mide donde DESCANSA la nav (fija arriba, top 0), no donde la tiene en este momento su
+      // entrada animada: en la home, HeroCover la esconde subiéndola un 100 % sobre la portada;
+      // medir ahí (fuera de la pantalla) dejaba la lámina negra puesta al volver a bajar al hero.
+      const rect = bar.getBoundingClientRect();
+      const H = rect.height;
+      if (!H) return;
+      const box = { top: 0, left: rect.left, height: H };
+      const dpr = devicePixelRatio || 1;
+      const snap = (v: number) => Math.round(v * dpr) / dpr;
+
+      // Diamantes duplicados, en el sitio exacto del real (cambia solo al redimensionar).
+      if (mark) {
+        const r = mark.getBoundingClientRect();
+        const L = `${snap(r.left - rect.left)}px`, T = `${snap(r.top - rect.top)}px`, Hh = `${r.height}px`;
+        ghosts.forEach((g, i) => { set(`gl${i}`, g, 'left', L); set(`gt${i}`, g, 'top', T); set(`gh${i}`, g, 'height', Hh); });
+      }
+
+      // Predicción: el compositor desplaza la página un cuadro antes de que este script lo vea
+      // (medido con GPU: sin esto, un cuadro en blanco al volver a una banda clara). La lámina
+      // cubre la unión de lo claro ahora y lo claro con la página movida lo que se movió en el
+      // último cuadro. Al parar, d = 0 y la costura queda exacta en el borde.
+      // Primer cuadro de un gesto de rueda: el compositor ya empezó el scroll suave pero aquí el
+      // desplazamiento aún es 0. El evento wheel llega antes: se usa su sentido como pista.
+      let d = frameDelta();
+      if (Math.abs(d) < 2 && performance.now() - wheelT < 160) d = wheelHint;
+      d = Math.max(-60, Math.min(60, d));
+      const x = Math.round(innerWidth / 2);
+      const now = span(x, box.top, H, 0);
+      // Dos cuadros por delante: en la compuerta del hero el compositor adelanta la lámina clara
+      // más de un cuadro (medido) antes de que la portada la retenga.
+      const join = (p: [number, number] | null, q: [number, number] | null): [number, number] | null =>
+        p && q ? [Math.min(p[0], q[0]), Math.max(p[1], q[1])] : (p || q);
+      let u = d ? join(join(now, span(x, box.top, H, d)), span(x, box.top, H, 2 * d)) : now;
+
+      // OVER: la lámina entra siempre 2 px en el lado oscuro (negro sobre casi negro no se ve):
+      // elementFromPoint redondea al píxel y la costura ocupa la última fila de la lámina; sin
+      // este solape, con GPU asomaban 2 filas blancas entre la lámina y la banda oscura.
+      const OVER = 2;
+      let ty: number, gTop = 0, gBot = 0;
+      if (!u) ty = park * H;
+      else if (u[0] <= .5 && u[1] >= H - .5) ty = 0;
+      else if (u[0] <= .5) { ty = Math.min(0, u[1] + OVER - H); park = -1; gBot = Math.sin(Math.PI * u[1] / H); }   // la banda oscura la empuja hacia arriba
+      else if (u[1] >= H - .5) { ty = Math.max(0, u[0] - OVER); park = 1; gTop = Math.sin(Math.PI * (H - u[0]) / H); } // entra montada en el borde de la clara
+      else { ty = 0; u = [0, H]; }        // franja clara más fina que la nav: lámina entera
+      ty = snap(ty);
+      const tyOpen = ty <= 0 ? ty + H : ty - H;  // la otra ventana cubre el resto
+      set('p', plate, 'transform', ty3(ty));
+      set('pi', plateIn, 'transform', ty3(-ty));
+      set('o', open, 'transform', ty3(tyOpen));
+      set('oi', openIn, 'transform', ty3(-tyOpen));
+      set('st', seamTop, 'opacity', gTop.toFixed(3));
+      set('sht', sheenTop, 'opacity', gTop.toFixed(3));
+      set('shb', sheenBot, 'opacity', gBot.toFixed(3));
+
+      const onLight = !!u && u[1] - u[0] > H / 2;
+      heronav.classList.toggle('is-on-light', onLight);
+      heronav.classList.toggle('is-on-dark', !onLight);
+    };
+
+    // La portada (HeroCover) mueve láminas con su propio rAF: la llama tras escribir su cuadro.
+    (window as any).ggNavPlate = apply;
+
+    let until = 0, raf = 0;
+    const loop = () => { apply(); raf = performance.now() < until ? requestAnimationFrame(loop) : 0; };
+    const kick = () => { until = performance.now() + 1500; if (!raf) raf = requestAnimationFrame(loop); };
+    for (const ev of ['scroll', 'resize', 'wheel', 'touchmove', 'keydown']) addEventListener(ev, kick, { passive: true });
+    addEventListener('load', kick);
+    document.fonts?.ready.then(kick);
     apply();
+    kick();
   }
 
   // Revelado por scroll de la nav sólida (Propiedades): al bajar, .is-scrolled → el logo se

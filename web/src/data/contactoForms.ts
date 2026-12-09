@@ -1,5 +1,5 @@
 // FUENTE ÚNICA DE VERDAD de los formularios de contacto. La consumen la página /contacto
-// (tarjetas → morph-modal) y el CTA de la home (ContactoDirecto.astro, pestañas). Modificar un
+// (tarjetas → morph-modal) y el cierre de la home (ContactoDirecto.astro, «¿Qué necesitas?»: filas que se despliegan en tarjetas). Modificar un
 // formulario aquí lo sincroniza en AMBOS lugares. Cada consumidor aporta solo su presentación
 // (imágenes, clases); el CONTENIDO (campos, opciones, textos) vive aquí.
 

@@ -32,7 +32,6 @@ import '@fontsource-variable/fraunces/opsz-italic.css';   // cursiva real de Fra
       </ol>
 
       <figure class="pub-regla">
-        <span class="pub-line" aria-hidden="true"></span>
         <blockquote class="pub-q">«Ningún cliente, y ningún inmueble, se siente jamás en abandono.»</blockquote>
         <figcaption class="pub-by">La Regla de Oro Glam</figcaption>
       </figure>
@@ -62,8 +61,8 @@ import '@fontsource-variable/fraunces/opsz-italic.css';   // cursiva real de Fra
 </div>
 
 <script>
-  // Filete de la Regla de Oro: se dibuja una sola vez cuando la cita está a la vista,
-  // y la foto se descubre una vez cuando entra en pantalla.
+  // La foto se descubre una vez cuando entra en pantalla. (El filete dorado sobre la Regla de
+  // Oro se quitó a pedido del usuario, 2026-12-08.)
   const once = (el: Element | null, threshold: number) => {
     if (!el) return;
     if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -76,7 +75,6 @@ import '@fontsource-variable/fraunces/opsz-italic.css';   // cursiva real de Fra
     io.observe(el);
   };
   once(document.querySelector('.pub-fig'), 0.25);
-  once(document.querySelector('.pub-regla'), 0.6);
 
   // Profundidad: la foto gira hacia el puntero. Solo ratón (pointer: fine), escritorio
   // (>= 900 px) y sin "reducir movimiento". Muelle críticamente amortiguado por eje (como la
@@ -262,14 +260,6 @@ import '@fontsource-variable/fraunces/opsz-italic.css';   // cursiva real de Fra
 
   /* La Regla de Oro: lo que se queda de la sección. */
   .pub-regla { margin: clamp(48px, 7vw, 64px) 0 0; }
-  .pub-line {
-    display: block;
-    height: 1px;
-    width: 100%;
-    background: color-mix(in srgb, var(--bronce) 60%, transparent);
-    transform-origin: left center;
-    margin-bottom: clamp(28px, 3vw, 40px);
-  }
   .pub-q {
     margin: 0;
     font-family: var(--font-display);
@@ -422,8 +412,6 @@ import '@fontsource-variable/fraunces/opsz-italic.css';   // cursiva real de Fra
   :global(.pub-js) .pub-fig:global(.is-in) .pub-cover { transform: translateX(-101%); transition: transform 1200ms cubic-bezier(0.32, 0.72, 0, 1); }
   :global(.pub-js) .pub-fig:global(.is-in) img { transform: scale(1); transition: transform 1900ms var(--ease-out); }
 
-  :global(.pub-js) .pub-line { transform: scaleX(0); }
-  :global(.pub-js) .pub-regla:global(.is-in) .pub-line { transform: scaleX(1); transition: transform 1100ms var(--ease-out); }
 
   @media (prefers-reduced-motion: reduce) {
     :global(.pub-js) .pub-shadow,
@@ -432,7 +420,5 @@ import '@fontsource-variable/fraunces/opsz-italic.css';   // cursiva real de Fra
     :global(.pub-js) .pub-fig:global(.is-in) .pub-cover { transform: translateX(-101%); transition: none; }
     :global(.pub-js) .pub-fig img,
     :global(.pub-js) .pub-fig:global(.is-in) img { transform: none; transition: none; }
-    :global(.pub-js) .pub-line,
-    :global(.pub-js) .pub-regla:global(.is-in) .pub-line { transform: none; transition: none; }
   }
 </style>
