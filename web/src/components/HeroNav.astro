@@ -20,12 +20,12 @@
 interface Props { variant?: 'hero' | 'solid' | 'overlay'; scrollReveal?: boolean }
 const { variant = 'hero', scrollReveal = false } = Astro.props;
 
-// Enlaces del rediseño. Rutas de Astro: Inmuebles → catálogo, Vender → contacto (valoración).
+// Enlaces de la nav (dic-2026, textos y orden del usuario). Propiedades → catálogo.
 const links = [
-  { label: 'Inmuebles', href: '/propiedades' },
+  { label: 'Propiedades', href: '/propiedades' },
   { label: 'Invertir', href: '/invertir-desde-el-extranjero' },
-  { label: 'Vender', href: '/contacto' },
   { label: 'Nosotros', href: '/nosotros' },
+  { label: 'Contáctanos', href: '/contacto' },
 ];
 // Menú lateral del rediseño (mismo orden y textos).
 const drawerLinks = [
@@ -36,11 +36,15 @@ const drawerLinks = [
   { label: 'Nosotros', href: '/nosotros' },
   { label: 'Contacto', href: '/contacto' },
 ];
+// Hamburguesa de escritorio (la que aparece junto al logo cuando la nav pasa a negro): OCULTA
+// por decisión del usuario (dic-2026), sin borrarla. true la devuelve tal cual. La de móvil
+// (< 881 px) se mantiene: es la única navegación en pantallas pequeñas.
+const SHOW_DESK_BURGER = false;
 const wa = 'https://wa.me/584122398253';
 const path = Astro.url.pathname;
 const isActive = (href: string) => path === href || path.startsWith(href + '/');
 ---
-<header class:list={['heronav', `heronav--${variant}`, scrollReveal && 'heronav--scroll-reveal']}>
+<header class:list={['heronav', `heronav--${variant}`, scrollReveal && 'heronav--scroll-reveal', !SHOW_DESK_BURGER && 'heronav--no-desk-burger']}>
   <div class="heronav-inner">
     <div class="heronav-left">
       <!-- Hamburguesa de escritorio: aparece en el hueco del logo cuando la nav pasa a negro. -->
@@ -200,6 +204,8 @@ const isActive = (href: string) => path === href || path.startsWith(href + '/');
   .heronav-left .heronav-logo { transition: transform .45s cubic-bezier(.4, 0, .1, 1); }
   @media (min-width: 881px) {
     .heronav-burger--desk { display: inline-flex; }
+    /* Oculta (SHOW_DESK_BURGER = false): sin botón y sin el desplazamiento del logo. */
+    .heronav--no-desk-burger .heronav-burger--desk { display: none; }
     :is(.heronav--hero, .heronav--overlay).is-on-light .heronav-burger--desk,
     .heronav--scroll-reveal.is-scrolled .heronav-burger--desk {
       opacity: 1;
@@ -207,8 +213,8 @@ const isActive = (href: string) => path === href || path.startsWith(href + '/');
       pointer-events: auto;
       transform: translateY(-50%) translateX(0);
     }
-    :is(.heronav--hero, .heronav--overlay).is-on-light .heronav-left .heronav-logo,
-    .heronav--scroll-reveal.is-scrolled .heronav-left .heronav-logo {
+    :is(.heronav--hero, .heronav--overlay):not(.heronav--no-desk-burger).is-on-light .heronav-left .heronav-logo,
+    .heronav--scroll-reveal:not(.heronav--no-desk-burger).is-scrolled .heronav-left .heronav-logo {
       transform: translateX(clamp(42px, 4vw, 54px));
     }
   }
@@ -244,7 +250,8 @@ const isActive = (href: string) => path === href || path.startsWith(href + '/');
     border-bottom: 1px solid transparent;
     transition: background .4s ease, border-color .4s ease;
   }
-  :is(.heronav--hero, .heronav--overlay) .heronav-inner { padding-block: clamp(16px, 1.6vw, 22px); }
+  /* dic-2026: algo más baja (66 px a 1440; antes 78): la franja negra sobre la lámina clara. */
+  :is(.heronav--hero, .heronav--overlay) .heronav-inner { padding-block: clamp(12px, 1.1vw, 16px); }
   :is(.heronav--hero, .heronav--overlay) .heronav-logo { height: clamp(28px, 3vw, 34px); }
   :is(.heronav--hero, .heronav--overlay).is-on-light {
     background: #0B0A11;

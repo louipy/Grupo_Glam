@@ -30,14 +30,16 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
       </picture>
       <!-- Se adjunta por script tras la carga, solo en escritorio y sin ahorro de datos. -->
       <video class="hero-video" muted loop playsinline preload="none" width="1920" height="1080" aria-hidden="true"
-        data-mp4={hero('caracas-hero.mp4')} data-webm={hero('caracas-hero.webm')}></video>
+        data-dir={hero('')} data-mp4={hero('caracas-hero.mp4')} data-webm={hero('caracas-hero.webm')}></video>
     </div>
     <div class="hero-shade" aria-hidden="true"></div>
     <div class="hero-foot">
       <div class="hero-foot-row">
+        <!-- Sombra proyectada del titular: plano propio entre el vídeo y el texto (profundidad). -->
+        <p class="hero-tag-shadow" aria-hidden="true"><span data-zone-shadow>Tu patrimonio en Caracas,</span> <span>en las manos correctas.</span></p>
         <p class="hero-tag" data-zone-tag><span data-zone-place>Tu patrimonio en Caracas,</span> <span>en las manos correctas.</span></p>
         <div class="hero-acts">
-          <a class="btn btn--gold" href="https://wa.me/584122398253" data-wa-hero target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.08-.3-.15-1.26-.46-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.21 3.07.15.2 2.1 3.2 5.08 4.49.71.3 1.26.49 1.7.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2-1.41.25-.7.25-1.29.18-1.41-.08-.13-.28-.2-.57-.35m-5.42 7.4h-.01a9.87 9.87 0 0 1-5.03-1.37l-.36-.22-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.89 7c0 5.45-4.44 9.88-9.88 9.88m8.41-18.3A11.82 11.82 0 0 0 12.05 0C5.5 0 .16 5.34.16 11.89c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.88 11.88 0 0 0 5.69 1.45h.01c6.55 0 11.89-5.34 11.89-11.89a11.82 11.82 0 0 0-3.48-8.41Z" /></svg>Hablar con un asesor</a>
+          <a class="btn btn--paper" href="https://wa.me/584122398253" data-wa-hero target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.08-.3-.15-1.26-.46-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.21 3.07.15.2 2.1 3.2 5.08 4.49.71.3 1.26.49 1.7.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2-1.41.25-.7.25-1.29.18-1.41-.08-.13-.28-.2-.57-.35m-5.42 7.4h-.01a9.87 9.87 0 0 1-5.03-1.37l-.36-.22-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.89 7c0 5.45-4.44 9.88-9.88 9.88m8.41-18.3A11.82 11.82 0 0 0 12.05 0C5.5 0 .16 5.34.16 11.89c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.88 11.88 0 0 0 5.69 1.45h.01c6.55 0 11.89-5.34 11.89-11.89a11.82 11.82 0 0 0-3.48-8.41Z" /></svg>Hablar con un asesor</a>
         </div>
       </div>
     </div>
@@ -65,7 +67,7 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
     --f-sans: 'Montserrat Variable', 'Montserrat', system-ui, sans-serif;
     --f-serif: 'Playfair Display Variable', 'Playfair Display', Georgia, serif;
     /* Alto de la nav original (HeroNav, variante hero): relleno vertical + logo. */
-    --nav-h: calc(2 * clamp(16px, 1.6vw, 22px) + clamp(28px, 3vw, 34px));
+    --nav-h: calc(2 * clamp(12px, 1.1vw, 16px) + clamp(28px, 3vw, 34px));
     /* Geometría compartida por la puerta y el wordmark. */
     --vh: max(100svh, 560px);
     --D: min(clamp(220px, 25vw, 360px), 38svh);                 /* ancho del diamante */
@@ -94,7 +96,7 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
   /* filter: Chrome en Windows promueve el vídeo a una superposición de DirectComposition; al
      ampliarlo con el scroll la superficie se recrea casi a cada cuadro (~98 recreaciones en 3,5 s)
      → el vídeo tiembla. Un filtro imperceptible lo saca de la superposición. No quitarlo. */
-  .hero-video { opacity: 0; transition: opacity 1.4s ease; filter: brightness(1.001); }
+  .hero-video { opacity: 0; transition: opacity 1.4s ease; filter: brightness(1.001); transform-origin: 50% 0; }
   .hero-video:global(.is-playing) { opacity: 1; }
   .hero:global(.no-video) .hero-poster img { animation: gh-ken 28s ease-in-out infinite alternate; }
   @keyframes gh-ken { from { transform: scale(1.04); } to { transform: scale(1.12) translate3d(-1.2%, -1%, 0); } }
@@ -104,7 +106,9 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
       radial-gradient(70% 46% at 50% 72%, rgba(11, 10, 17, .55) 0%, rgba(11, 10, 17, 0) 72%),
       linear-gradient(180deg, rgba(11, 10, 17, .7) 0%, rgba(11, 10, 17, 0) 24%),
       linear-gradient(0deg, rgba(11, 10, 17, .92) 0%, rgba(11, 10, 17, .45) 26%, rgba(11, 10, 17, 0) 56%),
-      rgba(11, 10, 17, .12);
+      rgba(11, 10, 17, .25);   /* dic-2026: vídeo un poco más bajo (≈ opacidad .87 sobre la tinta).
+                                  No se usa opacity en el vídeo: dejaría ver el póster detrás
+                                  (doble imagen), y en .hero-media descarta cuadros. */
   }
 
   /* Wordmark: encima de la portada desde el primer instante, bajo el diamante. */
@@ -139,6 +143,7 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
     padding: 0 clamp(20px, 5vw, 54px) clamp(22px, 3.6vh, 40px) clamp(16px, 3vw, 32px);
   }
   .hero-foot-row {
+    --tag-fs: clamp(2.6rem, 1rem + 4.4vw, 5.6rem);   /* 80 px a 1440, 90 px desde 1680 */
     display: grid; grid-template-columns: 1fr auto; grid-template-areas: "tag tag" ". acts";
     align-items: end; column-gap: 24px; row-gap: clamp(24px, 6vh, 72px);
   }
@@ -148,9 +153,21 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
   .hero-tag {
     position: relative; isolation: isolate;
     grid-area: tag; margin: 0; font-family: var(--f-serif); font-weight: 700;
-    font-size: clamp(2.3rem, 1.3rem + 2.8vw, 3.9rem); line-height: 1.1; letter-spacing: -.01em;
+    font-size: var(--tag-fs); line-height: 1.04; letter-spacing: -.018em;
     color: var(--cream);
   }
+  /* Sombra proyectada: gemelo del titular con texto transparente y text-shadow estático (nunca
+     filter). Va en su propio plano, algo por debajo del texto y más cerca del vídeo: la distancia
+     entre texto y sombra cambia con la cámara y el ojo la lee como altura. Aparece cuando las
+     palabras se posan, como si el titular despegara del vídeo. */
+  .hero-tag-shadow {
+    display: none; grid-area: tag; margin: 0; position: relative; top: .07em;
+    font-family: var(--f-serif); font-weight: 700; font-size: var(--tag-fs); line-height: 1.04; letter-spacing: -.018em;
+    color: transparent; text-shadow: 0 .04em .32em rgba(5, 4, 9, .9), 0 .02em .06em rgba(5, 4, 9, .45);
+    pointer-events: none; user-select: none;
+  }
+  :global(.js-cover) .hero-tag-shadow { display: block; }
+  .hero-tag-shadow > span { display: block; text-wrap: balance; }
   .hero-tag::before {
     content: ""; position: absolute; z-index: -1; inset: -.55em -.9em -.6em -.9em; pointer-events: none;
     background: radial-gradient(closest-side, rgba(11, 10, 17, .46), rgba(11, 10, 17, .2) 62%, rgba(11, 10, 17, 0));
@@ -163,6 +180,12 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
   .hero-tag :global(.tag-m) { display: inline-block; vertical-align: top; overflow: clip; padding: .2em .12em .24em; margin: -.2em -.12em -.24em; }
   .hero-tag :global(.tag-w) { display: inline-block; }
   .hero-acts { grid-area: acts; justify-self: end; display: flex; align-items: center; gap: 28px; }
+  /* Escritorio: el botón sube a la fila del titular y apoya su base en la línea base de la
+     última línea (no en la caja: Playfair deja ~.2em de descendentes debajo). */
+  @media (min-width: 1200px) {
+    .hero-foot-row { grid-template-areas: "tag acts"; }
+    .hero-acts { margin-bottom: calc(var(--tag-fs) * .17); }
+  }
 
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: .75em;
@@ -170,13 +193,28 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
     font: 600 .75rem/1 var(--f-sans); letter-spacing: .15em; text-transform: uppercase;
     text-decoration: none; white-space: nowrap;
     border: 1px solid transparent; border-radius: 0; cursor: pointer;
-    transition: background-color .3s ease, color .3s ease, border-color .3s ease, transform .16s var(--ease-out);
+    transition: transform .16s var(--ease-out);
     -webkit-tap-highlight-color: transparent;
   }
   .btn:active { transform: scale(.97); }
   .btn svg { width: 16px; height: 16px; flex: 0 0 auto; }
-  .btn--gold { background: var(--gold); color: var(--night); }
-  @media (hover: hover) and (pointer: fine) { .btn--gold:hover { background: var(--gold-hi); } }
+  /* Botón papel: blanco, tinta (18:1); al pasar el puntero lo inunda el dorado de izquierda a
+     derecha y al salir se retira por donde entró (interrumpible: se retoma desde donde va).
+     El relleno es una capa de fondo que crece (background-size): se repinta un botón de 52 px,
+     sin capa compuesta nueva dentro de la fila del hero (regla del compositor: una capa por
+     grupo animado). Entrada larga con ease-out fuerte (casi todo el trazo en los primeros
+     ~200 ms, luego se posa); salida más corta. La tinta sobre el dorado da 9,9:1: el texto no
+     cambia de color y no hay segunda transición que sincronizar. */
+  .btn--paper {
+    color: var(--night);
+    background: linear-gradient(var(--gold), var(--gold)) no-repeat 0 0 / 0% 100%, #FFFFFF;
+    background-origin: border-box;           /* el dorado cubre también el borde de 1 px */
+    transition: background-size .44s var(--ease-out), transform .16s var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .btn--paper:hover { background-size: 100% 100%, auto; transition-duration: .72s, .16s; }
+  }
+  .btn--paper:focus-visible { background-size: 100% 100%, auto; }
   .btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 
   .cue-line { position: relative; width: 1px; height: 42px; background: rgba(246, 243, 236, .2); overflow: hidden; }
@@ -184,7 +222,7 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
   @keyframes gh-cue { 0% { transform: translateY(-100%); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(300%); opacity: 0; } }
   @media (max-width: 760px) {
     .hero-foot-row { grid-template-columns: 1fr; grid-template-areas: "tag" "acts"; justify-items: center; text-align: center; row-gap: 26px; }
-    .hero-tag { font-size: clamp(2rem, 9vw, 2.8rem); }
+    .hero-foot-row { --tag-fs: clamp(2.3rem, 10.5vw, 3.2rem); }
     .hero-acts { justify-self: stretch; flex-direction: column; gap: 4px; }
     .hero-acts .btn { width: 100%; }
   }
@@ -197,7 +235,10 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
   .enter-cover, .door-fill, .enter-hint, .cover-probe { display: none; }
   :global(.js-cover) .enter-cover, :global(.js-cover) .door-fill, :global(.js-cover) .cover-probe { display: block; }
   :global(.js-cover) .enter-hint { display: flex; }
-  :global(.js-cover) .enter-runway { height: 85svh; }      /* pista: 100svh de hero + 85svh */
+  /* Pista: 100svh de hero + 92svh (RUN_SVH en el script). El viaje y el revelado ocupan los
+     primeros 85svh; los 7 últimos, el hero ya completo antes de que asome la lámina. La
+     compuerta del script retiene la lámina si se llega aquí antes de que el hero termine. */
+  :global(.js-cover) .enter-runway { height: 92svh; }
   .cover-probe {
     position: absolute; visibility: hidden; pointer-events: none;
     left: calc(50% - var(--D) / 2); top: var(--dt); width: var(--D); height: var(--DH);
@@ -225,7 +266,9 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
   .enter-runway { position: relative; height: 0; pointer-events: none; }
 
   /* La composición del hero espera a que la puerta se abra (el script la descubre). */
-  :global(.js-cover) .hero-foot-row { opacity: 0; will-change: opacity; }
+  /* Tres planos hermanos, una capa compuesta cada uno (nunca capas dentro de capas): la fila ya
+     no es capa. Sus hijos (palabras, botón) se mueven con transform 2D dentro de su plano. */
+  :global(.js-cover) :is(.hero-tag, .hero-tag-shadow, .hero-acts) { opacity: 0; will-change: transform, opacity; }
   :global(.js-cover) .enter-hint { will-change: opacity; }
 
   /* -- Entrada al cargar (una sola vez, ~2 s): el diamante se abre → marca → indicación -- */
@@ -250,7 +293,7 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
   @media (prefers-reduced-motion: reduce) {
     .hero:global(.no-video) .hero-poster img, .cue-line::after { animation: none; }
     :global(.js-cover) .lockup .wordmark, :global(.js-cover) .lockup .kind, :global(.js-cover) .enter-hint > span { animation: none; }
-    .btn { transition-property: opacity, background-color, color, border-color; }
+    .btn { transition: none; }
     .btn:active { transform: none; }
   }
 </style>
@@ -279,6 +322,8 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
   const zona = ZONAS[new URLSearchParams(location.search).get('zona') || ''] || null;
   const place = document.querySelector<HTMLElement>('[data-zone-place]');
   if (zona && place) place.textContent = `Tu patrimonio en ${zona},`;
+  const placeShadow = document.querySelector<HTMLElement>('[data-zone-shadow]');
+  if (zona && placeShadow) placeShadow.textContent = `Tu patrimonio en ${zona},`;
   // WhatsApp del hero con mensaje prellenado (y la zona del anuncio, si la hay).
   const waBtn = document.querySelector<HTMLAnchorElement>('[data-wa-hero]');
   if (waBtn) {
@@ -317,11 +362,35 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
       };
       requestAnimationFrame(step);
     };
+    /* Versión del vídeo (escalado con Upscayl remacri-4x, 50 c/s; ver _trabajo_video/completo).
+       Resolución por píxeles físicos de la pantalla (el vídeo se amplía hasta ×1,12 con el scroll):
+       ≥ 2560 → 2160p, ≥ 1920 → 1440p, resto → 1080p. Códec: el primer <source> que el navegador
+       declara reproducible: HEVC (decodificación por hardware, menos peso) → VP9 → H.264 1080p.
+       ?hero=antiguo carga el vídeo anterior (1080p H.264/VP9) para comparar. */
+    const sources = (): [string, string][] => {
+      const dir = video.dataset.dir || '';
+      const force = new URLSearchParams(location.search).get('hero') || '';
+      if (force === 'antiguo') return [[video.dataset.mp4!, 'video/mp4'], [video.dataset.webm!, 'video/webm']];
+      // Prueba: ?hero=2160.hevc, ?hero=1440.vp9, ?hero=1080.h264…
+      const m = /^(2160|1440|1080)\.(hevc|vp9|h264)$/.exec(force);
+      if (m) return [[`${dir}caracas-hero-${m[1]}.${m[2]}.${m[2] === 'vp9' ? 'webm' : 'mp4'}`, m[2] === 'vp9' ? 'video/webm' : 'video/mp4']];
+      const px = Math.max(screen.width, screen.height) * (devicePixelRatio || 1);
+      const tier = px >= 2560 ? 2160 : px >= 1920 ? 1440 : 1080;
+      const lvl = { 2160: ['L153', '51'], 1440: ['L150', '50'], 1080: ['L123', '41'] }[tier];
+      return [
+        [`${dir}caracas-hero-${tier}.hevc.mp4`, `video/mp4; codecs="hvc1.1.6.${lvl[0]}.B0"`],
+        [`${dir}caracas-hero-${tier}.vp9.webm`, `video/webm; codecs="vp09.00.${lvl[1]}.08"`],
+        [`${dir}caracas-hero-1080.h264.mp4`, 'video/mp4; codecs="avc1.640032"'],
+      ];
+    };
     const attach = () => {
-      ([[video.dataset.mp4, 'video/mp4'], [video.dataset.webm, 'video/webm']] as const).forEach(([src, type]) => {
-        if (!src) return;
+      sources().forEach(([src, type]) => {
         const s = document.createElement('source'); s.src = src; s.type = type; video.appendChild(s);
       });
+      video.addEventListener('loadedmetadata', () => {
+        video.dataset.version = video.currentSrc.split('/').pop() || '';
+        console.info(`[hero] ${video.dataset.version} · ${video.videoWidth}×${video.videoHeight}`);
+      }, { once: true });
       video.preload = 'auto'; video.load();
       video.addEventListener('playing', () => { video.classList.add('is-playing'); hero.classList.remove('no-video'); syncCadence(); }, { once: true });
       video.play().catch(() => {});
@@ -371,6 +440,7 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
     // texto completo queda en un sr-only (los lectores leen la frase entera, no palabra a
     // palabra). Se hace después del ajuste por ?zona=.
     const tagEl = row.querySelector<HTMLElement>('.hero-tag')!;
+    const shadowEl = row.querySelector<HTMLElement>('.hero-tag-shadow')!;
     const words: HTMLElement[] = [];
     {
       const sr = document.createElement('span'); sr.className = 'sr-only';
@@ -392,7 +462,10 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
     // El diamante de marca (viewBox 350 × 375): el mismo redibujo exacto del preview.
     const GG = 'M72.84 0.62L6.56 66.9L44.53 113.16L66.24 91.45L47.75 68.93L85.49 31.18L263.32 31.18L301.06 68.92L174.4 223.22L105.48 139.25L89.8 139.25L76.7 152.35L174.41 271.38L342.25 66.9L275.97 0.62ZM73.15 98.69L6.56 165.28L174.41 369.76L342.25 165.28L304.96 127.99L285.48 151.72L301.06 167.3L174.4 321.6L47.75 167.3L85.81 129.24L238.66 129.24L263.74 98.69Z';
     const OX = 174, OY = 241.8, R = 19;      // punto de entrada y radio inscrito del trazo (u)
-    const ZOOM = 0.78;                       // tramo de la pista que dura el viaje
+    // Alto de la pista en svh (igual que .enter-runway en el CSS). El viaje dura 66svh de scroll
+    // (0,78 de la pista original de 85svh); al alargar la pista no cambia su recorrido.
+    const RUN_SVH = 92;
+    const ZOOM = 0.78 * 85 / RUN_SVH;        // tramo de la pista que dura el viaje
     const LN_FAR = Math.log(1.12);           // escala final del plano lejano (la ciudad)
     const OMEGA = 22;                        // seguidor en cascada: 2 etapas de ≈ 45 ms
     // Marca: solo traslaciones, NUNCA scale() (titilan los trazos finos de Montserrat 300).
@@ -403,15 +476,59 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
       hint: [0, .06],
       mark: [0, ZOOM * .5],                  // la marca se va a mitad del viaje
       kind: [0, ZOOM * .34],                 // el rótulo, secundario, antes
-      tag: [ZOOM * .96, 1],                  // revelado del titular, antes de que suba la lámina
+      // Revelado del titular y del botón: mismo recorrido de antes (21svh), pero termina a 85svh,
+      // 7svh antes de la parada de la pista; la lámina nunca asoma con el hero a medias.
+      tag: [ZOOM * .96, ZOOM * 1.282],
       nav: [ZOOM * .86, ZOOM * 1.02],
     };
+
+    /* Compuerta de la lámina. El hero se dibuja con el scroll suavizado (s), que va por detrás
+       del real (≈ 0,09 s × velocidad: ~300 px con la rueda rápida); la lámina, con el real. Sin
+       compuerta, al bajar rápido la lámina tapaba el hero con el titular aún sin revelar.
+       Mientras el hero no esté completo, y GATE_DWELL ms después, la lámina se queda justo bajo
+       el borde de la ventana (offset = cuánto se ha pasado el scroll real + GATE_PAD). Al
+       abrirse, el offset vuelve a 0 con un seguidor críticamente amortiguado (sin rebote): la
+       lámina sube deslizándose hasta donde llegó el scroll. A velocidad normal la compuerta ya
+       está abierta al llegar y no actúa. translate3d solo mientras hay offset (capa propia
+       durante el deslizamiento; fuera de él, la lámina vuelve a su sitio sin transform). */
+    const GATE_DWELL = 450;                  // hero completo y quieto antes de soltar (ms)
+    const GATE_PAD = 80;                     // la sombra superior de la lámina tampoco asoma (px)
+    const GLIDE = 11;                        // ω del deslizamiento: ~0,8 s, arranque suave
+    let gateO = 0, gateV = 0, doneAt = -1;
+
+    /* Profundidad: cámara multiplano guiada por el puntero (escritorio con ratón).
+       Cada plano tiene una cercanía n: su desplazamiento en pantalla es -cámara × amplitud × n
+       (los cercanos se mueven contra la cámara y los lejanos con ella: paralaje de movimiento
+       real, como al mover la cabeza). Dentro del vídeo, la ciudad vista desde el aire es casi un
+       plano de suelo, cuya profundidad inversa es lineal en la fila de la imagen: la paralaje
+       exacta de un plano de suelo es un cizallado (skewX / scaleY) con origen arriba, de
+       cielo y montaña (lejos) a la ciudad del borde inferior (más cerca). Así el vídeo tiene
+       profundidad propia sin shaders ni mapas de profundidad (que tiemblan cuadro a cuadro).
+       Reglas del compositor: solo translate y el cizallado del vídeo, sobre capas que ya existen
+       (nombre, titular, su sombra, botón; el vídeo siempre es capa; la puerta, plano focal, quieta); nunca
+       escala sobre texto. La cámara sigue al puntero con un muelle críticamente amortiguado (sin
+       rebote, ~1,2 s: una cámara pesada). En reposo los planos de texto se redondean al píxel
+       de pantalla (una capa en posición fraccionaria se dibuja suavizada). La nav no se mueve:
+       un enlace no debe desplazarse bajo el puntero. */
+    // Plano focal = la puerta (no se mueve: así no necesita margen y se rasteriza igual que
+    // antes). Lo que el ojo lee como profundidad es el movimiento relativo entre planos.
+    const DEPTH = {
+      far: -.8, near: -.3,                   // vídeo: borde superior (cielo, montaña) e inferior (ciudad)
+      shadow: -.05, mark: .1, tag: .2, acts: .35,   // puerta e indicación: 0 (plano focal)
+    };
+    const CAM_W = 6.5;                       // ω del muelle de la cámara
+    const camOn = !reduce && matchMedia('(hover: hover) and (pointer: fine)').matches;
+    let camX = 0, camY = 0, camVX = 0, camVY = 0, camTX = 0, camTY = 0, camRest = true;
+    let ampX = 26, ampY = 16, heroH = 900, heroOn = true;
+    const dpr = devicePixelRatio || 1;
 
     let lnEnd = 1, runH = 1, sheetTop = 1, viewH = 1, geo = '', wmPx = 32;
     let target = scrollY, s1 = scrollY, v1 = 0, s = scrollY, v = 0, last = 0, raf = 0;
     let vidCovered: boolean | null = null;
 
     const measure = () => {
+      // Amplitud de la cámara: 1,8 % del ancho (26 px a 1440), 60 % en vertical.
+      ampX = sticky.clientWidth * .018; ampY = ampX * .6; heroH = hero.offsetHeight;
       runH = Math.max(1, runway.offsetHeight);
       viewH = document.documentElement.clientHeight;
       sheetTop = sheet.getBoundingClientRect().top + scrollY;   // donde empieza la lámina
@@ -435,6 +552,10 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
       [cover, media, lockup, wmA, wmB, kindIn].forEach((el) => memo.delete(el));
     };
 
+    // Desplazamiento de un plano de cercanía n (en reposo, redondeado al píxel de pantalla).
+    const px = (v: number) => (camRest ? Math.round(v * dpr) / dpr : v).toFixed(2);
+    const offX = (n: number) => px(-camX * ampX * n), offY = (n: number) => px(-camY * ampY * n);
+
     const render = () => {
       const p = s / runH;
       const z = ramp(p, 0, ZOOM);
@@ -444,6 +565,11 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
         const e = easeOut(z);
         put(cover, 'transform', `translate3d(0, 0, 0) scale(${Math.exp(lnEnd * e).toFixed(5)})`);
         put(media, 'transform', `translate3d(0, 0, 0) scale(${Math.exp(LN_FAR * e).toFixed(5)})`);
+        // Vídeo como plano de suelo: traslación del borde superior + cizallado hasta el inferior.
+        if (video) {
+          const gx = -camX * ampX, gy = -camY * ampY, span = DEPTH.near - DEPTH.far;
+          put(video, 'transform', `matrix(1, 0, ${(gx * span / heroH).toFixed(5)}, ${(1 + gy * span / heroH).toFixed(5)}, ${(gx * DEPTH.far).toFixed(2)}, ${(gy * DEPTH.far).toFixed(2)})`);
+        }
       }
       put(hint, 'opacity', (1 - ramp(p, T.hint[0], T.hint[1])).toFixed(4));
 
@@ -458,7 +584,7 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
       put(kindIn, 'opacity', Math.min(.999, fade(kd)).toFixed(4));
       if (!reduce) {
         const mv = easeOut(m), kv = easeOut(kd), bl = Math.pow(m, 1.6);
-        put(lockup, 'transform', `translate3d(0, ${(MARK_DRIFT * wmPx * mv).toFixed(2)}px, 0)`);
+        put(lockup, 'transform', `translate3d(${offX(DEPTH.mark)}px, ${(MARK_DRIFT * wmPx * mv + +offY(DEPTH.mark)).toFixed(2)}px, 0)`);
         sharp.forEach((el) => put(el, 'opacity', Math.min(.999, 1 - bl).toFixed(4)));
         ghost.forEach((el) => put(el, 'opacity', clamp(bl * 1.5, .004).toFixed(4)));
         const dx = Math.max(.01, MARK_SPREAD * wmPx * Math.pow(mv, 1.25)).toFixed(3);
@@ -474,7 +600,12 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
       // máscara); cada palabra sube 1,3 em con un ease-out quíntico, escalonada con retrasos que
       // se acortan (una ola); el botón llega en la segunda mitad. Precalentado antes del tramo.
       const q = ramp(p, T.tag[0], T.tag[1]);
-      put(row, 'opacity', ramp(q, 0, .02).toFixed(4));
+      put(tagEl, 'opacity', Math.max(.004, ramp(q, 0, .02)).toFixed(4));
+      put(tagEl, 'transform', `translate(${offX(DEPTH.tag)}px, ${offY(DEPTH.tag)}px)`);
+      // Sombra: aparece mientras se posan las últimas palabras (el titular «despega» del vídeo).
+      const lift = ramp(q, .72, 1), liftE = lift * lift * (3 - 2 * lift);
+      put(shadowEl, 'opacity', Math.max(.004, .999 * liftE).toFixed(4));
+      put(shadowEl, 'transform', `translate(${offX(DEPTH.shadow)}px, ${offY(DEPTH.shadow)}px)`);
       const N = words.length, D = .46, RISE = 1.3;
       const quint = (t: number) => 1 - Math.pow(1 - t, 5);
       words.forEach((w, i) => {
@@ -484,7 +615,11 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
         put(w, 'opacity', Math.min(.999, 1 - Math.pow(1 - t, 3)).toFixed(4));
         put(w, 'transform', reduce ? 'none' : `translate(0, ${Math.max(.0005, RISE * (1 - quint(t))).toFixed(4)}em)`);
       });
-      put(acts, 'opacity', (p < T.tag[0] ? .004 : clamp((q - .55) / .4, .004, .999)).toFixed(4));
+      // Botón: llega en la segunda mitad del revelado, subiendo 14 px con el mismo ease-out
+      // quíntico de las palabras (precalentado: .004 de opacidad y .01 px antes del tramo).
+      const ta = p < T.tag[0] ? 0 : clamp((q - .55) / .4);
+      put(acts, 'opacity', clamp(ta, .004, .999).toFixed(4));
+      put(acts, 'transform', `translate(${offX(DEPTH.acts)}px, ${((reduce ? .01 : Math.max(.01, 14 * (1 - quint(ta)))) + +offY(DEPTH.acts)).toFixed(2)}px)`);
 
       // Nav: baja con el hero abierto y sube al volver a la puerta. visibility/inert solo en el
       // extremo (opacidad 0). Su fondo negro y su contraste los lleva el script de HeroNav.
@@ -497,13 +632,17 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
         if (nav.inert === shown) nav.inert = !shown;
       }
 
-      // Lámina: mientras sube, el hero se oscurece.
-      const dk = ramp(s, sheetTop - viewH, sheetTop - viewH + .85 * (viewH + 1));
+      // Lámina: se dibuja en sv (scroll real menos la retención de la compuerta). Mientras sube,
+      // el hero se oscurece.
+      const sv = target - gateO;
+      heroOn = sv < sheetTop;                  // con la lámina cubriendo el hero, la cámara se para
+      put(sheet, 'transform', gateO > 0 ? `translate3d(0, ${gateO.toFixed(2)}px, 0)` : '');
+      const dk = ramp(sv, sheetTop - viewH, sheetTop - viewH + .85 * (viewH + 1));
       put(darken, 'opacity', (.5 * dk).toFixed(4));
 
       // Vídeo: en pausa solo mientras la lámina tapa el hero por completo.
       if (video && video.classList.contains('is-playing')) {
-        const covered = s >= sheetTop;
+        const covered = sv >= sheetTop;
         if (covered !== vidCovered) { vidCovered = covered; covered ? video.pause() : video.play().catch(() => {}); }
       }
     };
@@ -523,8 +662,30 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
         [s, v] = follow(s, v, s1, dt);
         if (Math.abs(s - target) < .5 && Math.abs(s1 - target) < .5 && Math.abs(v) < 30 && Math.abs(v1) < 30) { s1 = s = target; v1 = v = 0; }
       }
+      // Compuerta: abierta cuando el hero lleva GATE_DWELL ms completo (en lo que se ve, s).
+      if (s >= runH * T.tag[1]) { if (doneAt < 0) doneAt = now; } else doneAt = -1;
+      const open = doneAt >= 0 && now - doneAt >= GATE_DWELL;
+      const hold = open ? 0 : Math.max(0, target - (sheetTop - viewH) + GATE_PAD);
+      if (hold >= gateO || reduce) { gateO = hold; gateV = 0; }          // retener: al instante
+      else {                                                            // soltar: deslizamiento
+        const dd = gateO - hold, e = Math.exp(-GLIDE * dt), c = gateV + GLIDE * dd;
+        gateO = hold + (dd + c * dt) * e; gateV = (gateV - GLIDE * c * dt) * e;
+        if (Math.abs(gateO - hold) < .5 && Math.abs(gateV) < 20) { gateO = hold; gateV = 0; }
+      }
+      // Cámara: muelle críticamente amortiguado por eje (solución exacta, independiente de fps).
+      if (!camRest) {
+        const e = Math.exp(-CAM_W * dt);
+        let d = camX - camTX, c = camVX + CAM_W * d;
+        camX = camTX + (d + c * dt) * e; camVX = (camVX - CAM_W * c * dt) * e;
+        d = camY - camTY; c = camVY + CAM_W * d;
+        camY = camTY + (d + c * dt) * e; camVY = (camVY - CAM_W * c * dt) * e;
+        if (Math.abs(camX - camTX) < 4e-4 && Math.abs(camY - camTY) < 4e-4 && Math.abs(camVX) + Math.abs(camVY) < 4e-3) {
+          camX = camTX; camY = camTY; camVX = camVY = 0; camRest = true;   // el render de abajo redondea
+        }
+      }
       render();
-      if (s !== target) raf = requestAnimationFrame(tick); else last = 0;
+      const waiting = doneAt >= 0 && !open && target > sheetTop - viewH - GATE_PAD;
+      if (s !== target || gateO > 0 || waiting || !camRest) raf = requestAnimationFrame(tick); else last = 0;
     };
     const onScroll = () => {
       target = scrollY;
@@ -533,8 +694,24 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
       if (!raf) raf = requestAnimationFrame(tick);
     };
 
-    measure(); render();
+    measure();
+    // Si la página abre ya pasada la portada (recarga a mitad), la compuerta nace abierta.
+    if (s >= runH * T.tag[1]) doneAt = performance.now() - GATE_DWELL;
+    render();
     addEventListener('scroll', onScroll, { passive: true });
+    if (camOn) {
+      const aim = (x: number, y: number) => {
+        if (!heroOn) return;
+        camTX = x; camTY = y; camRest = false;
+        if (!raf) raf = requestAnimationFrame(tick);
+      };
+      addEventListener('pointermove', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        aim(clamp(e.clientX / innerWidth * 2 - 1, -1, 1), clamp(e.clientY / innerHeight * 2 - 1, -1, 1));
+      }, { passive: true });
+      // Puntero fuera de la ventana: la cámara vuelve al centro.
+      document.documentElement.addEventListener('pointerleave', () => aim(0, 0));
+    }
     addEventListener('resize', () => { measure(); if (nav) memo.delete(nav); onScroll(); }, { passive: true });
     // Las fuentes cambian el tamaño del nombre: volver a medir cuando terminen de cargar.
     document.fonts?.ready.then(() => { geo = ''; measure(); render(); });
