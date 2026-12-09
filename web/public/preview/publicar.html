@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Vista previa · Publicar ya no es vender · Home · Grupo Glam</title>
+<meta name="robots" content="noindex" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;1,9..144,300&family=Playfair+Display:wght@300&display=swap" rel="stylesheet" />
+<script>document.documentElement.classList.add('js');</script>
+<style>
+  /* =========================================================================
+     VISTA PREVIA · "PUBLICAR YA NO ES VENDER" (home, entre Destacados y Blindaje 360°)
+
+     Qué cambia respecto a la versión actual (ContenidoComplementario.astro, .cc-hook):
+       · De ~110 palabras a ~50. Se quitan "Como resultado…" y "Nosotros hacemos lo
+         contrario… gestión activa, segmentación, tecnología y un consultor": la banda de
+         abajo (Blindaje 360°) ya lo cuenta punto por punto. Leerlo dos veces sobraba.
+       · Queda lo esencial: el problema en una frase y la respuesta en una: la Regla de Oro.
+       · La Regla de Oro pasa a ser lo que se recuerda de la sección (tipo grande, serif de
+         la marca), y enlaza con el titular de abajo: «…jamás en abandono» → «Recibes un
+         blindaje de 360°…».
+       · Fuera tics de plantilla (lista negra): palabra del titular en otro color (13),
+         barra lateral de color en la cita (37), etiqueta en versalitas espaciadas (15).
+       · Foto grande a la derecha, a sangre hasta el borde de la pantalla (PROVISIONAL:
+         salón de Wikimedia Commons, CC BY-SA 4.0; crédito al pie). Se lee primero el
+         titular y la cita se apoya en la base de la foto.
+     Sin botón (el de "Vende con nosotros" está justo abajo), fondo blanco. Movimiento: la
+     foto se descubre al entrar y "se levanta" del papel (sombra), el filete de la cita se
+     dibuja al llegar, y con el ratón la foto gira unos grados hacia el puntero (eje z) sobre
+     su borde derecho. En reposo, mismo tamaño y sitio de siempre.
+     Medido con GPU real (ventana 1440, 144 Hz, barrido de ratón 4 s): Chrome 0 cuadros
+     largos en 3 pasadas; Opera GX 1 corte de ~85 ms que también tiene la versión sin 3D.
+
+     Lo de arriba (Destacados) y lo de abajo (Blindaje 360°) es CONTEXTO simplificado,
+     solo para juzgar cómo encaja. No se toca.
+     ========================================================================= */
+  :root {
+    --tinta: #0B0C0E;
+    --texto: #454049;
+    --humo: #6B6E73;
+    --lino: #E8E4DB;
+    --bronce: #B4884E;
+    --oro: #C9A46A;
+    --noche: #100E17;
+    --gutter: clamp(20px, 1.67vw, 24px);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --sans: 'Montserrat', system-ui, sans-serif;
+    --serif: 'Fraunces', Georgia, serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  /* Como en la web (global.css): sin barra de scroll visible, así 100vw = ancho útil y los
+     márgenes casan al píxel con los de la home. */
+  html { -webkit-text-size-adjust: 100%; scrollbar-width: none; }
+  html::-webkit-scrollbar { width: 0; height: 0; display: none; }
+  body { margin: 0; background: #fff; color: var(--tinta); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+  img { display: block; max-width: 100%; }
+
+  /* ---------------------------- CONTEXTO · Destacados ---------------------------- */
+  .ctx-dest { max-width: 1920px; margin: 0 auto; padding: clamp(56px, 6vw, 88px) var(--gutter) clamp(48px, 5.5vw, 80px); }
+  .ctx-dest-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: clamp(40px, 4vw, 56px); }
+  .ctx-dest-h { margin: 0; font-family: 'Playfair Display', Georgia, serif; font-weight: 300; font-size: clamp(1.6rem, 3.1vw, 2.6rem); line-height: 1; text-transform: uppercase; letter-spacing: .01em; }
+  .ctx-dest-cta { font-size: 12px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--tinta); text-decoration: none; border: 1px solid rgba(201,164,106,.55); border-radius: 2px; padding: 15px 32px; margin-right: 48px; }
+  .ctx-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(8px, .8vw, 14px); }
+  .ctx-card { position: relative; overflow: hidden; aspect-ratio: 2 / 3; color: #fff; }
+  .ctx-card img { width: 100%; height: 100%; object-fit: cover; }
+  .ctx-card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 50%, rgba(11,10,17,.72)); }
+  .ctx-card span { position: absolute; left: 0; right: 0; bottom: 9%; z-index: 1; text-align: center; font-weight: 300; font-size: clamp(1.1rem, 1.7vw, 1.85rem); }
+  @media (max-width: 899px) { .ctx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ctx-dest-cta { display: none; } }
+
+  /* =============================== LA SECCIÓN NUEVA =============================== */
+  .pub {
+    background: #fff;
+    padding: clamp(80px, 10vw, 152px) var(--gutter) clamp(88px, 11vw, 168px);
+    overflow-x: clip;   /* la foto sale hasta el borde de la pantalla */
+    /* Margen izquierdo de los textos = el del muro de Aliados (su fila usa
+       padding clamp(16px, 2.4vw, 44px) desde el borde de la ventana). --shift es cuánto se corren los textos
+       a la izquierda desde el borde del contenedor centrado; el final de cada línea no se
+       mueve: los textos solo ganan ancho por la izquierda. */
+    --ali: clamp(16px, 2.4vw, 44px);
+    --shift: calc(max(var(--gutter), (100vw - 1392px) / 2) - var(--ali));
+  }
+  .pub-in {
+    max-width: 1392px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr;
+    row-gap: 0;
+  }
+
+  /* Titular: misma voz que los h2 de la home (Montserrat 300 en versales), en un solo color. */
+  .pub-h {
+    margin: 0;
+    font-weight: 300;
+    font-size: clamp(2.3rem, 4.5vw, 4.05rem);
+    line-height: 1.04;
+    letter-spacing: .005em;
+    text-transform: uppercase;
+    color: var(--tinta);
+  }
+  .pub-p {
+    margin: clamp(22px, 2.4vw, 32px) 0 0;
+    max-width: calc(44ch + var(--shift));   /* termina donde terminaba */
+    font-size: clamp(1rem, 1.12vw, 1.08rem);
+    line-height: 1.68;
+    color: var(--texto);
+    text-wrap: pretty;
+  }
+
+  /* Foto (PROVISIONAL): grande y a sangre por el lado de fuera. En móvil va de borde a borde. */
+  .pub-fig {
+    position: relative;
+    margin: clamp(40px, 8vw, 56px) calc(-1 * var(--gutter)) 0;
+    overflow: hidden;
+  }
+  .pub-fig picture { display: block; height: 100%; }
+
+  /* ---- Profundidad (eje z) ----
+     La FIGURA no cambia (mismo tamaño y sitio). Dentro, .pub-card es la foto como un objeto:
+     en reposo plana y exactamente donde estaba; con el ratón gira unos grados hacia el
+     puntero (muelle críticamente amortiguado, sin rebote) sobre su borde DERECHO, el que toca
+     la ventana, con el punto de fuga en ese mismo borde: así nunca se despega de él.
+     Debajo, .pub-shadow (gira con ella) la separa del papel (sombra en capas, cálida) y se desplaza al revés
+     que el giro; .pub-light / .pub-shade aclaran el lado que se acerca y oscurecen el que se
+     aleja. Todo transform/opacity: el giro solo recompone capas, no repinta. */
+  .pub-tilt { position: relative; height: 100%; }
+  .pub-card { position: relative; height: 100%; overflow: hidden; }
+  .pub-shadow, .pub-light, .pub-shade { display: none; }
+  .pub-fig img {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: 5 / 4;
+    object-fit: cover;
+    object-position: 62% 50%;
+  }
+
+  /* Línea de tiempo en positivo: lo que vive el propietario con Grupo Glam, del día que se
+     publica al día que firma (sale del "Reporte periódico" y la "protocolización impecable" de
+     la sección Nacimos). Contesta al párrafo y lleva a la Regla de Oro. Un filete gris (el tiempo) con un punto
+     bronce por hito, como las bolitas del Blindaje 360°. Estática: es la pausa de la sección. */
+  /* Subtítulo de paso: contesta al párrafo y presenta la línea de tiempo. Sutil: tamaño
+     del cuerpo, peso medio, en tinta. */
+  .pub-sub {
+    margin: clamp(16px, 3vw - 12px, 56px) 0 0;
+    font-size: clamp(.95rem, 1.02vw, 1.02rem);
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--tinta);
+  }
+  .pub-time {
+    list-style: none;
+    margin: clamp(12px, 1.2vw, 22px) 0 0;
+    padding: 0;
+    display: grid;
+    gap: 22px;
+    max-width: calc(44ch + var(--shift) + 8ch);
+    font-size: clamp(.875rem, .95vw, .96rem);
+  }
+  .pub-time li {
+    position: relative;
+    padding-left: 22px;
+  }
+  .pub-time li::before {          /* punto del hito */
+    content: "";
+    position: absolute;
+    left: 0;
+    top: .5em;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--bronce);
+  }
+  .pub-time li:not(:last-child)::after {   /* tramo de tiempo hasta el siguiente hito */
+    content: "";
+    position: absolute;
+    left: 3px;
+    top: calc(.5em + 11px);
+    bottom: -18px;
+    width: 1px;
+    background: color-mix(in srgb, var(--tinta) 16%, transparent);
+  }
+  .pub-time b {
+    display: block;
+    font-weight: 600;
+    font-size: .8rem;
+    letter-spacing: .04em;
+    color: var(--tinta);
+    margin-bottom: 4px;
+  }
+  .pub-time span { display: block; line-height: 1.5; color: var(--texto); }
+  /* Escritorio: los tres hitos en fila sobre un mismo filete horizontal. */
+  @media (min-width: 900px) {
+    .pub-time {
+      max-width: none;   /* todo el ancho de la columna de texto: menos líneas por hito */
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: clamp(16px, 1.8vw, 32px);
+      padding-top: 18px;
+      border-top: 1px solid color-mix(in srgb, var(--tinta) 16%, transparent);
+    }
+    .pub-time li { padding-left: 0; }
+    .pub-time li::before { top: -22px; }
+    .pub-time li:not(:last-child)::after { display: none; }
+  }
+
+  /* La Regla de Oro: lo que se queda de la sección. */
+  .pub-regla { margin: clamp(48px, 7vw, 64px) 0 0; }
+  .pub-line {
+    display: block;
+    height: 1px;
+    width: 100%;
+    background: color-mix(in srgb, var(--bronce) 60%, transparent);
+    transform-origin: left center;
+    margin-bottom: clamp(28px, 3vw, 40px);
+  }
+  .pub-q {
+    margin: 0;
+    font-family: var(--serif);
+    font-style: italic;
+    font-weight: 300;
+    /* Óptica de texto (no de cartel): trazo más firme y menos "revista de lujo". */
+    font-variation-settings: "opsz" 36;
+    font-size: clamp(1.9rem, 3.75vw, 3.4rem);
+    line-height: 1.14;
+    letter-spacing: -.015em;
+    color: var(--tinta);
+    max-width: 30ch;
+    text-wrap: balance;
+  }
+  .pub-by {
+    display: block;
+    margin-top: clamp(16px, 1.6vw, 22px);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: .01em;
+    color: var(--humo);
+  }
+
+  @media (min-width: 900px) {
+    /* Texto a la izquierda; la foto ocupa el resto y sigue hasta el borde derecho de la
+       pantalla (sin margen). La cita se apoya en la base de la foto. */
+    .pub-in {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: 24px;
+      align-items: stretch;
+    }
+    .pub-text {
+      grid-column: 1 / span 6;
+      grid-row: 1;
+      display: flex;
+      flex-direction: column;
+      padding-right: clamp(0px, 2vw, 32px);
+      margin-left: calc(-1 * var(--shift));
+    }
+    /* Aire mínimo sobre la cita: más justo en anchos estrechos para que la foto no crezca. */
+    .pub-regla { margin-top: auto; padding-top: clamp(20px, 9vw - 110px, 80px); }
+    .pub-q { max-width: none; }
+    .pub-fig {
+      grid-column: 7 / -1;
+      grid-row: 1;
+      margin: 0;
+      /* A sangre: hasta el borde de la ventana, también por encima de 1440. */
+      margin-right: min(calc(-1 * var(--gutter)), calc((1392px - 100vw) / 2 - var(--gutter)));
+      /* Alto FIJO de la foto: el texto nunca la estira (si el texto es más alto, crece la
+         columna de texto, no la foto). Mismo valor que su min-height de siempre. */
+      align-self: start;
+      height: clamp(560px, 52vw, 780px);
+    }
+    .pub-fig img { aspect-ratio: auto; min-height: clamp(560px, 52vw, 780px); }
+
+    .pub-fig {
+      overflow: visible;               /* deja ver la sombra; el recorte lo hace .pub-card */
+      perspective: 1700px;
+      perspective-origin: 100% 50%;    /* punto de fuga en el borde fijo */
+      isolation: isolate;
+    }
+    /* .pub-tilt gira (foto + su sombra juntas, para que la sombra no se quede atrás);
+       .pub-card recorta la foto. */
+    .pub-tilt {
+      transform-origin: 100% 50%;
+      transform: rotateX(0deg) rotateY(0deg);
+      will-change: transform;
+      backface-visibility: hidden;
+    }
+    /* Sombra de contacto: pegada a la foto (no se desplaza), nítida y corta. */
+    .pub-card {
+      z-index: 1;
+      box-shadow:
+        0 1px 1px rgba(28, 20, 10, .06),
+        0 3px 6px -2px rgba(28, 20, 10, .08),
+        0 10px 22px -8px rgba(28, 20, 10, .12);
+    }
+    .pub-shadow {
+      display: block;
+      position: absolute;
+      /* Caja 16 px más chica que la foto (y spreads +16 px): el navegador no pinta la sombra
+         DENTRO de su propia caja, así que al desplazarla ese hueco queda siempre escondido
+         detrás de la foto y nunca asoma un filo blanco. */
+      inset: 16px;
+      z-index: 0;
+      pointer-events: none;
+      will-change: transform, opacity;
+      /* Penumbra y umbra amplias (la parte que se desplaza con la luz), en tinta cálida
+         (nunca gris puro ni de color). Solo capas difusas: al moverse no dejan borde. */
+      box-shadow:
+        0 18px 36px 4px rgba(28, 20, 10, .15),
+        0 40px 72px -8px rgba(28, 20, 10, .22),
+        0 80px 140px -32px rgba(28, 20, 10, .26);
+    }
+    .pub-light, .pub-shade {
+      display: block;
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0;
+      will-change: opacity;
+    }
+    .pub-light { background: linear-gradient(100deg, rgba(255, 250, 240, .22) 0%, rgba(255, 250, 240, .06) 36%, rgba(255, 250, 240, 0) 60%); }
+    .pub-shade { background: linear-gradient(100deg, rgba(18, 12, 4, .26) 0%, rgba(18, 12, 4, .07) 40%, rgba(18, 12, 4, 0) 66%); }
+    .pub-cover { z-index: 2; }
+
+    /* Entrada: tras la cortina, la foto "se levanta" del papel: la sombra aparece y se
+       desliza a su sitio (propiedad translate, aparte del transform que mueve el JS). */
+    .js .pub-shadow { opacity: 0; translate: 0 -18px; }
+    .js .pub-fig.is-in .pub-shadow {
+      opacity: 1; translate: 0 0;
+      transition: opacity 1500ms var(--ease-out) 550ms, translate 1700ms var(--ease-out) 550ms;
+    }
+  }
+
+  /* Móvil: el orden de lectura pasa la foto entre el problema y la respuesta. */
+  @media (max-width: 899px) {
+    .pub-in { display: flex; flex-direction: column; }
+    .pub-text { display: contents; }
+    .pub-h, .pub-p, .pub-sub, .pub-time { order: 1; }
+    .pub-h, .pub-p, .pub-sub, .pub-time, .pub-regla { margin-left: calc(-1 * var(--shift)); }
+    .pub-fig { order: 2; }
+    .pub-regla { order: 3; }
+  }
+
+  /* Movimiento, dos tiempos y una vez cada uno (solo con JS; sin JS o con movimiento
+     reducido todo se ve quieto desde el principio):
+       1. Al entrar la foto: una cortina blanca se retira hacia el texto y la foto se asienta
+          (escala 1,08 → 1). Solo transform: corre en el compositor.
+       2. Al llegar la cita: el filete se dibuja de izquierda a derecha. */
+  .pub-cover {
+    position: absolute;
+    inset: 0;
+    background: #fff;
+    transform: translateX(-101%);
+    pointer-events: none;
+  }
+  .js .pub-fig .pub-cover { transform: translateX(0); }
+  .js .pub-fig img { transform: scale(1.08); }
+  .js .pub-fig.is-in .pub-cover { transform: translateX(-101%); transition: transform 1200ms cubic-bezier(0.32, 0.72, 0, 1); }
+  .js .pub-fig.is-in img { transform: scale(1); transition: transform 1900ms var(--ease-out); }
+
+  .js .pub-line { transform: scaleX(0); }
+  .js .pub-regla.is-in .pub-line { transform: scaleX(1); transition: transform 1100ms var(--ease-out); }
+  @media (prefers-reduced-motion: reduce) {
+    .js .pub-shadow, .js .pub-fig.is-in .pub-shadow { opacity: 1; translate: none; transition: none; }
+    .js .pub-fig .pub-cover, .js .pub-fig.is-in .pub-cover { transform: translateX(-101%); transition: none; }
+    .js .pub-fig img, .js .pub-fig.is-in img { transform: none; transition: none; }
+    .js .pub-line, .js .pub-regla.is-in .pub-line { transform: none; transition: none; }
+  }
+
+  .credit { margin: 0; padding: 14px var(--gutter); font-size: 12px; color: var(--humo); background: #fff; }
+  .credit a { color: inherit; }
+
+  /* ---------------------------- CONTEXTO · Blindaje 360° ---------------------------- */
+  .ctx-bl { position: relative; overflow: hidden; background: var(--noche); color: var(--lino); }
+  .ctx-bl-bg { position: absolute; inset: 0; }
+  .ctx-bl-bg img { width: 100%; height: 100%; object-fit: cover; opacity: .2; }
+  .ctx-bl-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(16,14,23,.78), rgba(16,14,23,.93)); }
+  .ctx-bl-in { position: relative; max-width: 1392px; margin: 0 auto; padding: clamp(56px, 8vw, 104px) var(--gutter); }
+  .ctx-bl-h { margin: 0 0 clamp(32px, 4vw, 56px); max-width: 34ch; font-weight: 300; font-size: clamp(1.5rem, 3vw, 2.4rem); line-height: 1.1; text-transform: uppercase; letter-spacing: .005em; }
+  .ctx-bl-h b { font-weight: 300; color: var(--oro); }
+  .ctx-row { display: grid; grid-template-columns: 240px 1fr auto; gap: 32px; padding: 24px 0; border-top: 1px solid color-mix(in srgb, var(--lino) 14%, transparent); }
+  .ctx-row:last-child { border-bottom: 1px solid color-mix(in srgb, var(--lino) 14%, transparent); }
+  .ctx-row div { font-size: .82rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: color-mix(in srgb, var(--lino) 78%, transparent); }
+  .ctx-row p { margin: 0; font-size: .96rem; line-height: 1.6; max-width: 62ch; }
+  .ctx-row em { font-family: var(--serif); font-style: normal; font-weight: 300; font-size: 1.45rem; color: var(--oro); }
+  @media (max-width: 899px) { .ctx-row { grid-template-columns: 1fr; gap: 8px; } }
+</style>
+</head>
+<body>
+
+  <!-- CONTEXTO (simplificado): final de "Inmuebles destacados" -->
+  <section class="ctx-dest" aria-label="Contexto: inmuebles destacados">
+    <div class="ctx-dest-head">
+      <h2 class="ctx-dest-h">Inmuebles destacados</h2>
+      <a class="ctx-dest-cta" href="/propiedades">Todas las propiedades</a>
+    </div>
+    <div class="ctx-grid">
+      <div class="ctx-card"><img src="/destacados/sebucan-edificio-1280.jpg" alt="" loading="lazy" /><span>Sebucán</span></div>
+      <div class="ctx-card"><img src="/destacados/la-castellana-jardin-1280.jpg" alt="" loading="lazy" /><span>La Castellana</span></div>
+      <div class="ctx-card"><img src="/destacados/los-palos-grandes-interior-1280.jpg" alt="" loading="lazy" /><span>Los Palos Grandes</span></div>
+      <div class="ctx-card"><img src="/destacados/altamira-terraza-1280.jpg" alt="" loading="lazy" /><span>Altamira</span></div>
+    </div>
+  </section>
+
+  <!-- ===================== LA SECCIÓN NUEVA ===================== -->
+  <section class="pub" aria-labelledby="pub-h">
+    <div class="pub-in">
+      <div class="pub-text">
+        <h2 class="pub-h" id="pub-h">Publicar ya<br />no es vender.</h2>
+        <p class="pub-p">En el mercado tradicional, un inmueble de alto valor se publica en un portal y se deja esperando. Pasan los meses y el precio empieza a bajar.</p>
+
+        <p class="pub-sub">En cambio, con nosotros estarás asesorado</p>
+
+        <ol class="pub-time" aria-label="Cómo acompañamos tu inmueble">
+          <li><b>Al publicar</b><span>Sale al mercado con un agente dándole seguimiento todos los días.</span></li>
+          <li><b>Reportes constantes</b><span>Reportes de estado, con avances y posibles ofertas.</span></li>
+          <li><b>Al cerrar</b><span>Firmas con todo en regla.</span></li>
+        </ol>
+
+        <figure class="pub-regla">
+          <span class="pub-line" aria-hidden="true"></span>
+          <blockquote class="pub-q">«Ningún cliente, y ningún inmueble, se siente jamás en abandono.»</blockquote>
+          <figcaption class="pub-by">La Regla de Oro Glam</figcaption>
+        </figure>
+      </div>
+
+      <figure class="pub-fig">
+        <!-- FOTO PROVISIONAL (stand-in): «Interior design by IRchitect», Bmbrozig, CC BY-SA 4.0,
+             Wikimedia Commons. Sustituir por una foto propia de un inmueble de Grupo Glam. -->
+        <div class="pub-tilt">
+        <span class="pub-shadow" aria-hidden="true"></span>
+        <div class="pub-card">
+        <img src="img/salon-provisional-1920.jpg" srcset="img/salon-provisional-960.jpg 960w, img/salon-provisional-1920.jpg 1920w" sizes="(min-width: 1200px) 60vw, (min-width: 900px) 52vw, 100vw" width="1920" height="1282" alt="Salón luminoso con cortinas doradas y sofá gris" loading="lazy" decoding="async" />
+        <span class="pub-light" aria-hidden="true"></span>
+        <span class="pub-shade" aria-hidden="true"></span>
+        <span class="pub-cover" aria-hidden="true"></span>
+        </div>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <!-- CONTEXTO (simplificado): comienzo de "Blindaje 360°" -->
+  <section class="ctx-bl" aria-label="Contexto: blindaje 360">
+    <div class="ctx-bl-bg" aria-hidden="true"><img src="/complementario/salon-interior-1280.jpg" alt="" loading="lazy" /></div>
+    <div class="ctx-bl-in">
+      <h2 class="ctx-bl-h"><b>Recibes</b> un blindaje de 360° alrededor de tu inmueble</h2>
+      <div class="ctx-row"><div>Gestión patrimonial</div><p>Un consultor dedicado a tu activo constantemente, gestionando, blindando y optimizando el entorno de tu patrimonio.</p><em>Trato prioritario</em></div>
+      <div class="ctx-row"><div>Ecosistema tecnológico</div><p>Usamos plataformas de tecnología como Wasi + Toolyx creando un hub omnicanal 24/7 que centraliza cada contacto para que ninguna oportunidad se enfríe.</p><em>Respuesta en menos de 2 horas</em></div>
+      <div class="ctx-row"><div>Aceleradora comercial</div><p>Brindamos segmentación algorítmica, creación de contenido audiovisual con dron y fotografía arquitectónica profesional, además de visibilidad en ecosistemas MLS.</p><em>Comprador ideal</em></div>
+      <div class="ctx-row"><div>Seguridad legal</div><p>Cuentas con el filtro glam en el cual aplicamos due diligence y validamos ante SAREN y SUSCERTE para blindarte antes de salir al mercado.</p><em>Due diligence previo</em></div>
+    </div>
+  </section>
+
+  <p class="credit">Foto provisional: «Interior design by IRchitect», Bmbrozig, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>, <a href="https://commons.wikimedia.org/wiki/File:Interior_design_by_IRchitect.jpg">Wikimedia Commons</a>.</p>
+
+<script>
+  // Filete de la Regla de Oro: se dibuja una sola vez cuando la cita está a la vista,
+  // y la foto se descubre una vez cuando entra en pantalla.
+  (() => {
+    const once = (el, threshold) => {
+      if (!el) return;
+      if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        el.classList.add('is-in');
+        return;
+      }
+      const io = new IntersectionObserver((entries) => {
+        for (const e of entries) if (e.isIntersecting) { el.classList.add('is-in'); io.disconnect(); }
+      }, { threshold });
+      io.observe(el);
+    };
+    once(document.querySelector('.pub-fig'), 0.25);
+    once(document.querySelector('.pub-regla'), 0.6);
+  })();
+
+  // Profundidad: la foto gira hacia el puntero. Solo ratón (pointer: fine), escritorio
+  // (>= 900 px) y sin "reducir movimiento". Muelle críticamente amortiguado por eje (como la
+  // cámara del hero): sigue al puntero con suavidad, se detiene sin rebote y, al quieto, deja
+  // de pedir cuadros. En reposo el transform queda en 0: la foto exactamente en su sitio.
+  (() => {
+    const sec = document.querySelector('.pub');
+    const fig = document.querySelector('.pub-fig');
+    const card = fig && fig.querySelector('.pub-tilt');
+    const shadow = fig && fig.querySelector('.pub-shadow');
+    const light = fig && fig.querySelector('.pub-light');
+    const shade = fig && fig.querySelector('.pub-shade');
+    if (!card) return;
+    const mqOk = matchMedia('(pointer: fine) and (min-width: 900px) and (prefers-reduced-motion: no-preference)');
+
+    const MAX_Y = 4;        // grados alrededor del eje vertical (borde derecho fijo)
+    const MAX_X = 2.4;      // grados alrededor del eje horizontal
+    const W = 6.2;          // rapidez del muelle (rad/s): ~0,75 s en asentarse
+    const st = { x: 0, vx: 0, y: 0, vy: 0, tx: 0, ty: 0 };
+    let raf = 0, last = 0, ready = false;
+
+    // La entrada (cortina + sombra) manda primero; el giro se activa cuando termina.
+    const arm = () => { ready = true; };
+    new MutationObserver(() => {
+      if (fig.classList.contains('is-in')) setTimeout(arm, 1900);
+    }).observe(fig, { attributes: true, attributeFilter: ['class'] });
+    if (fig.classList.contains('is-in')) setTimeout(arm, 1900);
+
+    const write = () => {
+      const ry = st.y, rx = st.x;
+      // Redondeo fino: en reposo exacto 0 (sin capa girada que difumine la foto).
+      card.style.transform = `rotateX(${rx.toFixed(3)}deg) rotateY(${ry.toFixed(3)}deg)`;
+      const k = ry / MAX_Y;                         // -1 (izq. se aleja) … 1 (izq. se acerca)
+      light.style.opacity = Math.max(0, k).toFixed(3);
+      shade.style.opacity = Math.max(0, -k * 0.9).toFixed(3);
+      // La sombra se va al lado contrario del giro y se abre cuando la foto se acerca.
+      const lift = Math.max(0, k);
+      shadow.style.transform = `translate(${(-ry * 2).toFixed(2)}px, ${(rx * 2.2 + lift * 6).toFixed(2)}px)`;
+    };
+
+    const step = (t) => {
+      const dt = Math.min(0.05, (t - last) / 1000 || 0.016);
+      last = t;
+      for (const [p, v, target] of [['x', 'vx', 'tx'], ['y', 'vy', 'ty']]) {
+        // muelle críticamente amortiguado: a = W²(objetivo − x) − 2W·v
+        const a = W * W * (st[target] - st[p]) - 2 * W * st[v];
+        st[v] += a * dt;
+        st[p] += st[v] * dt;
+      }
+      const settled = Math.abs(st.tx - st.x) < 0.002 && Math.abs(st.ty - st.y) < 0.002 &&
+                      Math.abs(st.vx) < 0.002 && Math.abs(st.vy) < 0.002;
+      if (settled) { st.x = st.tx; st.y = st.ty; st.vx = st.vy = 0; }
+      write();
+      raf = settled ? 0 : requestAnimationFrame(step);
+    };
+    const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } };
+
+    sec.addEventListener('pointermove', (e) => {
+      if (!ready || !mqOk.matches || e.pointerType !== 'mouse') return;
+      const r = fig.getBoundingClientRect();
+      const nx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (r.width / 2)));
+      const ny = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / (r.height / 2)));
+      st.ty = nx * MAX_Y;      // puntero a la izquierda: la foto se gira hacia él
+      st.tx = -ny * MAX_X;     // puntero arriba: el canto superior se aleja, la cara mira arriba
+      kick();
+    });
+    sec.addEventListener('pointerleave', () => { st.tx = 0; st.ty = 0; kick(); });
+    mqOk.addEventListener('change', () => { st.tx = 0; st.ty = 0; kick(); });
+  })();
+</script>
+</body>
+</html>

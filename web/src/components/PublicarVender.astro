@@ -1,0 +1,438 @@
+---
+// «PUBLICAR YA NO ES VENDER» · home, entre Inmuebles destacados y Blindaje 360°.
+// Rediseño 2026-12-08 (vista previa aprobada: public/preview/publicar.html).
+//   · Problema en una frase → subtítulo → línea de tiempo en positivo → Regla de Oro.
+//   · Textos con el mismo margen izquierdo que el muro de Aliados (--ali); cada línea termina
+//     donde terminaba en la versión centrada: solo ganan ancho por la izquierda (--shift).
+//   · Foto grande a la derecha, a sangre hasta el borde de la ventana, ALTO FIJO (el texto no la
+//     estira). Entrada: cortina + asentamiento, y la sombra la "levanta" del papel. Con el
+//     ratón gira unos grados hacia el puntero (eje z) sobre su borde derecho.
+//   · Espacios arriba/abajo calculados para que, sumados a Destacados (pb-12/20) + .cc-clara
+//     (pt-8/12), den el mismo aire que en la vista previa; abajo va a ras la banda oscura.
+// FOTO PROVISIONAL: «Interior design by IRchitect», Bmbrozig, CC BY-SA 4.0, Wikimedia Commons
+// (https://commons.wikimedia.org/wiki/File:Interior_design_by_IRchitect.jpg). La licencia exige
+// citar autor y licencia: sustituir por una foto propia de Grupo Glam (o acreditarla) ANTES de
+// publicar en main.
+import '@fontsource-variable/fraunces/opsz-italic.css';   // cursiva real de Fraunces (con eje óptico)
+---
+<script is:inline>document.documentElement.classList.add('pub-js');</script>
+
+<div class="pub">
+  <div class="pub-in">
+    <div class="pub-text">
+      <h2 class="pub-h" id="pub-h">Publicar ya<br />no es vender.</h2>
+      <p class="pub-p">En el mercado tradicional, un inmueble de alto valor se publica en un portal y se deja esperando. Pasan los meses y el precio empieza a bajar.</p>
+
+      <p class="pub-sub">En cambio, con nosotros estarás asesorado</p>
+
+      <ol class="pub-time" aria-label="Cómo acompañamos tu inmueble">
+        <li><b>Al publicar</b><span>Sale al mercado con un agente dándole seguimiento todos los días.</span></li>
+        <li><b>Reportes constantes</b><span>Reportes de estado, con avances y posibles ofertas.</span></li>
+        <li><b>Al cerrar</b><span>Firmas con todo en regla.</span></li>
+      </ol>
+
+      <figure class="pub-regla">
+        <span class="pub-line" aria-hidden="true"></span>
+        <blockquote class="pub-q">«Ningún cliente, y ningún inmueble, se siente jamás en abandono.»</blockquote>
+        <figcaption class="pub-by">La Regla de Oro Glam</figcaption>
+      </figure>
+    </div>
+
+    <figure class="pub-fig">
+      <div class="pub-tilt">
+        <span class="pub-shadow" aria-hidden="true"></span>
+        <div class="pub-card">
+          <img
+            src="/complementario/salon-provisional-1920.jpg"
+            srcset="/complementario/salon-provisional-960.jpg 960w, /complementario/salon-provisional-1920.jpg 1920w"
+            sizes="(min-width: 1200px) 60vw, (min-width: 900px) 52vw, 100vw"
+            width="1920"
+            height="1282"
+            alt="Salón luminoso con cortinas doradas y sofá gris"
+            loading="lazy"
+            decoding="async"
+          />
+          <span class="pub-light" aria-hidden="true"></span>
+          <span class="pub-shade" aria-hidden="true"></span>
+          <span class="pub-cover" aria-hidden="true"></span>
+        </div>
+      </div>
+    </figure>
+  </div>
+</div>
+
+<script>
+  // Filete de la Regla de Oro: se dibuja una sola vez cuando la cita está a la vista,
+  // y la foto se descubre una vez cuando entra en pantalla.
+  const once = (el: Element | null, threshold: number) => {
+    if (!el) return;
+    if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      el.classList.add('is-in');
+      return;
+    }
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) { el.classList.add('is-in'); io.disconnect(); }
+    }, { threshold });
+    io.observe(el);
+  };
+  once(document.querySelector('.pub-fig'), 0.25);
+  once(document.querySelector('.pub-regla'), 0.6);
+
+  // Profundidad: la foto gira hacia el puntero. Solo ratón (pointer: fine), escritorio
+  // (>= 900 px) y sin "reducir movimiento". Muelle críticamente amortiguado por eje (como la
+  // cámara del hero): sigue al puntero con suavidad, se detiene sin rebote y, quieto, deja de
+  // pedir cuadros. En reposo el transform queda en 0: la foto exactamente en su sitio.
+  (() => {
+    const sec = document.querySelector<HTMLElement>('.pub');
+    const fig = document.querySelector<HTMLElement>('.pub-fig');
+    const tilt = fig?.querySelector<HTMLElement>('.pub-tilt');
+    const shadow = fig?.querySelector<HTMLElement>('.pub-shadow');
+    const light = fig?.querySelector<HTMLElement>('.pub-light');
+    const shade = fig?.querySelector<HTMLElement>('.pub-shade');
+    if (!sec || !fig || !tilt || !shadow || !light || !shade) return;
+    const mqOk = matchMedia('(pointer: fine) and (min-width: 900px) and (prefers-reduced-motion: no-preference)');
+
+    const MAX_Y = 4;        // grados alrededor del eje vertical (borde derecho fijo)
+    const MAX_X = 2.4;      // grados alrededor del eje horizontal
+    const W = 6.2;          // rapidez del muelle (rad/s): ~0,75 s en asentarse
+    const st = { x: 0, vx: 0, y: 0, vy: 0, tx: 0, ty: 0 };
+    let raf = 0, last = 0, ready = false;
+
+    // La entrada (cortina + sombra) manda primero; el giro se activa cuando termina.
+    const arm = () => { ready = true; };
+    new MutationObserver(() => {
+      if (fig.classList.contains('is-in')) setTimeout(arm, 1900);
+    }).observe(fig, { attributes: true, attributeFilter: ['class'] });
+    if (fig.classList.contains('is-in')) setTimeout(arm, 1900);
+
+    const write = () => {
+      const ry = st.y, rx = st.x;
+      tilt.style.transform = `rotateX(${rx.toFixed(3)}deg) rotateY(${ry.toFixed(3)}deg)`;
+      const k = ry / MAX_Y;                         // -1 (izq. se aleja) … 1 (izq. se acerca)
+      light.style.opacity = Math.max(0, k).toFixed(3);
+      shade.style.opacity = Math.max(0, -k * 0.9).toFixed(3);
+      // La sombra se va al lado contrario del giro y se abre cuando la foto se acerca.
+      const lift = Math.max(0, k);
+      shadow.style.transform = `translate(${(-ry * 2).toFixed(2)}px, ${(rx * 2.2 + lift * 6).toFixed(2)}px)`;
+    };
+
+    const step = (t: number) => {
+      const dt = Math.min(0.05, (t - last) / 1000 || 0.016);
+      last = t;
+      // muelle críticamente amortiguado: a = W²(objetivo − x) − 2W·v
+      const ax = W * W * (st.tx - st.x) - 2 * W * st.vx;
+      const ay = W * W * (st.ty - st.y) - 2 * W * st.vy;
+      st.vx += ax * dt; st.x += st.vx * dt;
+      st.vy += ay * dt; st.y += st.vy * dt;
+      const settled = Math.abs(st.tx - st.x) < 0.002 && Math.abs(st.ty - st.y) < 0.002 &&
+                      Math.abs(st.vx) < 0.002 && Math.abs(st.vy) < 0.002;
+      if (settled) { st.x = st.tx; st.y = st.ty; st.vx = st.vy = 0; }
+      write();
+      raf = settled ? 0 : requestAnimationFrame(step);
+    };
+    const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } };
+
+    sec.addEventListener('pointermove', (e) => {
+      if (!ready || !mqOk.matches || e.pointerType !== 'mouse') return;
+      const r = fig.getBoundingClientRect();
+      st.ty = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (r.width / 2))) * MAX_Y;
+      st.tx = -Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / (r.height / 2))) * MAX_X;
+      kick();
+    });
+    sec.addEventListener('pointerleave', () => { st.tx = 0; st.ty = 0; kick(); });
+    mqOk.addEventListener('change', () => { st.tx = 0; st.ty = 0; kick(); });
+  })();
+</script>
+
+<style>
+  .pub {
+    --tinta: var(--color-tinta);
+    --texto: #454049;
+    --humo: var(--color-humo);
+    --bronce: var(--color-bronce);
+    --pub-gutter: clamp(20px, 1.67vw, 24px);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    /* Margen izquierdo de los textos = el del muro de Aliados (su fila usa padding
+       clamp(16px, 2.4vw, 44px) desde el borde de la ventana; la web no muestra barra de
+       scroll, así que 100vw = ancho útil). --shift: cuánto se corren los textos a la izquierda
+       desde el borde del contenedor centrado de 1392 px. */
+    --ali: clamp(16px, 2.4vw, 44px);
+    --shift: calc(max(var(--pub-gutter), (100vw - 1392px) / 2) - var(--ali));
+
+    background: #fff;
+    font-family: 'Montserrat Variable', 'Montserrat', system-ui, sans-serif;
+    /* Aire de la vista previa (arriba 10vw ≤ 152 + 5,5vw ≤ 80 de Destacados, menos lo que ya
+       ponen Destacados + .cc-clara; abajo 11vw ≤ 168, la banda oscura de propietarios va a ras). */
+    padding:
+      calc(clamp(80px, 10vw, 152px) + clamp(48px, 5.5vw, 80px) - 80px)
+      var(--pub-gutter)
+      clamp(88px, 11vw, 168px);
+    overflow-x: clip;   /* la foto sale hasta el borde de la pantalla */
+    -webkit-font-smoothing: antialiased;
+  }
+  @media (min-width: 768px) {
+    .pub { padding-top: calc(clamp(80px, 10vw, 152px) + clamp(48px, 5.5vw, 80px) - 128px); }
+  }
+  .pub-in {
+    max-width: 1392px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  /* Titular: misma voz que los h2 de la home (Montserrat 300 en versales), en un solo color. */
+  .pub-h {
+    margin: 0;
+    font-weight: 300;
+    font-size: clamp(2.3rem, 4.5vw, 4.05rem);
+    line-height: 1.04;
+    letter-spacing: .005em;
+    text-transform: uppercase;
+    color: var(--tinta);
+  }
+  .pub-p {
+    margin: clamp(22px, 2.4vw, 32px) 0 0;
+    max-width: calc(44ch + var(--shift));   /* termina donde terminaba */
+    font-size: clamp(1rem, 1.12vw, 1.08rem);
+    line-height: 1.68;
+    color: var(--texto);
+    text-wrap: pretty;
+  }
+
+  /* Subtítulo de paso: contesta al párrafo y presenta la línea de tiempo. */
+  .pub-sub {
+    margin: clamp(16px, 3vw - 12px, 56px) 0 0;
+    font-size: clamp(.95rem, 1.02vw, 1.02rem);
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--tinta);
+  }
+  /* Línea de tiempo en positivo (del día que se publica al día que se firma): un filete gris
+     (el tiempo) con un punto bronce por hito, como las bolitas del Blindaje 360°. Estática. */
+  .pub-time {
+    list-style: none;
+    margin: clamp(12px, 1.2vw, 22px) 0 0;
+    padding: 0;
+    display: grid;
+    gap: 22px;
+    max-width: calc(44ch + var(--shift) + 8ch);
+    font-size: clamp(.875rem, .95vw, .96rem);
+  }
+  .pub-time li { position: relative; padding-left: 22px; }
+  .pub-time li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: .5em;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--bronce);
+  }
+  .pub-time li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: 3px;
+    top: calc(.5em + 11px);
+    bottom: -18px;
+    width: 1px;
+    background: color-mix(in srgb, var(--tinta) 16%, transparent);
+  }
+  .pub-time b {
+    display: block;
+    font-weight: 600;
+    font-size: .8rem;
+    letter-spacing: .04em;
+    color: var(--tinta);
+    margin-bottom: 4px;
+  }
+  .pub-time span { display: block; line-height: 1.5; color: var(--texto); }
+  @media (min-width: 900px) {
+    .pub-time {
+      max-width: none;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: clamp(16px, 1.8vw, 32px);
+      padding-top: 18px;
+      border-top: 1px solid color-mix(in srgb, var(--tinta) 16%, transparent);
+    }
+    .pub-time li { padding-left: 0; }
+    .pub-time li::before { top: -22px; }
+    .pub-time li:not(:last-child)::after { display: none; }
+  }
+
+  /* La Regla de Oro: lo que se queda de la sección. */
+  .pub-regla { margin: clamp(48px, 7vw, 64px) 0 0; }
+  .pub-line {
+    display: block;
+    height: 1px;
+    width: 100%;
+    background: color-mix(in srgb, var(--bronce) 60%, transparent);
+    transform-origin: left center;
+    margin-bottom: clamp(28px, 3vw, 40px);
+  }
+  .pub-q {
+    margin: 0;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 300;
+    font-variation-settings: "opsz" 36;   /* óptica de texto: trazo firme */
+    font-size: clamp(1.9rem, 3.75vw, 3.4rem);
+    line-height: 1.14;
+    letter-spacing: -.015em;
+    color: var(--tinta);
+    max-width: 30ch;
+    text-wrap: balance;
+  }
+  .pub-by {
+    display: block;
+    margin-top: clamp(16px, 1.6vw, 22px);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: .01em;
+    color: var(--humo);
+  }
+
+  /* Foto (PROVISIONAL): grande y a sangre por el lado de fuera. En móvil, de borde a borde. */
+  .pub-fig {
+    position: relative;
+    margin: clamp(40px, 8vw, 56px) calc(-1 * var(--pub-gutter)) 0;
+    overflow: hidden;
+  }
+  .pub-tilt { position: relative; height: 100%; }
+  .pub-card { position: relative; height: 100%; overflow: hidden; }
+  .pub-shadow, .pub-light, .pub-shade { display: none; }
+  .pub-fig img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: 5 / 4;
+    object-fit: cover;
+    object-position: 62% 50%;
+  }
+
+  @media (min-width: 900px) {
+    /* Texto a la izquierda; la foto ocupa el resto y sigue hasta el borde derecho. */
+    .pub-in {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: 24px;
+      align-items: stretch;
+    }
+    .pub-text {
+      grid-column: 1 / span 6;
+      grid-row: 1;
+      display: flex;
+      flex-direction: column;
+      padding-right: clamp(0px, 2vw, 32px);
+      margin-left: calc(-1 * var(--shift));
+    }
+    .pub-regla { margin-top: auto; padding-top: clamp(20px, 9vw - 110px, 80px); }
+    .pub-q { max-width: none; }
+    .pub-fig {
+      grid-column: 7 / -1;
+      grid-row: 1;
+      margin: 0;
+      margin-right: min(calc(-1 * var(--pub-gutter)), calc((1392px - 100vw) / 2 - var(--pub-gutter)));
+      /* Alto FIJO: el texto nunca estira la foto. */
+      align-self: start;
+      height: clamp(560px, 52vw, 780px);
+      /* Profundidad: la sombra se ve; el recorte lo hace .pub-card. Punto de fuga en el
+         borde derecho, el que toca la ventana: al girar nunca se despega de él. */
+      overflow: visible;
+      perspective: 1700px;
+      perspective-origin: 100% 50%;
+      isolation: isolate;
+    }
+    .pub-fig img { aspect-ratio: auto; min-height: clamp(560px, 52vw, 780px); }
+
+    /* .pub-tilt gira (foto + su sombra juntas); .pub-card recorta la foto. */
+    .pub-tilt {
+      transform-origin: 100% 50%;
+      transform: rotateX(0deg) rotateY(0deg);
+      will-change: transform;
+      backface-visibility: hidden;
+    }
+    /* Sombra de contacto: pegada a la foto, nítida y corta. */
+    .pub-card {
+      z-index: 1;
+      box-shadow:
+        0 1px 1px rgba(28, 20, 10, .06),
+        0 3px 6px -2px rgba(28, 20, 10, .08),
+        0 10px 22px -8px rgba(28, 20, 10, .12);
+    }
+    /* Penumbra y umbra amplias, en tinta cálida. Caja 16 px más chica que la foto (spreads
+       +16): el navegador no pinta la sombra dentro de su caja, así que al desplazarla ese hueco
+       queda escondido detrás de la foto y nunca asoma un filo blanco. */
+    .pub-shadow {
+      display: block;
+      position: absolute;
+      inset: 16px;
+      z-index: 0;
+      pointer-events: none;
+      will-change: transform, opacity;
+      box-shadow:
+        0 18px 36px 4px rgba(28, 20, 10, .15),
+        0 40px 72px -8px rgba(28, 20, 10, .22),
+        0 80px 140px -32px rgba(28, 20, 10, .26);
+    }
+    /* Luz: el lado que se acerca se aclara; el que se aleja, se oscurece. */
+    .pub-light, .pub-shade {
+      display: block;
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0;
+      will-change: opacity;
+    }
+    .pub-light { background: linear-gradient(100deg, rgba(255, 250, 240, .22) 0%, rgba(255, 250, 240, .06) 36%, rgba(255, 250, 240, 0) 60%); }
+    .pub-shade { background: linear-gradient(100deg, rgba(18, 12, 4, .26) 0%, rgba(18, 12, 4, .07) 40%, rgba(18, 12, 4, 0) 66%); }
+    .pub-cover { z-index: 2; }
+
+    /* Entrada: tras la cortina, la foto "se levanta" del papel (propiedad translate, aparte
+       del transform que mueve el JS). */
+    :global(.pub-js) .pub-shadow { opacity: 0; translate: 0 -18px; }
+    :global(.pub-js) .pub-fig:global(.is-in) .pub-shadow {
+      opacity: 1; translate: 0 0;
+      transition: opacity 1500ms var(--ease-out) 550ms, translate 1700ms var(--ease-out) 550ms;
+    }
+  }
+
+  /* Móvil: la foto va entre el problema y la respuesta. */
+  @media (max-width: 899px) {
+    .pub-in { display: flex; flex-direction: column; }
+    .pub-text { display: contents; }
+    .pub-h, .pub-p, .pub-sub, .pub-time { order: 1; }
+    .pub-h, .pub-p, .pub-sub, .pub-time, .pub-regla { margin-left: calc(-1 * var(--shift)); }
+    .pub-fig { order: 2; }
+    .pub-regla { order: 3; }
+  }
+
+  /* Entrada (solo con JS; sin JS o con movimiento reducido todo se ve quieto):
+       1. Al entrar la foto: una cortina blanca se retira hacia el texto y la foto se asienta.
+       2. Al llegar la cita: el filete se dibuja de izquierda a derecha. */
+  .pub-cover {
+    position: absolute;
+    inset: 0;
+    background: #fff;
+    transform: translateX(-101%);
+    pointer-events: none;
+  }
+  :global(.pub-js) .pub-fig .pub-cover { transform: translateX(0); }
+  :global(.pub-js) .pub-fig img { transform: scale(1.08); }
+  :global(.pub-js) .pub-fig:global(.is-in) .pub-cover { transform: translateX(-101%); transition: transform 1200ms cubic-bezier(0.32, 0.72, 0, 1); }
+  :global(.pub-js) .pub-fig:global(.is-in) img { transform: scale(1); transition: transform 1900ms var(--ease-out); }
+
+  :global(.pub-js) .pub-line { transform: scaleX(0); }
+  :global(.pub-js) .pub-regla:global(.is-in) .pub-line { transform: scaleX(1); transition: transform 1100ms var(--ease-out); }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(.pub-js) .pub-shadow,
+    :global(.pub-js) .pub-fig:global(.is-in) .pub-shadow { opacity: 1; translate: none; transition: none; }
+    :global(.pub-js) .pub-fig .pub-cover,
+    :global(.pub-js) .pub-fig:global(.is-in) .pub-cover { transform: translateX(-101%); transition: none; }
+    :global(.pub-js) .pub-fig img,
+    :global(.pub-js) .pub-fig:global(.is-in) img { transform: none; transition: none; }
+    :global(.pub-js) .pub-line,
+    :global(.pub-js) .pub-regla:global(.is-in) .pub-line { transform: none; transition: none; }
+  }
+</style>

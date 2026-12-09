@@ -57,7 +57,7 @@ const reviews = [
 // Tonos del avatar (inicial): set sobrio afín a la marca, variado para distinguir a cada autor.
 const avatarColors = ['#B4884E', '#2E4034', '#5A4632', '#3A4A5A', '#8A5A3C'];
 ---
-<section class="tst bg-[var(--color-lino)]" aria-labelledby="tst-title">
+<section class="tst bg-white" aria-labelledby="tst-title">
   <div class="tst-wrap">
     <div class="tst-grid">
       <!-- Riel izquierdo: título + reputación de Google (logo monocromo + estrellas 4,5/5) + CTA -->
@@ -238,7 +238,7 @@ const avatarColors = ['#B4884E', '#2E4034', '#5A4632', '#3A4A5A', '#8A5A3C'];
     flex-direction: column;
     gap: clamp(11px, 1.3vw, 15px);
     padding: clamp(18px, 2vw, 24px);
-    background: color-mix(in srgb, var(--color-papel) 72%, #fff);
+    background: var(--color-lino);   /* era casi blanca: sobre la sección blanca pasa a crema */
     border: 1px solid color-mix(in srgb, var(--color-bronce) 20%, transparent);
     border-radius: 3px;
   }

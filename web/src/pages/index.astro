@@ -57,7 +57,7 @@ const posterSet = [828, 1280, 1920].map((w) => `${base}hero/hero-poster-${w}.avi
     <div class="scroll-over" data-navtone="light">
 
     <!-- Aliados comerciales · muro de logos monocromo sobre lino. -->
-    <section class="aliados bg-[var(--color-lino)] overflow-x-clip">
+    <section class="aliados bg-white overflow-x-clip">
       <div class="aliados-wrap max-w-[1280px] mx-auto px-5 md:px-6">
         <ul class="aliados-grid">
           {aliados.map((a) => (
@@ -298,14 +298,14 @@ const posterSet = [828, 1280, 1920].map((w) => `${base}hero/hero-poster-${w}.avi
   .scroll-over {
     position: relative;
     z-index: 1;
-    background: var(--color-lino);
+    background: #FFFFFF;   /* home: secciones claras en blanco; las que eran blancas, en crema (.conv) */
     /* Sombra superior sutil, tintada a la tinta de marca: sensación de "lámina" que se posa. */
     box-shadow: 0 -34px 60px -24px color-mix(in srgb, var(--color-tinta) 60%, transparent);
   }
 
   /* ======================= Sección "Elige cómo empezar" ======================= */
   .conv {
-    background: #F3F0E9;
+    background: var(--color-lino);
     border-top: 1px solid rgba(20, 16, 28, .08);
   }
   .conv-wrap {

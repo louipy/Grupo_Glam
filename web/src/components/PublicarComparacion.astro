@@ -1,0 +1,186 @@
+---
+// PROPIETARIOS · «Publicar ya no es vender.» (banda oscura con la comparación portal / Grupo Glam)
+// Traída tal cual de la vista previa public/preview/home.html (sección C · Propietarios,
+// #vender) el 2026-12-08. Reemplaza a «Recibes un blindaje de 360°» dentro de la lámina clara
+// de ContenidoComplementario.astro.
+//   · Columna fija (sticky) con titular, texto y acciones; a la derecha, un libro de cuentas:
+//     lo habitual en un portal (se tacha) frente a lo que hace Grupo Glam (se enciende), ligado
+//     al scroll con view-timeline (solo donde el navegador lo soporta; si no, se ve estático).
+//   · Tokens del preview (--night, --cream, --mist, --gold…) definidos aquí, con alcance local.
+//   · Serif de display: el preview usa Bodoni Moda, que el proyecto no instala; como en el
+//     menú lateral (HeroNav), se usa Playfair Display, la otra serif de alto contraste instalada.
+//   · WhatsApp con el mensaje prellenado del preview (vender / hero), ya codificado en el href.
+const WA = '584122398253';
+const wa = (t: string) => `https://wa.me/${WA}?text=${encodeURIComponent(t)}`;
+const waVender = wa('Hola, quiero vender mi inmueble y solicitar una valoración.');
+const waAsesor = wa('Hola, vengo de la web de Grupo Glam y quiero hablar con un asesor.');
+const bg = (ext: string) =>
+  `/complementario/salon-interior-1280.${ext} 1280w, /complementario/salon-interior-1600.${ext} 1600w`;
+---
+<section class="owners" id="vender" data-navtone="dark" aria-labelledby="owners-title">
+  <div class="owners-bg" aria-hidden="true">
+    <picture>
+      <source type="image/avif" srcset={bg('avif')} sizes="100vw" />
+      <source type="image/webp" srcset={bg('webp')} sizes="100vw" />
+      <img src="/complementario/salon-interior-1280.jpg" srcset={bg('jpg')} sizes="100vw" width="1280" height="960" alt="" loading="lazy" decoding="async" />
+    </picture>
+  </div>
+  <div class="ow-wrap ow-grid">
+    <div class="owners-aside">
+      <h2 class="ow-display" id="owners-title">Publicar ya no es vender.</h2>
+      <p class="ow-lead">Un inmueble de alto valor publicado en un portal suele quedarse ahí, esperando. El tuyo lo trabaja un consultor todos los días, hasta la firma ante el registro.</p>
+      <div class="owners-acts">
+        <a class="ow-btn" href={waVender} target="_blank" rel="noopener">Solicitar una valoración</a>
+        <a class="ow-link" href={waAsesor} target="_blank" rel="noopener">Hablar con un asesor</a>
+      </div>
+    </div>
+
+    <div class="ledger" role="table" aria-label="Diferencias entre publicar en un portal y vender con Grupo Glam">
+      <div class="ledger-head" role="row"><span role="columnheader">En un portal</span><span role="columnheader">Con Grupo Glam</span></div>
+      <div class="ledger-row" role="row">
+        <p class="was" role="cell"><span>Un anuncio más entre cientos.</span></p>
+        <div class="now" role="cell"><b>Una campaña para tu inmueble.</b><p>Audiencias segmentadas, video con dron, fotografía arquitectónica y visibilidad en sistemas MLS.</p></div>
+      </div>
+      <div class="ledger-row" role="row">
+        <p class="was" role="cell"><span>Visitas sin filtrar.</span></p>
+        <div class="now" role="cell"><b>Solo entran compradores calificados.</b><p>Cada interesado se precalifica antes de visitar tu inmueble.</p></div>
+      </div>
+      <div class="ledger-row" role="row">
+        <p class="was" role="cell"><span>Mensajes que se enfrían.</span></p>
+        <div class="now" role="cell"><b>Respuesta en menos de 2&nbsp;horas.</b><p>Wasi y Toolyx centralizan cada contacto en un solo canal de atención.</p></div>
+      </div>
+      <div class="ledger-row" role="row">
+        <p class="was" role="cell"><span>La revisión legal llega al final.</span></p>
+        <div class="now" role="cell"><b>Due diligence antes de publicar.</b><p>Validamos ante SAREN y SUSCERTE antes de que el inmueble salga al mercado.</p></div>
+      </div>
+      <div class="ledger-row" role="row">
+        <p class="was" role="cell"><span>No sabes qué pasa con tu inmueble.</span></p>
+        <div class="now" role="cell"><b>Un reporte periódico.</b><p>Alcance del mercadeo, comentarios de cada visita y un análisis comparativo de mercado actualizado.</p></div>
+      </div>
+      <div class="ledger-row" role="row">
+        <p class="was" role="cell"><span>Contrato de exclusividad.</span></p>
+        <div class="now" role="cell"><b>Sin exclusividad obligatoria.</b><p>Si quieres pausar la promoción, basta con un correo.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  /* ---- Tokens del preview (home.html, :root), con alcance de la sección ---- */
+  .owners {
+    --night:   #100E17;
+    --cream:   #F6F3EC;
+    --mist:    #A39DA8;
+    --gold:    #DDB56C;
+    --gold-hi: #EBCB8B;
+    --line-d:  rgba(246, 243, 236, .14);
+    --f-display: 'Playfair Display Variable', 'Playfair Display', Georgia, serif;
+    --f-sans:    'Montserrat Variable', 'Montserrat', system-ui, sans-serif;
+    --fs-h2:    clamp(2.3rem, 1.3rem + 3.6vw, 5rem);
+    --fs-lead:  clamp(1.06rem, 1rem + .3vw, 1.25rem);
+    --fs-small: .9375rem;
+    --fs-label: .8125rem;
+    --gutter:  clamp(20px, 5vw, 72px);
+    --maxw:    1400px;
+    --section: clamp(5.5rem, 3rem + 8vw, 10rem);
+    --nav-h:   66px;      /* alto de la nav de la home (HeroNav, variante hero) */
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+    position: relative;
+    background: var(--night);
+    color: var(--cream);
+    overflow: clip;
+    padding-block: var(--section);
+    font-family: var(--f-sans);
+    font-size: 1.0625rem;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .owners :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+  /* Foto del salón, muy tenue y desaturada, con degradado noche arriba y abajo. */
+  .owners-bg { position: absolute; inset: 0; z-index: 0; opacity: .14; }
+  .owners-bg picture { display: block; height: 100%; }
+  .owners-bg img { display: block; width: 100%; height: 100%; object-fit: cover; filter: grayscale(.5); }
+  .owners-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, var(--night) 0%, rgba(16, 14, 23, .35) 45%, var(--night) 100%); }
+
+  .ow-wrap { position: relative; z-index: 1; width: min(100% - 2 * var(--gutter), var(--maxw)); margin-inline: auto; }
+  .ow-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: clamp(16px, 2vw, 32px); }
+
+  /* ---- Columna fija: titular, texto, acciones ---- */
+  .owners-aside { grid-column: 1 / span 5; position: sticky; top: calc(var(--nav-h) + 48px); align-self: start; }
+  .ow-display {
+    font-family: var(--f-display); font-weight: 400;
+    font-size: var(--fs-h2); line-height: 1.02; letter-spacing: -.012em;
+    font-optical-sizing: auto; text-wrap: balance;
+  }
+  .ow-lead { margin-top: clamp(22px, 2.4vw, 32px); max-width: 40ch; font-size: var(--fs-lead); line-height: 1.6; color: var(--mist); }
+  .owners-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; margin-top: clamp(30px, 3vw, 44px); }
+
+  /* Botón dorado (familia .btn del preview: verbo + objeto). */
+  .ow-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .75em;
+    min-height: 52px; padding: 0 1.7rem;
+    font: 600 .75rem/1 var(--f-sans); letter-spacing: .15em; text-transform: uppercase;
+    text-decoration: none; white-space: nowrap;
+    background: var(--gold); color: var(--night);
+    border: 1px solid transparent; border-radius: 0; cursor: pointer;
+    transition: background-color .3s ease, color .3s ease, border-color .3s ease, transform .16s var(--ease-out);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .ow-btn:active { transform: scale(.97); }
+
+  /* Enlace con subrayado que se dibuja. */
+  .ow-link {
+    position: relative; display: inline-flex; align-items: center; gap: .55em; min-height: 44px;
+    font-weight: 600; font-size: .75rem; letter-spacing: .15em; text-transform: uppercase;
+    text-decoration: none; color: inherit;
+  }
+  .ow-link::before, .ow-link::after { content: ""; position: absolute; left: 0; right: 0; bottom: 11px; height: 1px; background: currentColor; }
+  .ow-link::before { opacity: .3; }
+  .ow-link::after { background: var(--gold); transform: scaleX(0); transform-origin: right; transition: transform .45s var(--ease-out); }
+  @media (hover: hover) and (pointer: fine) {
+    .ow-btn:hover { background: var(--gold-hi); }
+    .ow-link:hover::after { transform: scaleX(1); transform-origin: left; }
+  }
+
+  /* ---- Libro de cuentas: en un portal / con Grupo Glam ---- */
+  .ledger { grid-column: 7 / span 6; }
+  .ledger-head, .ledger-row { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 20px clamp(20px, 3vw, 44px); }
+  .ledger-head { padding-bottom: 16px; border-bottom: 1px solid var(--line-d); font-size: var(--fs-label); font-weight: 500; color: var(--mist); }
+  .ledger-head span:last-child { color: var(--gold); }
+  .ledger-row { padding-block: clamp(22px, 2.4vw, 32px); border-bottom: 1px solid var(--line-d); }
+  .was { position: relative; align-self: start; font-size: var(--fs-small); line-height: 1.5; color: var(--mist); }
+  .was span { position: relative; }
+  .was span::after { content: ""; position: absolute; left: -2px; right: -2px; top: 54%; height: 1px; background: var(--gold); transform-origin: left; }
+  .now b { display: block; font-family: var(--f-display); font-weight: 400; font-size: clamp(1.3rem, 1.1rem + .6vw, 1.65rem); line-height: 1.2; }
+  .now p { margin-top: 8px; font-size: var(--fs-small); line-height: 1.6; color: var(--mist); }
+
+  /* Momento · al cruzar la mitad de la pantalla, lo habitual se tacha y la propuesta se enciende. */
+  @supports (animation-timeline: view()) {
+    .ledger-row { view-timeline: --row block; }
+    .was span::after { animation: strike linear both; animation-timeline: --row; animation-range: cover 30% cover 48%; }
+    .was { animation: was-dim linear both; animation-timeline: --row; animation-range: cover 30% cover 48%; }
+    .now { animation: now-lit linear both; animation-timeline: --row; animation-range: cover 26% cover 46%; }
+    @keyframes strike { from { transform: scaleX(0); } }
+    @keyframes was-dim { to { opacity: .55; } }
+    @keyframes now-lit { from { opacity: .35; } }
+  }
+
+  @media (max-width: 980px) {
+    .owners-aside, .ledger { grid-column: 1 / -1; position: static; }
+    .ledger { margin-top: 56px; }
+  }
+  @media (max-width: 560px) {
+    .ledger-head, .ledger-row { grid-template-columns: 1fr; gap: 10px; }
+    .ledger-head span:first-child { display: none; }
+  }
+
+  /* Movimiento reducido: sin tachado animado ni escala al pulsar; quedan los colores. */
+  @media (prefers-reduced-motion: reduce) {
+    .was, .now, .was span::after { animation: none; }
+    .ow-btn { transition-property: background-color, color, border-color; }
+    .ow-btn:active { transform: none; }
+  }
+</style>
