@@ -1,898 +1,1177 @@
 ---
 import Base from '../../layouts/Base.astro';
-import CatalogoPropiedadCard from '../../components/CatalogoPropiedadCard.astro';
+import HeroNav from '../../components/HeroNav.astro';
+import CatalogoCard, { type FotoSpec } from '../../components/CatalogoCard.astro';
 import { propiedadesDemo } from '../../data/propiedades.sample';
-import { precioES } from '../../lib/formato';
 
-// Fotos reales por propiedad (las que ya existen en /public/destacados). El resto cae al
-// placeholder de marca de la tarjeta. Mismo criterio que la home (index.astro).
-const fotos: Record<string, { img: string; alt: string }> = {
-  'DEMO-01': { img: 'sebucan-edificio', alt: 'Edificio residencial de alta gama en Sebucán' },
-  'DEMO-02': { img: 'la-castellana-jardin', alt: 'Casa con jardín y piscina en La Castellana' },
-  'DEMO-03': { img: 'los-palos-grandes-interior', alt: 'Salón luminoso de apartamento en Los Palos Grandes' },
-  'DEMO-04': { img: 'altamira-terraza', alt: 'Terraza con vista al Ávila en Altamira' },
+// PROPIEDADES · catálogo con mapa (rediseño dic-2026). Vista previa de referencia:
+// public/preview/propiedades.html (allí están documentadas todas las decisiones).
+//   · Computador: lista y mapa a la vez; el mapa, pegado a la derecha y bajo la nav, filtra la
+//     lista cuando el usuario lo mueve o acerca (rueda o dedos; sin botones de zoom).
+//   · Pines con el precio, uno por inmueble (sin agrupar); si se pisarían, se recolocan.
+//   · Tarjeta sobria (CatalogoCard); planta eléctrica y pozo solo si el inmueble los tiene.
+//   · Móvil: primero la lista; «Ver mapa» abre el mapa a pantalla completa (Atrás lo cierra).
+// Las tarjetas se pintan aquí (servidor); el script solo filtra, ordena y conecta con el mapa.
+
+const root = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const STD = { ws: [640, 1280], fmts: ['avif', 'webp', 'jpg'] };
+// Fotos reales disponibles (una por inmueble, sin repetir). El resto: «Fotografías en preparación».
+const fotos: Record<string, FotoSpec> = {
+  'DEMO-01': { dir: 'destacados', base: 'sebucan-edificio', ...STD, alt: 'Edificio residencial en Sebucán' },
+  'DEMO-02': { dir: 'destacados', base: 'la-castellana-jardin', ...STD, alt: 'Casa con jardín y piscina en La Castellana' },
+  'DEMO-03': { dir: 'destacados', base: 'los-palos-grandes-interior', ...STD, alt: 'Salón luminoso en Los Palos Grandes' },
+  'DEMO-04': { dir: 'destacados', base: 'altamira-terraza', ...STD, alt: 'Terraza con vista al Ávila en Altamira' },
+  'DEMO-05': { dir: 'complementario', base: 'salon-provisional', ws: [960, 1920], fmts: ['jpg'], alt: 'Salón amueblado con cortinas mostaza' },
+  'DEMO-07': { dir: 'complementario', base: 'edificio-torre', ...STD, alt: 'Torre residencial en Chuao' },
+  'DEMO-13': { dir: 'complementario', base: 'salon-interior', ...STD, alt: 'Salón con piso de mármol y vista a la montaña' },
 };
 
-// Mismo slug que usa la tarjeta (CatalogoPropiedadCard) para enlazar pin → detalle.
-const slugDe = (p: (typeof propiedadesDemo)[number]) =>
-  `${p.operacion}-${p.tipo}-${p.zonaSlug}-${p.ref.toLowerCase()}`;
+// Orden «Destacadas»: primero los inmuebles con fotografía (mismo orden relativo de los datos).
+const lista = [...propiedadesDemo].sort((a, b) => Number(!!fotos[b.ref]) - Number(!!fotos[a.ref]));
+const hrefDe = (p: (typeof lista)[number]) =>
+  `${root}propiedad/${p.operacion}-${p.tipo}-${p.zonaSlug}-${p.ref.toLowerCase()}`;
 
-// Puntos para el mapa (solo los que tienen coordenadas). El filtrado del catálogo los
-// enciende/apaga por referencia desde el script del cliente. Cada punto lleva además los
-// datos para el popup (miniatura, nombre, precio, enlace) y el vínculo tarjeta ↔ pin.
-const mapPoints = propiedadesDemo
-  .filter((p) => p.lat != null && p.lng != null)
-  .map((p) => ({
-    ref: p.ref,
-    lat: p.lat as number,
-    lng: p.lng as number,
-    name: `${p.calle ?? p.titulo} · ${p.zona}`,
-    price: precioES(p.precio, p.aConsultar),
-    href: `/propiedad/${slugDe(p)}`,
-    img: fotos[p.ref]?.img ? `/destacados/${fotos[p.ref]!.img}-640.jpg` : null,
-    tono: p.tono,
-  }));
+const items = lista.map((p) => ({
+  ref: p.ref, op: p.operacion, tipo: p.tipo, zona: p.zona, calle: p.calle ?? '',
+  precio: p.aConsultar ? null : p.precio, area: p.area, hab: p.habitaciones, banos: p.banos,
+  puestos: p.puestos, planta: !!p.planta, pozo: !!p.pozo, lat: p.lat ?? null, lng: p.lng ?? null,
+  img: fotos[p.ref] ?? null, href: hrefDe(p),
+}));
+const cfg = JSON.stringify({ root, items }).replace(/</g, '\\u003c');
 
-const GOLD = '#C9A46A';
-const TINTA = '#100E17';
+const enVenta = lista.filter((p) => p.operacion === 'venta');
+let eagerLeft = 2;
 ---
 <Base
-  title="Propiedades — Grupo Glam Inmobiliaria"
-  description="Catálogo de inmuebles de alta gama en las mejores urbanizaciones de Caracas. Venta y alquiler con asesoría integral."
-  headerScrollReveal={true}
+  title="Propiedades en venta y alquiler en Caracas · Grupo Glam Inmobiliaria"
+  description="Casas y apartamentos en venta y alquiler en Caracas, con mapa: Altamira, La Castellana, Los Palos Grandes, Sebucán y más."
+  showHeader={false}
 >
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <Fragment slot="head">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  </Fragment>
 
-  <section class="cat">
-    <header class="cat-head">
-      <h1 class="cat-h1">Catálogo de propiedades</h1>
-    </header>
+  <!-- Navbar de la home: la misma lámina negra que toma sobre sus secciones claras (variante
+       overlay; aquí toda la página es banda clara, así que siempre se ve en ese estado). -->
+  <HeroNav variant="overlay" />
 
-    <!-- Barra de filtros (funcional: filtra la rejilla y el mapa en vivo). -->
-    <div class="cat-filtros" role="search" aria-label="Filtros del catálogo">
-      <label class="cat-search">
-        <span class="cat-search-ico" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="5.2" stroke="currentColor" stroke-width="1.3"></circle><path d="M11 11l3.4 3.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path></svg>
-        </span>
-        <input type="text" id="cat-q" placeholder="Ciudad, urbanización o código" aria-label="Buscar por ciudad, urbanización o código" autocomplete="off" />
-      </label>
-
-      <div class="cat-op" role="group" aria-label="Tipo de operación">
-        <button type="button" id="cat-buy" class="cat-op-btn is-active" aria-pressed="true">Comprar</button>
-        <button type="button" id="cat-rent" class="cat-op-btn" aria-pressed="false">Alquilar</button>
+  <div class="cat-page" data-navtone="light">
+    <div class="head">
+      <h1 class="h1">Propiedades en <span class="h1-op" id="h1-op">venta</span></h1>
+      <div class="seg" id="seg" data-op="venta" role="group" aria-label="Operación">
+        <span class="seg-thumb" aria-hidden="true"></span>
+        <button type="button" class="seg-btn" data-op="venta" aria-pressed="true">Comprar</button>
+        <button type="button" class="seg-btn" data-op="alquiler" aria-pressed="false">Alquilar</button>
       </div>
+    </div>
 
-      <div class="cat-selects">
-        <div class="cat-field">
-          <select id="cat-tipo" class="cat-select" aria-label="Tipo de inmueble">
-            <option value="">Tipo</option>
+    <div class="bar" role="search" aria-label="Filtros del catálogo">
+      <div class="search">
+        <div class="search-box">
+          <span class="search-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="5.2" stroke="currentColor" stroke-width="1.3"/><path d="M11 11l3.4 3.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>
+          <input id="q" type="search" placeholder="Urbanización, calle o código" autocomplete="off" spellcheck="false"
+            role="combobox" aria-label="Buscar por urbanización, calle o código" aria-expanded="false" aria-controls="sugg" aria-autocomplete="list" />
+          <button type="button" class="search-clear" id="q-clear" aria-label="Borrar búsqueda" hidden>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2 2l8 8M10 2 2 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <ul class="sugg" id="sugg" role="listbox" aria-label="Urbanizaciones" hidden></ul>
+      </div>
+      <div class="flt">
+        <div class="flt-field">
+          <select id="f-tipo" class="sel" aria-label="Tipo de inmueble">
+            <option value="" data-any="Cualquier tipo">Tipo</option>
             <option value="apartamento">Apartamento</option>
             <option value="casa">Casa</option>
             <option value="edificio">Edificio</option>
+            <option value="terreno">Terreno</option>
             <option value="local">Local</option>
             <option value="oficina">Oficina</option>
-            <option value="terreno">Terreno</option>
           </select>
         </div>
-        <div class="cat-field">
-          <select id="cat-hab" class="cat-select" aria-label="Habitaciones mínimas">
-            <option value="">Habitaciones</option>
-            <option value="1">1+ hab</option>
-            <option value="2">2+ hab</option>
-            <option value="3">3+ hab</option>
-            <option value="4">4+ hab</option>
-            <option value="5">5+ hab</option>
+        <div class="flt-field">
+          <select id="f-hab" class="sel" aria-label="Habitaciones mínimas">
+            <option value="" data-any="Cualquier número">Habitaciones</option>
+            <option value="1">1 o más</option>
+            <option value="2">2 o más</option>
+            <option value="3">3 o más</option>
+            <option value="4">4 o más</option>
+            <option value="5">5 o más</option>
+            <option value="6">6 o más</option>
           </select>
         </div>
-        <div class="cat-field">
-          <select id="cat-precio" class="cat-select" aria-label="Rango de precio">
-            <option value="">Precio</option>
-            <option value="-750000">Hasta US$ 750 mil</option>
-            <option value="750000-1500000">US$ 750 mil – 1,5M</option>
-            <option value="1500000-3000000">US$ 1,5M – 3M</option>
-            <option value="3000000-">Más de US$ 3M</option>
+        <div class="flt-field">
+          <select id="f-precio" class="sel" aria-label="Precio">
+            <option value="" data-any="Cualquier precio">Precio</option>
+            <option value="-500000">Hasta US$ 500 mil</option>
+            <option value="500000-1000000">US$ 500 mil – 1 M</option>
+            <option value="1000000-2000000">US$ 1 M – 2 M</option>
+            <option value="2000000-">Más de US$ 2 M</option>
           </select>
         </div>
       </div>
     </div>
 
-    <!-- Subbarra: resultados + orden. -->
-    <div class="cat-subbar">
-      <p class="cat-count" id="cat-count" aria-live="polite"></p>
-      <div class="cat-sort">
-        <span class="cat-sort-lbl">Ordenar</span>
-        <select id="cat-sort" class="cat-select cat-select--bare" aria-label="Ordenar propiedades">
-          <option value="destacadas">Destacadas</option>
-          <option value="precio-asc">Precio ascendente</option>
-          <option value="precio-desc">Precio descendente</option>
-        </select>
-      </div>
-    </div>
-
-    <!-- Split: rejilla de tarjetas + mapa sticky. -->
-    <div class="cat-split">
-      <div class="cat-left">
-        <div class="cat-grid" id="cat-grid">
-          {propiedadesDemo.map((p, i) => (
-            <CatalogoPropiedadCard p={p} img={fotos[p.ref]?.img} alt={fotos[p.ref]?.alt} i={i} />
-          ))}
+    <div class="split">
+      <section class="list" aria-label="Resultados">
+        <div class="tb">
+          <p class="sum" id="sum" aria-live="polite"><b>{enVenta.length} {enVenta.length === 1 ? 'inmueble' : 'inmuebles'}</b></p>
+          <div class="sort">
+            <span class="sort-lbl" aria-hidden="true">Ordenar</span>
+            <select id="f-orden" class="sel sel--bare" aria-label="Ordenar">
+              <option value="destacadas">Destacadas</option>
+              <option value="precio-asc">Precio: de menor a mayor</option>
+              <option value="precio-desc">Precio: de mayor a menor</option>
+              <option value="area-desc">Superficie: de mayor a menor</option>
+            </select>
+          </div>
+          <div class="chips" id="chips"></div>
         </div>
-        <p class="cat-empty" id="cat-empty" hidden>
-          No hay propiedades que coincidan con estos filtros. Ajusta la búsqueda para ver más opciones.
-        </p>
-      </div>
-
-      <aside class="cat-mapwrap" aria-label="Mapa de propiedades en Caracas">
-        <div class="cat-map-inner">
-          <div id="gg-map"></div>
-          <button type="button" id="cat-map-expand" class="cat-map-expand" aria-label="Ver mapa en pantalla completa">
-            <svg class="cat-map-ico-open" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 1H1v5M10 1h5v5M10 15h5v-5M6 15H1v-5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <svg class="cat-map-ico-close" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 6h4V2M14 6h-4V2M14 10h-4v4M2 10h4v4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
+        <div class="grid" id="grid">
+          {lista.map((p) => {
+            const hidden = p.operacion !== 'venta';
+            const foto = fotos[p.ref];
+            const eager = !hidden && !!foto && eagerLeft-- > 0;
+            return <CatalogoCard p={p} foto={foto} href={hrefDe(p)} root={root} eager={eager} hidden={hidden} />;
+          })}
         </div>
+        <div class="empty" id="empty" hidden></div>
+      </section>
+
+      <aside class="mapcol" id="mapcol" aria-label="Mapa de inmuebles en Caracas">
+        <div id="map"></div>
+        <a class="msheet" id="msheet" href="#" aria-hidden="true" tabindex="-1"></a>
       </aside>
     </div>
-  </section>
 
+    <button type="button" class="mtoggle" id="mtoggle" aria-controls="mapcol">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M1.5 3.5 5.5 2l5 1.5 4-1.5v10.5l-4 1.5-5-1.5-4 1.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M5.5 2v10.5M10.5 3.5V14" stroke="currentColor" stroke-width="1.2"/></svg>
+      <span id="mtoggle-t">Ver mapa</span>
+    </button>
+  </div>
+
+  <script type="application/json" id="cat-data" set:html={cfg}></script>
   <script is:inline src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script is:inline define:vars={{ mapPoints, GOLD, TINTA }}>
-    (function () {
-      const grid = document.getElementById('cat-grid');
-      if (!grid) return;
-      const cards = Array.from(grid.querySelectorAll('[data-card]'));
-      const qEl = document.getElementById('cat-q');
-      const buyBtn = document.getElementById('cat-buy');
-      const rentBtn = document.getElementById('cat-rent');
-      const tipoEl = document.getElementById('cat-tipo');
-      const habEl = document.getElementById('cat-hab');
-      const precioEl = document.getElementById('cat-precio');
-      const sortEl = document.getElementById('cat-sort');
-      const countEl = document.getElementById('cat-count');
-      const emptyEl = document.getElementById('cat-empty');
-      let mode = 'comprar';
+  <script is:inline>
+(function () {
+  'use strict';
 
-      // ---- Mapa (Leaflet, tiles a color, pines dorados) ----
-      let map = null, markersLayer = null;
-      const markerByRef = {};                 // ref → marker (se reconstruye al filtrar)
-      const cardByRef = {};                   // ref → tarjeta del grid
-      cards.forEach((c) => { cardByRef[c.dataset.ref] = c; });
+  // ---------------------------------------------------------------- Datos
+  // Datos que genera el servidor (los mismos de las tarjetas ya pintadas).
+  const CFG = JSON.parse(document.getElementById('cat-data').textContent);
+  const DATA = CFG.items, ROOT = CFG.root;
+  DATA.forEach((p, i) => { p.i = i; });
 
-      function makeIcon() {
-        const html = '<div class="gg-pin-inner"><span class="gg-pin-dot"></span></div>';
-        return window.L.divIcon({ className: 'gg-pin', html, iconSize: [1, 1] });
-      }
-      function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-      function popupHtml(pt) {
-        const media = pt.img
-          ? '<span class="gg-pop-media" style="background-image:url(' + pt.img + ')"></span>'
-          : '<span class="gg-pop-media gg-pop-media--ph" style="background:' + pt.tono + '"></span>';
-        const dir = 'https://www.google.com/maps/dir/?api=1&destination=' + pt.lat + ',' + pt.lng;
-        return '<a class="gg-pop" href="' + pt.href + '">'
-          + media
-          + '<span class="gg-pop-body">'
-          +   '<span class="gg-pop-name">' + esc(pt.name) + '</span>'
-          +   '<span class="gg-pop-price">' + esc(pt.price) + '</span>'
-          +   '<span class="gg-pop-cta">Ver propiedad ›</span>'
-          + '</span>'
-          + '</a>'
-          + '<a class="gg-pop-dir" href="' + dir + '" target="_blank" rel="noopener">Cómo llegar</a>';
-      }
+  const PRECIOS = {
+    venta: [['', 'Precio'], ['-500000', 'Hasta US$ 500 mil'], ['500000-1000000', 'US$ 500 mil – 1 M'], ['1000000-2000000', 'US$ 1 M – 2 M'], ['2000000-', 'Más de US$ 2 M']],
+    alquiler: [['', 'Precio al mes'], ['-2000', 'Hasta US$ 2.000'], ['2000-3500', 'US$ 2.000 – 3.500'], ['3500-', 'Más de US$ 3.500']],
+  };
+  const TIPO_SING = { apartamento: 'Apartamento', casa: 'Casa', edificio: 'Edificio', terreno: 'Terreno', local: 'Local', oficina: 'Oficina' };
+  const WA = 'https://wa.me/584122398253';
 
-      // Vínculo tarjeta ↔ pin: resalta el pin y su tarjeta a la vez.
-      function pinEl(ref) {
-        const m = markerByRef[ref];
-        const el = m && m.getElement ? m.getElement() : null;
-        return el ? el.querySelector('.gg-pin-inner') : null;
-      }
-      function setActive(ref, on) {
-        const card = cardByRef[ref];
-        if (card) card.classList.toggle('is-map-active', on);
-        const pe = pinEl(ref);
-        if (pe) pe.classList.toggle('is-active', on);
-      }
-      function initMap() {
-        const el = document.getElementById('gg-map');
-        if (!window.L || !el) return;
-        // Sin controles de zoom: el usuario hace zoom con la rueda al tener el cursor encima.
-        map = window.L.map(el, { scrollWheelZoom: true, zoomControl: false });
-        // Basemap OpenStreetMap estándar (gratis, sin API key). Los verdes de parques y del
-        // Ávila se realzan por CSS (.leaflet-tile-pane) para dar contraste a la web.
-        window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          subdomains: 'abc', maxZoom: 19, attribution: '© OpenStreetMap',
-        }).addTo(map);
-        markersLayer = window.L.layerGroup().addTo(map);
-        [120, 400, 900].forEach((t) => setTimeout(() => { if (map) map.invalidateSize(); }, t));
-      }
-      function updateMap(refs) {
-        if (!map || !markersLayer) return;
-        markersLayer.clearLayers();
-        for (const k in markerByRef) delete markerByRef[k];
-        const bounds = [];
-        mapPoints.forEach((pt) => {
-          if (refs.indexOf(pt.ref) !== -1) {
-            const m = window.L.marker([pt.lat, pt.lng], { icon: makeIcon(), riseOnHover: true });
-            m.bindPopup(popupHtml(pt), { closeButton: false, offset: [0, -26], className: 'gg-pop-wrap', minWidth: 214, maxWidth: 240 });
-            m.on('mouseover', () => setActive(pt.ref, true));
-            m.on('mouseout', () => { if (!m.isPopupOpen()) setActive(pt.ref, false); });
-            m.on('popupopen', () => setActive(pt.ref, true));
-            m.on('popupclose', () => setActive(pt.ref, false));
-            m.addTo(markersLayer);
-            markerByRef[pt.ref] = m;
-            bounds.push([pt.lat, pt.lng]);
-          }
-        });
-        if (bounds.length) map.fitBounds(bounds, { padding: [58, 58], maxZoom: 14.4 });
-      }
+  // ---------------------------------------------------------------- Utilidades
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const norm = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const miles = (n) => n.toLocaleString('de-DE');
+  const precioTxt = (p) => p.precio == null ? 'Precio a consultar' : 'US$\u00A0' + miles(p.precio);
+  const precioHtml = (p) => p.precio == null ? 'Precio a consultar'
+    : 'US$&nbsp;' + miles(p.precio) + (p.op === 'alquiler' ? ' <small>/ mes</small>' : '');
+  function precioCorto(p) {
+    if (p.precio == null) return 'Consultar';
+    if (p.op === 'alquiler') return miles(p.precio) + '/mes';
+    if (p.precio >= 1e6) return String(+(p.precio / 1e6).toFixed(2)).replace('.', ',') + ' M';
+    return Math.round(p.precio / 1000) + ' mil';
+  }
+  const plural = (n, s, pl) => n + ' ' + (n === 1 ? s : pl);
+  const slug = (p) => p.href;
+  const specs = (p) => [
+    p.hab ? plural(p.hab, 'hab', 'hab') : null,
+    p.banos ? plural(p.banos, 'baño', 'baños') : null,
+    p.area ? p.area + ' m²' : null,
+    p.puestos ? plural(p.puestos, 'puesto', 'puestos') : null,
+  ].filter(Boolean);
+  const extras = (p) => [p.planta ? 'Planta eléctrica' : null, p.pozo ? 'Pozo de agua' : null].filter(Boolean);
+  function pictureHtml(p, sizes, eager) {
+    if (!p.img) return '<span class="card-ph">Fotografías en preparación</span>';
+    const { dir, base, ws, fmts, alt } = p.img;
+    const set = (ext) => ws.map((w) => `${ROOT}${dir}/${base}-${w}.${ext} ${w}w`).join(', ');
+    const src = fmts.filter((f) => f !== 'jpg').map((f) => `<source type="image/${f}" srcset="${set(f)}" sizes="${sizes}">`).join('');
+    return `<picture>${src}<img src="${ROOT}${dir}/${base}-${ws[0]}.jpg" srcset="${set('jpg')}" sizes="${sizes}" alt="${esc(alt || '')}" width="1280" height="960" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></picture>`;
+  }
 
-      // Hover/foco en la tarjeta → resalta su pin (y viceversa via updateMap).
-      cards.forEach((c) => {
-        const ref = c.dataset.ref;
-        c.addEventListener('mouseenter', () => setActive(ref, true));
-        c.addEventListener('mouseleave', () => setActive(ref, false));
+
+  // Inmuebles que el visitante ya abrió en esta sesión (como un enlace visitado).
+  const SEEN_KEY = 'gg-vistos';
+  let seen = new Set();
+  try { seen = new Set(JSON.parse(sessionStorage.getItem(SEEN_KEY) || '[]')); } catch (e) {}
+  function markSeen(ref) {
+    seen.add(ref);
+    try { sessionStorage.setItem(SEEN_KEY, JSON.stringify([...seen])); } catch (e) {}
+  }
+
+  // ---------------------------------------------------------------- Estado (+ dirección)
+  const state = { op: 'venta', q: '', tipo: '', hab: 0, precio: '', orden: 'destacadas', bounds: null };
+  (function readURL() {
+    const u = new URLSearchParams(location.search);
+    if (u.get('op') === 'alquiler') state.op = 'alquiler';
+    state.q = u.get('q') || '';
+    state.tipo = u.get('tipo') || '';
+    state.hab = parseInt(u.get('hab'), 10) || 0;
+    state.precio = u.get('precio') || '';
+    state.orden = u.get('orden') || 'destacadas';
+  })();
+  function writeURL() {
+    const u = new URLSearchParams();
+    if (state.op !== 'venta') u.set('op', state.op);
+    if (state.q) u.set('q', state.q);
+    if (state.tipo) u.set('tipo', state.tipo);
+    if (state.hab) u.set('hab', state.hab);
+    if (state.precio) u.set('precio', state.precio);
+    if (state.orden !== 'destacadas') u.set('orden', state.orden);
+    const qs = u.toString();
+    history.replaceState(history.state, '', location.pathname + (qs ? '?' + qs : ''));
+  }
+
+  function inRange(p, token) {
+    if (!token) return true;
+    if (p.precio == null) return false;
+    const [a, b] = token.split('-');
+    return p.precio >= (a ? +a : 0) && p.precio <= (b ? +b : Infinity);
+  }
+  // `skip`: un filtro que se ignora (para el estado vacío: «si quitas X verías N»).
+  function matches(p, skip) {
+    if (p.op !== state.op) return false;
+    if (skip !== 'q' && state.q) {
+      const hay = norm(`${p.zona} ${p.calle} ${p.ref} ${TIPO_SING[p.tipo]}`);
+      if (!norm(state.q).split(/\s+/).every((w) => hay.includes(w))) return false;
+    }
+    if (skip !== 'tipo' && state.tipo && p.tipo !== state.tipo) return false;
+    if (skip !== 'hab' && state.hab && !((p.hab || 0) >= state.hab)) return false;
+    if (skip !== 'precio' && !inRange(p, state.precio)) return false;
+    return true;
+  }
+  const inBounds = (p, b = state.bounds) => !b || (p.lat != null && b.contains([p.lat, p.lng]));
+
+  // ---------------------------------------------------------------- Tarjetas (una vez)
+  // Las tarjetas ya vienen del servidor; aquí solo se enlazan con su pin.
+  const grid = $('#grid');
+  const cards = {};
+  grid.querySelectorAll('.card[data-ref]').forEach((a) => {
+    const ref = a.dataset.ref;
+    a.addEventListener('mouseenter', () => link(ref, true));
+    a.addEventListener('mouseleave', () => link(ref, false));
+    a.addEventListener('focus', () => link(ref, true));
+    a.addEventListener('blur', () => link(ref, false));
+    a.addEventListener('click', () => markSeen(ref));
+    cards[ref] = a;
+  });
+  function paintSeen() {
+    DATA.forEach((p) => { $('.card-seen', cards[p.ref]).textContent = seen.has(p.ref) ? ' · Visto' : ''; });
+  }
+
+  // ---------------------------------------------------------------- Selectores
+  const fTipo = $('#f-tipo'), fHab = $('#f-hab'), fPrecio = $('#f-precio'), fOrden = $('#f-orden');
+  function fillPrecio() {
+    fPrecio.innerHTML = PRECIOS[state.op].map(([v, t]) => `<option value="${v}"${v ? '' : ' data-any="Cualquier precio"'}>${t}</option>`).join('');
+    fPrecio.value = state.precio;
+    if (fPrecio.value !== state.precio) state.precio = '';
+  }
+  fillPrecio();
+  // Valores de la dirección que no existen en los selectores se descartan (nada queda «a medias»).
+  fTipo.value = state.tipo; if (fTipo.value !== state.tipo) state.tipo = '';
+  fHab.value = state.hab ? String(state.hab) : ''; if (fHab.value !== (state.hab ? String(state.hab) : '')) state.hab = 0;
+  fOrden.value = state.orden; if (fOrden.value !== state.orden) { state.orden = 'destacadas'; fOrden.value = 'destacadas'; }
+
+  const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const enhanced = new Map();
+  // Desplegable propio para ratón (alineado, con teclado). En táctil se queda el nativo.
+  function enhance(select, opts = {}) {
+    const wrap = document.createElement('div');
+    wrap.className = 'dd' + (opts.end ? ' dd--end' : '');
+    select.parentNode.insertBefore(wrap, select);
+    wrap.appendChild(select);
+    select.classList.add('dd-native');
+    select.tabIndex = -1;
+    select.setAttribute('aria-hidden', 'true');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'dd-btn' + (opts.bare ? ' dd-btn--bare' : '');
+    btn.setAttribute('aria-haspopup', 'listbox');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-label', select.getAttribute('aria-label'));
+    btn.innerHTML = '<span class="dd-label"></span><span class="dd-chev" aria-hidden="true"><svg width="10" height="6" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+    const menu = document.createElement('ul');
+    menu.className = 'dd-menu';
+    menu.setAttribute('role', 'listbox');
+    menu.hidden = true;
+    wrap.append(btn, menu);
+    let open = false, hi = -1, hideT = 0;
+    function build() {
+      menu.innerHTML = '';
+      Array.from(select.options).forEach((o, idx) => {
+        const li = document.createElement('li');
+        li.className = 'dd-opt';
+        li.setAttribute('role', 'option');
+        li.textContent = (o.value === "" && o.dataset.any) || o.textContent;
+        li.addEventListener('click', () => choose(idx));
+        li.addEventListener('mousemove', () => highlight(idx));
+        menu.appendChild(li);
       });
+      sync();
+    }
+    function sync() {
+      $('.dd-label', btn).textContent = select.options[select.selectedIndex]?.textContent || '';
+      btn.classList.toggle('is-set', !opts.bare && select.value !== '');
+      Array.from(menu.children).forEach((li, i) => li.setAttribute('aria-selected', String(i === select.selectedIndex)));
+    }
+    function highlight(i) {
+      const items = menu.children;
+      if (items[hi]) items[hi].classList.remove('is-hi');
+      hi = Math.max(0, Math.min(i, items.length - 1));
+      if (items[hi]) items[hi].classList.add('is-hi');
+    }
+    function onDoc(e) { if (!wrap.contains(e.target)) setOpen(false); }
+    function setOpen(v) {
+      if (v === open) return;
+      open = v;
+      btn.setAttribute('aria-expanded', String(v));
+      clearTimeout(hideT);
+      if (v) {
+        enhanced.forEach((o, s) => { if (s !== select) o.close(); });
+        menu.hidden = false;
+        requestAnimationFrame(() => menu.classList.add('is-open'));
+        highlight(select.selectedIndex);
+        document.addEventListener('pointerdown', onDoc, true);
+      } else {
+        menu.classList.remove('is-open');
+        document.removeEventListener('pointerdown', onDoc, true);
+        hideT = setTimeout(() => { if (!open) menu.hidden = true; }, 160);
+      }
+    }
+    function choose(idx) {
+      select.selectedIndex = idx;
+      sync();
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      setOpen(false);
+      btn.focus();
+    }
+    btn.addEventListener('click', () => setOpen(!open));
+    btn.addEventListener('keydown', (e) => {
+      const k = e.key;
+      if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); if (!open) setOpen(true); else highlight(hi + (k === 'ArrowDown' ? 1 : -1)); }
+      else if (k === 'Home' && open) { e.preventDefault(); highlight(0); }
+      else if (k === 'End' && open) { e.preventDefault(); highlight(menu.children.length - 1); }
+      else if (k === 'Enter' || k === ' ') { e.preventDefault(); if (open) choose(hi); else setOpen(true); }
+      else if (k === 'Escape' && open) { e.preventDefault(); setOpen(false); }
+      else if (k === 'Tab' && open) setOpen(false);
+    });
+    build();
+    enhanced.set(select, { build, sync, close: () => setOpen(false) });
+  }
+  function syncSelects() {
+    [fTipo, fHab, fPrecio].forEach((s) => s.classList.toggle('is-set', s.value !== ''));
+    enhanced.forEach((o) => o.sync());
+  }
+  if (fine) {
+    enhance(fTipo); enhance(fHab); enhance(fPrecio); enhance(fOrden, { bare: true, end: true });
+  }
 
-      // ---- Filtrado + orden ----
-      function inRange(precioAttr, token) {
-        if (!token) return true;
-        if (precioAttr === '') return false; // "a consultar" no entra en rangos de precio
-        const precio = parseFloat(precioAttr);
-        const parts = token.split('-');
-        const min = parts[0] ? parseFloat(parts[0]) : 0;
-        const max = parts[1] ? parseFloat(parts[1]) : Infinity;
-        return precio >= min && precio <= max;
-      }
-      function sortVisible() {
-        const v = sortEl.value;
-        const vis = cards.filter((c) => !c.hidden);
-        if (v === 'precio-asc' || v === 'precio-desc') {
-          vis.sort((a, b) => {
-            const pa = a.dataset.precio === '' ? null : parseFloat(a.dataset.precio);
-            const pb = b.dataset.precio === '' ? null : parseFloat(b.dataset.precio);
-            if (pa === null) return 1;              // "a consultar" siempre al final
-            if (pb === null) return -1;
-            return v === 'precio-asc' ? pa - pb : pb - pa;
-          });
-        } else {
-          vis.sort((a, b) => (+a.dataset.i) - (+b.dataset.i));
-        }
-        vis.forEach((c) => grid.appendChild(c));
-      }
-      function apply() {
-        const q = qEl.value.trim().toLowerCase();
-        const t = tipoEl.value;
-        const h = parseInt(habEl.value, 10) || 0;
-        const pr = precioEl.value;
-        const wantOp = mode === 'comprar' ? 'venta' : 'alquiler';
-        const refs = [];
-        cards.forEach((c) => {
-          let ok = c.dataset.operacion === wantOp;
-          if (ok && q) ok = c.dataset.text.indexOf(q) !== -1;
-          if (ok && t) ok = c.dataset.tipo === t;
-          if (ok && h) ok = (+c.dataset.hab) >= h;
-          if (ok && pr) ok = inRange(c.dataset.precio, pr);
-          c.hidden = !ok;
-          if (ok) refs.push(c.dataset.ref);
-        });
-        sortVisible();
-        updateMap(refs);
-        const n = refs.length;
-        const txt = n + (n === 1 ? ' propiedad' : ' propiedades');
-        countEl.textContent = txt;
-        emptyEl.hidden = n > 0;
-      }
+  fTipo.addEventListener('change', () => { state.tipo = fTipo.value; render(); });
+  fHab.addEventListener('change', () => { state.hab = parseInt(fHab.value, 10) || 0; render(); });
+  fPrecio.addEventListener('change', () => { state.precio = fPrecio.value; render(); });
+  fOrden.addEventListener('change', () => { state.orden = fOrden.value; render({ keepMap: true }); });
 
-      function setMode(m) {
-        mode = m;
-        const buy = m === 'comprar';
-        buyBtn.classList.toggle('is-active', buy);
-        rentBtn.classList.toggle('is-active', !buy);
-        buyBtn.setAttribute('aria-pressed', String(buy));
-        rentBtn.setAttribute('aria-pressed', String(!buy));
-        apply();
+  // ---------------------------------------------------------------- Operación (Comprar / Alquilar)
+  const seg = $('#seg'), h1op = $('#h1-op');
+  function setOp(op, first) {
+    state.op = op;
+    seg.dataset.op = op;
+    seg.querySelectorAll('.seg-btn').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.op === op)));
+    const word = op === 'venta' ? 'venta' : 'alquiler';
+    if (h1op.textContent !== word) {
+      h1op.textContent = word;
+      if (!first && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        h1op.animate([{ opacity: 0, transform: 'translateY(.18em)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.23,1,.32,1)' });
       }
-      buyBtn.addEventListener('click', () => setMode('comprar'));
-      rentBtn.addEventListener('click', () => setMode('alquiler'));
-      [qEl, tipoEl, habEl, precioEl, sortEl].forEach((el) => {
-        el.addEventListener('input', apply);
-        el.addEventListener('change', apply);
+    }
+    if (!first) {
+      state.precio = '';
+      state.bounds = null;
+      fillPrecio();
+      enhanced.get(fPrecio)?.build();
+      render();
+    }
+  }
+  seg.addEventListener('click', (e) => {
+    const b = e.target.closest('.seg-btn');
+    if (b && b.dataset.op !== state.op) setOp(b.dataset.op);
+  });
+  setOp(state.op, true);
+
+  // ---------------------------------------------------------------- Buscador con sugerencias
+  const q = $('#q'), qClear = $('#q-clear'), sugg = $('#sugg');
+  q.value = state.q;
+  let sItems = [], sHi = -1;
+  function zonesFor(text) {
+    const counts = new Map();
+    DATA.forEach((p) => { if (p.op === state.op) counts.set(p.zona, (counts.get(p.zona) || 0) + 1); });
+    const t = norm(text);
+    return [...counts].filter(([z]) => !t || norm(z).includes(t))
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es')).slice(0, 7);
+  }
+  function hlMatch(z, t) {
+    if (!t) return esc(z);
+    const i = norm(z).indexOf(norm(t));
+    if (i < 0) return esc(z);
+    return esc(z.slice(0, i)) + '<mark>' + esc(z.slice(i, i + t.length)) + '</mark>' + esc(z.slice(i + t.length));
+  }
+  function openSugg() {
+    const t = q.value.trim();
+    sItems = zonesFor(t);
+    if (!sItems.length || (sItems.length === 1 && norm(sItems[0][0]) === norm(t))) { closeSugg(); return; }
+    sHi = -1;
+    sugg.innerHTML = `<li class="sugg-head" role="presentation">${t ? 'Urbanizaciones' : (state.op === 'venta' ? 'Urbanizaciones con inmuebles en venta' : 'Urbanizaciones con inmuebles en alquiler')}</li>` +
+      sItems.map(([z, n], i) => `<li class="sugg-opt" role="option" id="sg-${i}" data-i="${i}"><span>${hlMatch(z, t)}</span><small>${plural(n, 'inmueble', 'inmuebles')}</small></li>`).join('');
+    if (sugg.hidden) {
+      sugg.hidden = false;
+      sugg.classList.add('is-entering');
+      requestAnimationFrame(() => sugg.classList.remove('is-entering'));
+    }
+    q.setAttribute('aria-expanded', 'true');
+  }
+  function closeSugg() {
+    sugg.hidden = true;
+    q.setAttribute('aria-expanded', 'false');
+    q.removeAttribute('aria-activedescendant');
+  }
+  function hiSugg(i) {
+    const opts = sugg.querySelectorAll('.sugg-opt');
+    opts.forEach((o) => o.classList.remove('is-hi'));
+    sHi = (i + opts.length) % opts.length;
+    opts[sHi].classList.add('is-hi');
+    q.setAttribute('aria-activedescendant', opts[sHi].id);
+  }
+  function pickSugg(i) {
+    q.value = sItems[i][0];
+    state.q = q.value;
+    closeSugg();
+    qClear.hidden = false;
+    render();
+  }
+  let qT = 0;
+  q.addEventListener('input', () => {
+    qClear.hidden = !q.value;
+    openSugg();
+    clearTimeout(qT);
+    qT = setTimeout(() => { state.q = q.value.trim(); render(); }, 140);
+  });
+  q.addEventListener('focus', openSugg);
+  q.addEventListener('blur', () => setTimeout(closeSugg, 120));
+  q.addEventListener('keydown', (e) => {
+    const open = !sugg.hidden;
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) openSugg(); else hiSugg(sHi + 1); }
+    else if (e.key === 'ArrowUp' && open) { e.preventDefault(); hiSugg(sHi - 1); }
+    else if (e.key === 'Enter') { if (open && sHi >= 0) { e.preventDefault(); pickSugg(sHi); } else { closeSugg(); state.q = q.value.trim(); render(); } }
+    else if (e.key === 'Escape') { if (open) closeSugg(); else if (q.value) { q.value = ''; qClear.hidden = true; state.q = ''; render(); } }
+  });
+  sugg.addEventListener('pointerdown', (e) => {
+    const o = e.target.closest('.sugg-opt');
+    if (o) { e.preventDefault(); pickSugg(+o.dataset.i); }
+  });
+  qClear.hidden = !q.value;
+  qClear.addEventListener('click', () => { q.value = ''; qClear.hidden = true; state.q = ''; render(); q.focus(); });
+
+  // ---------------------------------------------------------------- Mapa
+  let map = null, layer = null, firstPins = true, userMove = false;
+  const markerByRef = {};      // ref → marker (pin propio o grupo que lo contiene)
+  let selRef = null, curPopup = null;
+  const mapEl = $('#map');
+  const wide = matchMedia('(min-width: 1080px)');
+
+  function ensureMap() {
+    if (map || !window.L) return;
+    map = L.map(mapEl, {
+      zoomControl: false, minZoom: 11, maxZoom: 18, zoomSnap: .25, wheelPxPerZoomLevel: 110,
+      maxBounds: L.latLngBounds([10.35, -67.10], [10.60, -66.66]), maxBoundsViscosity: .9,
+    });
+    map.attributionControl.setPrefix(false);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(map);
+    layer = L.layerGroup().addTo(map);
+    // Solo los gestos del usuario filtran la lista (no el encuadre automático ni la ventana del pin).
+    const intent = () => { userMove = true; };
+    map.on('dragstart', intent);
+    mapEl.addEventListener('wheel', intent, { passive: true });
+    mapEl.addEventListener('dblclick', intent);
+    mapEl.addEventListener('keydown', (e) => { if (/^(Arrow|\+|-|=)/.test(e.key)) intent(); });
+    mapEl.addEventListener('touchstart', (e) => { if (e.touches.length > 1) intent(); }, { passive: true });
+    map.on('moveend', () => {
+      if (!userMove) return;
+      userMove = false;
+      state.bounds = map.getBounds();
+      render({ fromMap: true });
+    });
+    map.on('zoomend', drawPins);
+    map.on('click', () => { closeSheet(); });
+    // Solo al cerrar la ventana vigente (abrir otra cierra la anterior y no debe deseleccionar).
+    map.on('popupclose', (e) => { if (e.popup === curPopup) { curPopup = null; select(null); } });
+    const first = DATA.filter((p) => matches(p) && p.lat != null);
+    if (first.length) fitTo(first, false);
+    else map.setView([10.488, -66.85], 13, { animate: false });   // sin resultados: Caracas este
+    drawPins();
+  }
+
+  function fitTo(list, animate = true) {
+    list = list.filter((p) => p.lat != null);
+    if (!map || !list.length) return;
+    if (list.length === 1) map.setView([list[0].lat, list[0].lng], 15, { animate });
+    else map.fitBounds(L.latLngBounds(list.map((p) => [p.lat, p.lng])), { padding: wide.matches ? [70, 70] : [44, 44], maxZoom: 15, animate });
+  }
+
+  function drawPins() {
+    if (!map) return;
+    layer.clearLayers();
+    for (const k in markerByRef) delete markerByRef[k];
+    const pts = DATA.filter((p) => matches(p) && p.lat != null).map((p) => ({ p, pt: map.latLngToLayerPoint([p.lat, p.lng]) }));
+    pts.sort((a, b) => (b.p.precio || 0) - (a.p.precio || 0));
+    // Siempre una etiqueta de precio por inmueble (sin agrupar). Si la etiqueta encima de su punto
+    // pisaría otra ya colocada, va debajo del punto (con la punta hacia arriba): las dos se leen y
+    // se pueden pulsar, y cada una sigue señalando su sitio exacto.
+    const placed = [];
+    const hits = (r) => placed.some((q) => r.l < q.r && r.r > q.l && r.t < q.b && r.b > q.t);
+    // Orden de preferencia: encima, debajo, a la derecha, a la izquierda del punto.
+    pts.forEach((a) => {
+      const w = precioCorto(a.p).length * 7.4 + 22, x = a.pt.x, y = a.pt.y;
+      const spots = [
+        ['', { l: x - w / 2, r: x + w / 2, t: y - 35, b: y - 5 }],
+        ['is-below', { l: x - w / 2, r: x + w / 2, t: y + 5, b: y + 35 }],
+        ['is-right', { l: x + 5, r: x + 9 + w, t: y - 14, b: y + 14 }],
+        ['is-left', { l: x - 9 - w, r: x - 5, t: y - 14, b: y + 14 }],
+      ];
+      const pick = spots.find(([, r]) => !hits(r)) || spots[0];
+      a.spot = pick[0];
+      placed.push(pick[1]);
+    });
+    const first = firstPins;
+    pts.forEach((a, gi) => {
+      const p = a.p;
+      const cls = 'gp' + (a.spot ? ' ' + a.spot : '') + (selRef === p.ref ? ' is-sel' : '');
+      const m = L.marker([p.lat, p.lng], {
+        icon: L.divIcon({ className: cls, html: `<span class="gp-tag${seen.has(p.ref) ? ' is-seen' : ''}">${precioCorto(p)}</span>`, iconSize: null }),
+        riseOnHover: true, keyboard: true,
       });
-
-      // ---- Dropdown propio (reemplaza la lista nativa: alineada, animada, sin outline
-      // pegado). El <select> nativo se mantiene oculto como fuente de verdad y sigue
-      // emitiendo 'change' → el filtrado no cambia. Enter/flechas/Escape + clic fuera. ----
-      const CHEV = '<span class="gg-dd-chev" aria-hidden="true"><svg width="10" height="6" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"></path></svg></span>';
-      function enhanceSelect(select) {
-        const bare = select.classList.contains('cat-select--bare');
-        const wrap = document.createElement('div');
-        wrap.className = 'gg-dd' + (bare ? ' gg-dd--end' : '');
-        select.parentNode.insertBefore(wrap, select);
-        wrap.appendChild(select);
-        select.classList.add('gg-dd-native');
-        select.setAttribute('tabindex', '-1');
-        select.setAttribute('aria-hidden', 'true');
-
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'gg-dd-btn' + (bare ? ' gg-dd-btn--bare' : '');
-        btn.setAttribute('aria-haspopup', 'listbox');
-        btn.setAttribute('aria-expanded', 'false');
-        if (select.getAttribute('aria-label')) btn.setAttribute('aria-label', select.getAttribute('aria-label'));
-        const lbl = document.createElement('span');
-        lbl.className = 'gg-dd-label';
-        btn.appendChild(lbl);
-        btn.insertAdjacentHTML('beforeend', CHEV);
-
-        const menu = document.createElement('ul');
-        menu.className = 'gg-dd-menu';
-        menu.setAttribute('role', 'listbox');
-        menu.hidden = true;
-        const opts = Array.from(select.options);
-        opts.forEach((o, idx) => {
-          const li = document.createElement('li');
-          li.className = 'gg-dd-opt';
-          li.setAttribute('role', 'option');
-          li.textContent = o.textContent;
-          li.setAttribute('aria-selected', String(o.selected));
-          li.addEventListener('click', () => choose(idx));
-          menu.appendChild(li);
-        });
-        wrap.appendChild(btn);
-        wrap.appendChild(menu);
-
-        const syncLabel = () => { lbl.textContent = select.options[select.selectedIndex].textContent; };
-        syncLabel();
-
-        let open = false, hi = -1;
-        function highlight(i) {
-          const items = menu.children;
-          if (hi >= 0 && items[hi]) items[hi].classList.remove('is-hi');
-          hi = Math.max(0, Math.min(i, items.length - 1));
-          if (items[hi]) { items[hi].classList.add('is-hi'); items[hi].scrollIntoView({ block: 'nearest' }); }
-        }
-        function onDoc(e) { if (!wrap.contains(e.target)) setOpen(false); }
-        function setOpen(v) {
-          if (v === open) return;
-          open = v;
-          btn.setAttribute('aria-expanded', String(v));
-          if (v) {
-            menu.hidden = false;
-            requestAnimationFrame(() => menu.classList.add('is-open'));
-            highlight(select.selectedIndex);
-            document.addEventListener('click', onDoc, true);
-          } else {
-            menu.classList.remove('is-open');
-            document.removeEventListener('click', onDoc, true);
-            setTimeout(() => { if (!open) menu.hidden = true; }, 200);
-          }
-        }
-        function choose(idx) {
-          select.selectedIndex = idx;
-          Array.from(menu.children).forEach((li, i) => li.setAttribute('aria-selected', String(i === idx)));
-          syncLabel();
-          select.dispatchEvent(new Event('change', { bubbles: true }));
-          setOpen(false);
-          btn.focus();
-        }
-        btn.addEventListener('click', () => setOpen(!open));
-        btn.addEventListener('keydown', (e) => {
-          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-            e.preventDefault();
-            if (!open) setOpen(true); else highlight(hi + (e.key === 'ArrowDown' ? 1 : -1));
-          } else if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            if (open) choose(hi); else setOpen(true);
-          } else if (e.key === 'Escape') {
-            if (open) { setOpen(false); btn.focus(); }
-          }
-        });
-      }
-      [tipoEl, habEl, precioEl, sortEl].forEach(enhanceSelect);
-
-      // ---- Pantalla completa del mapa ----
-      const expandBtn = document.getElementById('cat-map-expand');
-      const mapwrap = document.querySelector('.cat-mapwrap');
-      function toggleFs(force) {
-        const on = force === undefined ? !mapwrap.classList.contains('is-fs') : force;
-        mapwrap.classList.toggle('is-fs', on);
-        document.body.classList.toggle('cat-map-lock', on);
-        expandBtn.setAttribute('aria-label', on ? 'Cerrar pantalla completa' : 'Ver mapa en pantalla completa');
-        [60, 260].forEach((t) => setTimeout(() => { if (map) map.invalidateSize(); }, t));
-      }
-      if (expandBtn && mapwrap) {
-        expandBtn.addEventListener('click', () => toggleFs());
-        document.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape' && mapwrap.classList.contains('is-fs')) toggleFs(false);
-        });
-      }
-
-      initMap();
-      apply();
-      window.addEventListener('resize', () => { if (map) map.invalidateSize(); });
-    })();
-  </script>
-</Base>
-
-<style>
-  .cat {
-    max-width: 1780px;
-    margin-inline: auto;
-    padding: clamp(32px, 4.5vw, 64px) clamp(20px, 3.4vw, 40px) clamp(60px, 7vw, 100px);
-    font-family: 'Montserrat Variable', 'Montserrat', system-ui, sans-serif;
+      m._ggZ = 0;
+      m.on('mouseover', () => link(p.ref, true));
+      m.on('mouseout', () => { if (selRef !== p.ref) link(p.ref, false); });
+      m.on('click', () => select(p.ref));
+      m.on('add', () => {
+        const el = m.getElement();
+        el.setAttribute('role', 'button');
+        el.setAttribute('aria-label', `${p.zona}, ${precioTxt(p)}`);
+        // Primera vez: aparecen escalonadas (40 ms entre una y otra, máx. 0,5 s en total).
+        if (first) { el.classList.add('is-in'); el.style.setProperty('--d', Math.min(gi * .04, .5).toFixed(3) + 's'); }
+      });
+      m.addTo(layer);
+      markerByRef[p.ref] = m;
+    });
+    firstPins = false;
   }
 
-  /* ---- Encabezado (se conserva el h1 para SEO/accesibilidad) ---- */
-  .cat-head { margin-bottom: clamp(24px, 3vw, 40px); }
-  /* Mismo registro tipográfico que el título "Inmuebles destacados" de la home
-     (.destacados-title): Playfair Display (serif display), peso 300, versales. */
-  .cat-h1 {
-    margin: 0;
-    font-family: 'Playfair Display Variable', 'Playfair Display', Georgia, serif;
-    font-weight: 300;
-    font-size: clamp(2rem, 4vw, 3.25rem);
-    line-height: 1.02;
-    letter-spacing: .01em;
-    text-transform: uppercase;
-    color: var(--color-tinta);
-  }
-  /* ---- Barra de filtros (rediseño a todo el ancho) ----
-     Una sola línea en escritorio que recorre el ancho del catálogo: la búsqueda crece y
-     ocupa el espacio sobrante (dominante, estilo portal premium) y, a su derecha, el toggle
-     Comprar/Alquilar y los selectores se anclan juntos. Al estrechar, envuelve con orden. */
-  .cat-filtros {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: clamp(10px, 1vw, 14px);
-    padding-bottom: clamp(20px, 2.4vw, 28px);
-    border-bottom: 1px solid color-mix(in srgb, var(--color-tinta) 10%, transparent);
-  }
-  .cat-search {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    /* Crece para llenar todo el ancho disponible (antes capada a 440px → dejaba hueco). */
-    flex: 1 1 360px;
-    min-width: 260px;
-    height: 50px;
-    padding: 0 18px;
-    background: #fff;
-    border: 1px solid color-mix(in srgb, var(--color-tinta) 16%, transparent);
-    border-radius: 2px;
-    transition: border-color .3s ease, box-shadow .3s ease;
-  }
-  .cat-search:focus-within {
-    border-color: var(--color-bronce);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-bronce) 16%, transparent);
-  }
-  .cat-search-ico { color: var(--color-humo); display: inline-flex; }
-  .cat-search input {
-    flex: 1;
-    min-width: 0;
-    border: 0;
-    outline: 0;
-    background: transparent;
-    font-family: inherit;
-    font-size: 14px;
-    letter-spacing: .01em;
-    color: var(--color-tinta);
+  // Tarjeta ↔ pin.
+  function link(ref, on) {
+    cards[ref]?.classList.toggle('is-linked', on);
+    const m = markerByRef[ref];
+    const el = m && m.getElement && m.getElement();
+    if (el) { el.classList.toggle('is-active', on); m.setZIndexOffset(on ? 1000 : m._ggZ); }
   }
 
-  /* Toggle Comprar / Alquilar */
-  .cat-op {
-    display: flex;
-    height: 50px;
-    background: #fff;
-    border: 1px solid color-mix(in srgb, var(--color-tinta) 16%, transparent);
-    border-radius: 2px;
-    overflow: hidden;
+  function miniHtml(p, cls = '') {
+    const dir = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
+    return `<a class="mini ${cls}" href="${slug(p)}" data-ref="${p.ref}">` +
+      `<span class="mini-media">${pictureHtml(p, '248px')}</span>` +
+      `<span class="mini-body"><span class="mini-zone">${esc(p.zona)}</span><span class="mini-price">${precioHtml(p)}</span>` +
+      `<span class="mini-specs">${specs(p).slice(0, 3).join(' · ')}</span></span></a>` +
+      (cls ? '' : `<span class="mini-acts"><a href="${slug(p)}" data-ref="${p.ref}">Ver inmueble</a><a href="${dir}" target="_blank" rel="noopener">Cómo llegar</a></span>`);
   }
-  .cat-op-btn {
-    padding: 0 22px;
-    border: 0;
-    background: transparent;
-    color: var(--color-humo);
-    font-family: inherit;
-    font-weight: 600;
-    font-size: 12px;
-    letter-spacing: .14em;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition: background .35s ease, color .35s ease;
+  function select(ref) {
+    if (selRef && selRef !== ref) {
+      const prev = markerByRef[selRef];
+      prev?.getElement()?.classList.remove('is-sel');
+      link(selRef, false);
+    }
+    selRef = ref;
+    if (!ref) return;
+    userMove = false;
+    const p = DATA.find((x) => x.ref === ref);
+    markerByRef[ref]?.getElement()?.classList.add('is-sel');
+    link(ref, true);
+    if (wide.matches) {
+      curPopup = L.popup({ closeButton: false, offset: [0, -40], className: 'gpop', minWidth: 248, maxWidth: 248, autoPanPadding: [30, 30] })
+        .setLatLng([p.lat, p.lng]).setContent(miniHtml(p));
+      curPopup.openOn(map);
+    } else {
+      openSheet(p);
+    }
   }
-  .cat-op-btn:hover:not(.is-active) { color: var(--color-bronce); }
-  /* Estado activo del toggle Comprar/Alquilar en el dorado de marca (mismo acento que los
-     pines del mapa, hover de WhatsApp, etc.), con tinta oscura encima para contraste. */
-  .cat-op-btn.is-active { background: var(--color-bronce); color: var(--color-tinta); }
-  .cat-op-btn:active { transform: scale(.98); }
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('.mini[data-ref], .mini-acts a[data-ref]');
+    if (a) markSeen(a.dataset.ref);
+  });
 
-  .cat-selects { display: flex; flex-wrap: wrap; gap: clamp(10px, 1vw, 14px); }
-  .cat-field { display: flex; }
-  .cat-select {
-    appearance: none;
-    -webkit-appearance: none;
-    height: 50px;
-    padding: 0 40px 0 18px;
-    background-color: #fff;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%236B6E73' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 16px center;
-    border: 1px solid color-mix(in srgb, var(--color-tinta) 16%, transparent);
-    border-radius: 2px;
-    font-family: inherit;
-    font-weight: 500;
-    font-size: 12.5px;
-    letter-spacing: .05em;
-    color: var(--color-grafito);
-    cursor: pointer;
-    transition: border-color .3s ease, color .3s ease;
+  // Tarjeta inferior (móvil).
+  const sheet = $('#msheet');
+  function openSheet(p) {
+    sheet.href = slug(p);
+    sheet.innerHTML = `<span class="mini-media">${pictureHtml(p, '112px')}</span>` +
+      `<span class="mini-body"><span class="mini-zone">${esc(p.zona)}</span><span class="mini-price">${precioHtml(p)}</span><span class="mini-specs">${specs(p).join(' · ')}</span></span>`;
+    sheet.dataset.ref = p.ref;
+    sheet.removeAttribute('aria-hidden');
+    sheet.tabIndex = 0;
+    sheet.classList.add('is-on');
   }
-  .cat-select:hover { border-color: var(--color-bronce); color: var(--color-tinta); }
-  .cat-select:focus-visible { outline: 2px solid var(--color-bronce); outline-offset: 2px; }
+  function closeSheet() {
+    if (!sheet.classList.contains('is-on')) return;
+    sheet.classList.remove('is-on');
+    sheet.setAttribute('aria-hidden', 'true');
+    sheet.tabIndex = -1;
+    select(null);
+  }
+  sheet.addEventListener('click', () => markSeen(sheet.dataset.ref));
 
-  /* ---- Subbarra: resultados + orden ---- */
-  .cat-subbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    margin: clamp(20px, 2.4vw, 30px) 0 clamp(22px, 2.6vw, 34px);
-  }
-  .cat-count {
-    margin: 0;
-    font-weight: 600;
-    font-size: 15px;
-    letter-spacing: .12em;
-    text-transform: uppercase;
-    color: var(--color-humo);
-  }
-  .cat-sort { display: flex; align-items: center; gap: 10px; }
-  .cat-sort-lbl {
-    font-weight: 600;
-    font-size: 11px;
-    letter-spacing: .2em;
-    text-transform: uppercase;
-    color: var(--color-humo);
-  }
-  .cat-select--bare {
-    height: auto;
-    padding: 4px 22px 4px 0;
-    background-color: transparent;
-    background-position: right 2px center;
-    border: 0;
-    font-weight: 600;
-    font-size: 12px;
-    letter-spacing: .12em;
-    text-transform: uppercase;
-    color: var(--color-tinta);
-  }
-  .cat-select--bare:hover { color: var(--color-bronce); }
+  // Controles del mapa.
 
-  /* ---- Split: rejilla + mapa ---- */
-  .cat-split {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: clamp(26px, 3vw, 48px);
-    align-items: start;
+  // Mapa a pantalla completa en móvil/tableta. Atrás del teléfono lo cierra.
+  const body = document.body, mtoggle = $('#mtoggle'), mtoggleT = $('#mtoggle-t');
+  function openMap() {
+    ensureMap();
+    body.classList.add('map-open');
+    mtoggleT.textContent = 'Ver lista';
+    history.pushState({ ggmap: 1 }, '');
+    requestAnimationFrame(() => { map.invalidateSize(); });
   }
-  .cat-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: clamp(20px, 2vw, 32px);
+  function closeMap(fromPop) {
+    if (!body.classList.contains('map-open')) return;
+    if (!fromPop && history.state && history.state.ggmap) { history.back(); return; }
+    body.classList.remove('map-open');
+    mtoggleT.textContent = 'Ver mapa';
+    closeSheet();
   }
-  @media (min-width: 560px) {
-    .cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (min-width: 920px) and (max-width: 1079px) {
-    .cat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
+  mtoggle.addEventListener('click', () => (body.classList.contains('map-open') ? closeMap() : openMap()));
+  addEventListener('popstate', () => closeMap(true));
+  wide.addEventListener('change', () => {
+    if (wide.matches) { closeMap(true); ensureMap(); setTimeout(() => map && map.invalidateSize(), 60); }
+  });
 
-  .cat-empty {
-    margin: clamp(24px, 4vw, 48px) 0 0;
-    padding: clamp(20px, 3vw, 32px);
-    text-align: center;
-    font-size: .95rem;
-    line-height: 1.6;
-    color: var(--color-humo);
-    border: 1px dashed color-mix(in srgb, var(--color-tinta) 18%, transparent);
-    border-radius: 2px;
+  // ---------------------------------------------------------------- Pintado de resultados
+  const sum = $('#sum'), chips = $('#chips'), empty = $('#empty');
+  const X = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
+  const optText = (sel, v) => Array.from(sel.options).find((o) => o.value === String(v))?.textContent || v;
+
+  function activeFilters() {
+    const f = [];
+    if (state.q) f.push(['q', `«${state.q}»`]);
+    if (state.tipo) f.push(['tipo', optText(fTipo, state.tipo)]);
+    if (state.hab) f.push(['hab', `${state.hab}+ habitaciones`]);
+    if (state.precio) f.push(['precio', optText(fPrecio, state.precio)]);
+    return f;
+  }
+  function clearFilter(k) {
+    if (k === 'q') { state.q = ''; q.value = ''; qClear.hidden = true; }
+    if (k === 'tipo') { state.tipo = ''; fTipo.value = ''; }
+    if (k === 'hab') { state.hab = 0; fHab.value = ''; }
+    if (k === 'precio') { state.precio = ''; fPrecio.value = ''; }
+    if (k === 'bounds') { state.bounds = null; }
+  }
+  chips.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-clear]');
+    if (!b) return;
+    const k = b.dataset.clear;
+    if (k === 'all') ['q', 'tipo', 'hab', 'precio', 'bounds'].forEach(clearFilter);
+    else clearFilter(k);
+    render();
+  });
+  empty.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-clear]');
+    if (b) { clearFilter(b.dataset.clear); render(); }
+  });
+  sum.addEventListener('click', (e) => {
+    if (e.target.closest('[data-allmap]')) { state.bounds = null; render(); }
+  });
+
+  function waLink() {
+    const t = state.tipo ? TIPO_SING[state.tipo].toLowerCase() : 'un inmueble';
+    let msg = `Hola, busco ${t} en ${state.op === 'venta' ? 'venta' : 'alquiler'} en ${state.q || 'Caracas'}`;
+    if (state.hab) msg += `, de ${state.hab} habitaciones o más`;
+    if (state.precio) msg += `, ${optText(fPrecio, state.precio).toLowerCase()}`;
+    return `${WA}?text=${encodeURIComponent(msg + '.')}`;
   }
 
-  /* Mapa: arriba de la rejilla en móvil; sticky a la derecha en desktop. */
-  .cat-mapwrap {
-    position: relative;
-    height: clamp(320px, 46vh, 440px);
-    order: -1;
-  }
-  .cat-map-inner {
-    position: relative;
-    height: 100%;
-    width: 100%;
-    border: 1px solid color-mix(in srgb, var(--color-tinta) 10%, transparent);
-    border-radius: 2px;
-    overflow: hidden;
-    background: #E9E6DF;
-  }
-  #gg-map { position: absolute; inset: 0; }
+  function render(opts = {}) {
+    const base = DATA.filter((p) => matches(p));
+    const shown = base.filter((p) => inBounds(p));
+    const cmp = {
+      'destacadas': (a, b) => a.i - b.i,
+      'precio-asc': (a, b) => (a.precio ?? Infinity) - (b.precio ?? Infinity),
+      'precio-desc': (a, b) => (b.precio ?? -1) - (a.precio ?? -1),
+      'area-desc': (a, b) => (b.area || 0) - (a.area || 0),
+    }[state.orden];
+    shown.sort(cmp);
+    const vis = new Set(shown.map((p) => p.ref));
+    DATA.forEach((p) => { cards[p.ref].hidden = !vis.has(p.ref); });
+    shown.forEach((p) => grid.appendChild(cards[p.ref]));
+    paintSeen();
 
-  /* Botón de pantalla completa (esquina sup. izq. del mapa). */
-  .cat-map-expand {
-    position: absolute;
-    top: 12px;
-    left: 12px;
-    z-index: 600;
-    width: 36px;
-    height: 36px;
-    display: grid;
-    place-items: center;
-    background: #fff;
-    border: 0;
-    border-radius: 2px;
-    cursor: pointer;
-    color: #14101C;
-    box-shadow: 0 8px 24px -14px rgba(20, 16, 28, .5);
-    transition: color .2s ease, transform .2s ease;
-  }
-  .cat-map-expand:hover { color: #B98F55; }
-  .cat-map-expand:focus-visible { outline: 2px solid #B98F55; outline-offset: 2px; }
-  .cat-map-ico-close { display: none; }
-  .cat-mapwrap.is-fs .cat-map-ico-open { display: none; }
-  .cat-mapwrap.is-fs .cat-map-ico-close { display: block; }
+    // Resumen: cuántos, de qué y entre qué precios.
+    const n = shown.length;
+    const opTxt = state.op === 'venta' ? 'en venta' : 'en alquiler';
+    if (!n) sum.innerHTML = '';
+    else {
+      // Solo el número (pedido del cliente). Si el mapa está filtrando, el enlace para volver a todo.
+      let txt = `<b>${plural(n, 'inmueble', 'inmuebles')}</b>`;
+      if (state.bounds) txt += ` <span class="sum-sep" aria-hidden="true">·</span> <button type="button" class="linkbtn" data-allmap>Ver toda Caracas</button>`;
+      sum.innerHTML = txt;
+    }
 
-  /* Modo pantalla completa: el mapa ocupa todo el viewport. */
-  .cat-mapwrap.is-fs {
-    position: fixed !important;
-    inset: 0 !important;
-    top: 0 !important;
-    height: 100dvh !important;
-    width: 100vw !important;
-    margin: 0;
-    z-index: 1300;
-  }
-  .cat-mapwrap.is-fs .cat-map-inner { border-radius: 0; border: 0; }
+    const f = activeFilters();
+    chips.innerHTML = f.map(([k, t]) => `<button type="button" class="chip" data-clear="${k}" aria-label="Quitar filtro ${esc(t)}">${esc(t)}${X}</button>`).join('') +
+      (f.length > 1 ? '<button type="button" class="linkbtn" data-clear="all">Quitar todos</button>' : '');
 
-  @media (min-width: 1080px) {
-    .cat-split { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
-    .cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    /* Mapa fijo (patrón "listado + mapa"): ocupa toda la altura del viewport bajo el
-       navbar y se queda estático (sticky). Solo scrollea la columna de propiedades a la
-       izquierda; con lista larga el mapa se mantiene anclado casi todo el recorrido.
-       `align-self:start` evita que la celda lo estire y anule el pin. */
-    .cat-mapwrap {
-      order: 0;
-      align-self: start;
-      position: sticky;
-      top: 88px;                       /* justo bajo el navbar sólido sticky */
-      height: calc(100dvh - 108px);    /* alto del viewport menos navbar + respiro */
+    // Estado vacío: qué filtro quitar y cuántos verías.
+    empty.hidden = n > 0;
+    if (!n) {
+      const tries = [];
+      if (state.bounds) tries.push(['bounds', 'Ver toda Caracas', base.length]);
+      ['q', 'tipo', 'hab', 'precio'].forEach((k) => {
+        const lbl = f.find((x) => x[0] === k);
+        if (lbl) tries.push([k, `Quitar «${lbl[1].replace(/[«»]/g, '')}»`, DATA.filter((p) => matches(p, k) && inBounds(p)).length]);
+      });
+      const sug = tries.filter((t) => t[2] > 0).sort((a, b) => b[2] - a[2]).slice(0, 3);
+      empty.innerHTML = `<p class="empty-t">Ningún inmueble ${opTxt} coincide con esta búsqueda.</p>` +
+        (sug.length ? `<div class="empty-sug">${sug.map(([k, t, c]) => `<button type="button" class="chip" data-clear="${k}">${esc(t)} <small>· verías ${c}</small></button>`).join('')}</div>` : '') +
+        `<p class="empty-wa">¿Buscas algo concreto? Escríbenos por <a href="${waLink()}" target="_blank" rel="noopener">WhatsApp</a> con lo que necesitas y lo buscamos contigo.</p>`;
+    }
+
+    syncSelects();
+    writeURL();
+    if (!opts.fromMap && !opts.keepMap) {
+      if (map) map.closePopup();
+      drawPins();
+      if (!state.bounds) fitTo(base);
+    } else if (opts.keepMap && map) {
+      drawPins();
     }
   }
 
-  @media (max-width: 559px) {
-    .cat-filtros { gap: 10px; }
-    .cat-op, .cat-search { flex: 1 1 100%; }
-    .cat-selects { width: 100%; }
-    .cat-field { flex: 1 1 calc(50% - 7px); }
-    .cat-select { width: 100%; }
+  // ---------------------------------------------------------------- «Ver mapa» se retira junto al footer
+  const main = $('main.gg-main');
+  let tick = false;
+  function bottomUI() {
+    tick = false;
+    const near = main.getBoundingClientRect().bottom <= innerHeight - 120;
+    mtoggle.classList.toggle('is-hidden', near && !body.classList.contains('map-open'));
   }
-</style>
+  addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(bottomUI); } }, { passive: true });
+  addEventListener('resize', bottomUI, { passive: true });
 
-<!-- Estilos globales para Leaflet (se generan en el DOM dinámicamente → no pueden ir en
-     el <style> con scope de Astro). Tiles a color (leve pulido) + controles sobrios. -->
+  // ---------------------------------------------------------------- Inicio
+  render({ keepMap: true });
+  if (wide.matches) ensureMap();
+  bottomUI();
+})();
+  </script>
+</Base>
+
+<!-- Estilos globales con el prefijo .cat-page: parte del marcado lo crea el script (pines,
+     ventana del mapa, desplegables, sugerencias, fichas), y el scope de Astro no le llegaría. -->
 <style is:global>
-  .leaflet-container { font-family: 'Montserrat Variable', 'Montserrat', sans-serif; background: #E9E6DF; }
-  /* Mapa a color (OpenStreetMap estándar): realce suave para que los verdes de parques y
-     del Ávila ganen presencia y aporten contraste, sin recargar las vías. */
-  .leaflet-tile-pane { filter: saturate(1.12) contrast(.99) brightness(1.02); }
-  .gg-pin { background: transparent !important; border: 0 !important; }
-  .leaflet-control-zoom a {
-    color: #14101C !important;
-    border-color: rgba(20,16,28,.10) !important;
-    background: #fff !important;
-    font-weight: 400 !important;
+.cat-page {
+    background: #FFFFFF;
+    font-family: var(--sans);
+    line-height: 1.6;
+    color: var(--ink);
+    -webkit-tap-highlight-color: transparent;
+    --ink: #14101C;
+    --ink-2: #3A3540;
+    --humo: #6B6E73;
+    --line: rgba(20, 16, 28, .14);
+    --line-2: rgba(20, 16, 28, .08);
+    --gold: #C9A46A;
+    --gold-hi: #DDB56C;
+    --avila: #2E4034;
+    --paper: #F6F3EC;
+    --lino: #E8E4DB;
+    --plate: #0B0A11;
+    --ph: #F1EEE8;
+    --ease-out: cubic-bezier(.23, 1, .32, 1);
+    --ease-ed: cubic-bezier(.2, 0, 0, 1);
+    --serif: 'Playfair Display Variable', 'Playfair Display', Georgia, serif;
+    --sans: 'Montserrat Variable', 'Montserrat', system-ui, sans-serif;
+    /* Gutters de la nav (a ellos alinean el footer y aquí la cabecera y los filtros). */
+    --gut-l: clamp(16px, 3vw, 32px);
+    --gut-r: clamp(20px, 5vw, 54px);
+    /* Alto de la nav: relleno vertical + lo más alto entre logo (34) y enlaces (32). */
+    --nav-h: calc(2 * clamp(12px, 1.1vw, 16px) + max(clamp(28px, 3vw, 34px), 32px));
   }
-  .leaflet-bar { box-shadow: 0 8px 24px -14px rgba(20,16,28,.5) !important; border: 0 !important; }
-  .leaflet-control-attribution { font-size: 10px; background: rgba(255,255,255,.7) !important; }
-
-  /* ---- Pines: marcador tipo gota (tinta + núcleo dorado), minimalista y legible sobre
-     el mapa a color. La punta apunta a la coordenada → el wrapper la ancla (translate).
-     Estado activo (hover de tarjeta/pin o popup abierto): invierte a dorado y crece. ---- */
-  .gg-pin-inner { transform: translate(-50%, -100%); }
-  .gg-pin-dot {
-    position: relative;
-    display: block;
-    width: 24px;
-    height: 24px;
-    background: #14101C;
-    border: 2px solid #FCFBF8;
-    border-radius: 50% 50% 50% 0;
-    transform: rotate(-45deg);
-    box-shadow: 0 6px 16px -4px rgba(16, 14, 23, .55);
-    transition: transform .16s cubic-bezier(.23, 1, .32, 1), background .16s ease, box-shadow .16s ease;
+@media (max-width: 880px) {
+  .cat-page { --nav-h: calc(2 * clamp(12px, 1.1vw, 16px) + 44px); }
+}
+/* ---- Cabecera: título que dice qué hay (venta / alquiler) + interruptor de operación ---- */
+.cat-page .head {
+    display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 22px 40px;
+    padding: calc(var(--nav-h) + clamp(34px, 4.6vw, 70px)) var(--gut-r) 0 var(--gut-l);
   }
-  /* Núcleo dorado, centrado (la rotación de la gota es alrededor del centro). */
-  .gg-pin-dot::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #C9A46A;
-    transform: translate(-50%, -50%);
-  }
-  .gg-pin-inner.is-active { z-index: 1000; }
-  .gg-pin-inner.is-active .gg-pin-dot {
-    transform: rotate(-45deg) scale(1.18);
-    background: #C9A46A;
-    box-shadow: 0 12px 26px -6px rgba(16, 14, 23, .7);
-  }
-  .gg-pin-inner.is-active .gg-pin-dot::after { background: #14101C; }
-  /* Movimiento reducido: conserva el cambio de color, quita el crecimiento. */
-  @media (prefers-reduced-motion: reduce) {
-    .gg-pin-dot { transition: background .16s ease, box-shadow .16s ease; }
-    .gg-pin-inner.is-active .gg-pin-dot { transform: rotate(-45deg); }
-  }
-
-  /* ---- Popup del pin (mini-tarjeta: miniatura + nombre + precio + acciones) ---- */
-  .gg-pop-wrap .leaflet-popup-content-wrapper {
-    padding: 0;
-    overflow: hidden;
-    border-radius: 4px;
-    box-shadow: 0 20px 44px -18px rgba(16, 14, 23, .55);
-  }
-  .gg-pop-wrap .leaflet-popup-content { margin: 0; width: 214px !important; }
-  .gg-pop-wrap .leaflet-popup-tip { box-shadow: 0 20px 44px -18px rgba(16, 14, 23, .55); }
-  .gg-pop { display: block; text-decoration: none; color: #14101C; }
-  .gg-pop-media {
-    display: block;
-    height: 116px;
-    background-size: cover;
-    background-position: center;
-  }
-  .gg-pop-body { display: block; padding: 10px 13px 12px; }
-  .gg-pop-name {
-    display: block;
-    font-family: 'Montserrat Variable', 'Montserrat', sans-serif;
-    font-weight: 600;
-    font-size: 13px;
-    line-height: 1.28;
-    color: #14101C;
-  }
-  .gg-pop-price {
-    display: block;
-    margin-top: 3px;
-    font-family: 'Montserrat Variable', 'Montserrat', sans-serif;
-    font-size: 12.5px;
-    color: #6B6E73;
-  }
-  .gg-pop-cta {
-    display: inline-block;
-    margin-top: 9px;
-    font-family: 'Montserrat Variable', 'Montserrat', sans-serif;
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: .1em;
-    text-transform: uppercase;
-    color: #B98F55;
-  }
-  .gg-pop-dir {
-    display: block;
-    padding: 10px 13px;
-    border-top: 1px solid rgba(20, 16, 28, .08);
-    font-family: 'Montserrat Variable', 'Montserrat', sans-serif;
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: .1em;
-    text-transform: uppercase;
-    text-align: center;
-    text-decoration: none;
-    color: #14101C;
-    transition: background .2s ease, color .2s ease;
-  }
-  .gg-pop-dir:hover { background: #F3F0E9; color: #B98F55; }
-
-  /* ---- Tarjeta resaltada desde el mapa (hover de pin / popup abierto) ---- */
-  .cc-card.is-map-active .cc-media {
-    box-shadow: 0 0 0 2px #C9A46A, 0 18px 40px -22px rgba(20, 16, 28, .5);
-  }
-  body.cat-map-lock { overflow: hidden; }
-
-  /* ---- Dropdown propio (creado por JS → estilos globales, no scoped) ----
-     Botón cerrado idéntico al chip/orden anterior; menú alineado, con entrada suave
-     (scale+fade desde arriba, ease-out) y salida más corta. Fuente = Montserrat. */
-  .gg-dd { position: relative; display: inline-flex; font-family: 'Montserrat Variable', 'Montserrat', system-ui, sans-serif; }
-  .gg-dd-native {
-    position: absolute !important;
-    width: 1px; height: 1px;
-    margin: -1px; padding: 0; border: 0;
-    opacity: 0; pointer-events: none;
-    clip: rect(0 0 0 0); clip-path: inset(50%);
-    overflow: hidden;
-  }
-  .gg-dd-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    height: 50px;
-    padding: 0 16px;
-    background: #fff;
-    border: 1px solid color-mix(in srgb, #14101C 16%, transparent);
-    border-radius: 2px;
-    font-family: inherit;
-    font-weight: 500;
-    font-size: 12.5px;
-    letter-spacing: .05em;
-    color: #3A3540;
-    cursor: pointer;
-    transition: border-color .3s ease, color .3s ease;
-  }
-  .gg-dd-btn:hover { border-color: #C9A46A; color: #14101C; }
-  .gg-dd-btn:focus-visible { outline: 2px solid #C9A46A; outline-offset: 2px; }
-  .gg-dd-chev { display: inline-flex; color: #9A948B; transition: transform .3s ease; }
-  .gg-dd-btn[aria-expanded="true"] .gg-dd-chev { transform: rotate(180deg); }
-
-  /* Variante "Ordenar" (sin caja, alineada a la derecha). */
-  .gg-dd-btn--bare {
-    height: auto;
-    padding: 4px 0;
-    gap: 9px;
-    background: transparent;
-    border: 0;
-    font-weight: 600;
-    font-size: 12px;
-    letter-spacing: .12em;
-    text-transform: uppercase;
-    color: #14101C;
-  }
-  .gg-dd-btn--bare:hover { color: #C9A46A; }
-  .gg-dd-btn--bare .gg-dd-chev { color: #C9A46A; }
-
-  /* Menú desplegable */
-  .gg-dd-menu {
-    position: absolute;
-    top: calc(100% + 8px);
-    left: 0;
-    z-index: 60;
-    min-width: 100%;
+.cat-page .h1 {
     margin: 0;
-    padding: 6px;
-    list-style: none;
-    background: #fff;
-    border: 1px solid color-mix(in srgb, #14101C 12%, transparent);
-    border-radius: 2px;
-    box-shadow: 0 18px 44px -22px rgba(20, 16, 28, .45);
-    transform-origin: top;
-    transform: scale(.97) translateY(-4px);
-    opacity: 0;
-    transition: transform .18s cubic-bezier(.23, 1, .32, 1), opacity .16s ease;
+    font: 300 clamp(2rem, 1.15rem + 3.2vw, 3.5rem)/1 var(--serif);
+    letter-spacing: .01em;
+    text-transform: uppercase;
+    color: var(--ink);
   }
-  .gg-dd--end .gg-dd-menu { left: auto; right: 0; }
-  .gg-dd-menu.is-open { transform: none; opacity: 1; }
-  .gg-dd-menu[hidden] { display: none; }
-
-  .gg-dd-opt {
-    padding: 10px 12px;
-    border-radius: 2px;
-    font-size: 12.5px;
-    letter-spacing: .02em;
-    line-height: 1.2;
-    color: #3A3540;
-    white-space: nowrap;
+.cat-page .h1-op { display: inline-block; }
+/* Interruptor Comprar / Alquilar: una pastilla dorada (tinta encima, 8:1) que se desliza (retargetable). */
+.cat-page .seg {
+    position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+    padding: 3px; background: #fff; border: 1px solid var(--line); border-radius: 2px;
+  }
+.cat-page .seg-thumb {
+    position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px);
+    background: var(--gold); border-radius: 1px;
+    transition: transform .34s var(--ease-out);
+  }
+.cat-page .seg[data-op="alquiler"] .seg-thumb { transform: translateX(100%); }
+.cat-page .seg-btn {
+    position: relative; z-index: 1; height: 42px; padding: 0 clamp(18px, 2vw, 28px);
+    background: none; border: 0; cursor: pointer;
+    font-weight: 600; font-size: 11.5px; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--humo); transition: color .25s ease;
+  }
+.cat-page .seg-btn[aria-pressed="true"] { color: var(--ink); }
+/* tinta sobre dorado: 8:1 */
+@media (hover: hover) and (pointer: fine) {
+  .cat-page .seg-btn[aria-pressed="false"]:hover { color: var(--ink); }
+}
+/* ---- Barra de filtros ---- */
+.cat-page .bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    margin: clamp(22px, 2.6vw, 36px) var(--gut-r) 0 var(--gut-l);
+  }
+.cat-page .search { position: relative; flex: 1 1 320px; min-width: 0; }
+.cat-page .search-box {
+    display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 6px 0 16px;
+    background: #fff; border: 1px solid var(--line); border-radius: 2px;
+    transition: border-color .2s ease, box-shadow .2s ease;
+  }
+.cat-page .search-box:focus-within { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(201, 164, 106, .22); }
+.cat-page .search-ico { display: inline-flex; color: var(--humo); flex: 0 0 auto; }
+.cat-page .search input {
+    flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent;
+    font: 400 14px var(--sans); letter-spacing: .01em; color: var(--ink);
+  }
+.cat-page .search input::placeholder { color: #8C8A8E; }
+.cat-page .search input::-webkit-search-cancel-button { display: none; }
+.cat-page .search-clear {
+    width: 36px; height: 36px; display: grid; place-items: center; flex: 0 0 auto;
+    background: none; border: 0; border-radius: 2px; color: var(--humo); cursor: pointer;
+  }
+.cat-page .search-clear[hidden] { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .cat-page .search-clear:hover { color: var(--ink); background: var(--ph); }
+}
+.cat-page .sugg {
+    position: absolute; top: calc(100% + 6px); left: 0; right: 0; max-width: 520px; z-index: 30;
+    margin: 0; padding: 6px; list-style: none; background: #fff;
+    border: 1px solid var(--line); border-radius: 2px; box-shadow: 0 18px 44px -22px rgba(20, 16, 28, .45);
+    transform-origin: top; transition: transform .16s var(--ease-out), opacity .14s ease;
+  }
+.cat-page .sugg[hidden] { display: none; }
+.cat-page .sugg.is-entering { opacity: 0; transform: translateY(-4px); }
+.cat-page .sugg-head { padding: 8px 10px 6px; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--humo); }
+.cat-page .sugg-opt {
+    display: flex; justify-content: space-between; gap: 16px; padding: 10px 10px; border-radius: 2px;
+    font-size: 14px; color: var(--ink-2); cursor: pointer;
+  }
+.cat-page .sugg-opt small { font-size: 12.5px; color: var(--humo); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cat-page .sugg-opt.is-hi { background: rgba(201, 164, 106, .16); color: var(--ink); }
+.cat-page .sugg-opt mark { background: none; color: var(--ink); font-weight: 600; }
+.cat-page .flt { display: flex; gap: 10px; }
+.cat-page .flt-field { position: relative; display: flex; }
+/* Selector nativo (táctil) con aspecto de ficha. En escritorio lo sustituye .dd. */
+.cat-page .sel {
+    appearance: none; -webkit-appearance: none;
+    height: 48px; padding: 0 38px 0 16px; min-width: 0;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%236B6E73' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 15px center;
+    border: 1px solid var(--line); border-radius: 2px;
+    font: 500 13px var(--sans); letter-spacing: .02em; color: var(--ink-2); cursor: pointer;
+  }
+.cat-page .sel.is-set { border-color: var(--ink); color: var(--ink); font-weight: 600; }
+/* Desplegable propio (puntero fino). El <select> sigue debajo como fuente de verdad. */
+.cat-page .dd { position: relative; display: inline-flex; }
+.cat-page .dd-native { position: absolute !important; width: 1px; height: 1px; opacity: 0; pointer-events: none; clip-path: inset(50%); }
+.cat-page .dd-btn {
+    display: inline-flex; align-items: center; justify-content: space-between; gap: 12px;
+    height: 48px; padding: 0 15px 0 16px; background: #fff;
+    border: 1px solid var(--line); border-radius: 2px; cursor: pointer;
+    font: 500 13px var(--sans); letter-spacing: .02em; color: var(--ink-2); white-space: nowrap;
+    transition: border-color .2s ease, color .2s ease;
+  }
+.cat-page .dd-btn.is-set { border-color: var(--ink); color: var(--ink); font-weight: 600; }
+@media (hover: hover) and (pointer: fine) {
+  .cat-page .dd-btn:hover { border-color: var(--ink); color: var(--ink); }
+}
+.cat-page .dd-chev { display: inline-flex; color: var(--humo); transition: transform .25s var(--ease-out); }
+.cat-page .dd-btn[aria-expanded="true"] .dd-chev { transform: rotate(180deg); }
+.cat-page .dd-btn--bare { height: 36px; padding: 0 2px; border: 0; background: none; gap: 8px; font-weight: 600; color: var(--ink); }
+.cat-page .sort { display: inline-flex; align-items: center; gap: 8px; }
+.cat-page .sort-lbl { font-size: 13px; color: var(--humo); }
+.cat-page .sel--bare { field-sizing: content; height: 36px; padding: 0 22px 0 0; border: 0; background-color: transparent; background-position: right 2px center; font-weight: 600; color: var(--ink); }
+.cat-page .dd-menu {
+    position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; min-width: 100%;
+    margin: 0; padding: 6px; list-style: none; background: #fff;
+    border: 1px solid var(--line); border-radius: 2px; box-shadow: 0 18px 44px -22px rgba(20, 16, 28, .45);
+    transform-origin: top left; transform: translateY(-4px) scale(.98); opacity: 0;
+    transition: transform .18s var(--ease-out), opacity .14s ease;
+  }
+.cat-page .dd--end .dd-menu { left: auto; right: 0; transform-origin: top right; }
+.cat-page .dd-menu.is-open { transform: none; opacity: 1; }
+.cat-page .dd-menu[hidden] { display: none; }
+.cat-page .dd-opt { padding: 10px 12px; border-radius: 2px; font-size: 13px; color: var(--ink-2); white-space: nowrap; cursor: pointer; }
+.cat-page .dd-opt.is-hi { background: rgba(201, 164, 106, .16); color: var(--ink); }
+.cat-page .dd-opt[aria-selected="true"] { color: var(--ink); font-weight: 600; }
+/* ---- Lista + mapa ---- */
+.cat-page .split { display: grid; grid-template-columns: minmax(0, 1fr); }
+.cat-page .list { padding: clamp(26px, 2.8vw, 40px) var(--gut-r) clamp(70px, 8vw, 120px) var(--gut-l); min-width: 0; }
+.cat-page .tb { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-bottom: clamp(22px, 2.4vw, 32px); }
+.cat-page .sum { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.cat-page .sum b { font-weight: 600; color: var(--ink); }
+.cat-page .sum-sep { margin: 0 .35em; color: #B6B1A9; }
+.cat-page .linkbtn {
+    padding: 0; background: none; border: 0; cursor: pointer;
+    font: 600 13px var(--sans); color: var(--ink);
+    text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 1px; text-underline-offset: 4px;
+  }
+@media (hover: hover) and (pointer: fine) {
+  .cat-page .linkbtn:hover { text-decoration-thickness: 2px; }
+}
+.cat-page .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+.cat-page .chips:empty { display: none; }
+.cat-page .chip {
+    display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 9px 0 12px;
+    background: #fff; border: 1px solid var(--line); border-radius: 2px; cursor: pointer;
+    font: 500 12.5px var(--sans); color: var(--ink);
+    transition: border-color .2s ease, transform .16s var(--ease-out);
+  }
+.cat-page .chip svg { color: var(--humo); }
+.cat-page .chip:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) {
+  .cat-page .chip:hover { border-color: var(--ink); }
+  .cat-page .chip:hover svg { color: var(--ink); }
+}
+.cat-page .chips .linkbtn { margin-left: 4px; font-size: 12.5px; }
+.cat-page .grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(36px, 3.4vw, 52px) clamp(18px, 1.8vw, 28px); align-items: start; }
+@media (min-width: 640px) {
+  .cat-page .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* ---- Tarjeta ---- */
+.cat-page .card { display: block; color: inherit; text-decoration: none; border-radius: 2px; outline-offset: 6px; }
+.cat-page .card[hidden] { display: none; }
+.cat-page .card-media { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: var(--ph); }
+.cat-page .card-media img {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;
+    transition: transform .8s var(--ease-ed);
+  }
+/* Filete dorado: la tarjeta cuyo pin señalas en el mapa. */
+.cat-page .card-media::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--gold);
+    transform: scaleX(0); transform-origin: left; transition: transform .32s var(--ease-out);
+  }
+.cat-page .card.is-linked .card-media::after { transform: scaleX(1); }
+@media (hover: hover) and (pointer: fine) {
+  .cat-page .card:hover .card-media img { transform: scale(1.03); }
+}
+.cat-page .card-ph {
+    position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px;
+    font-size: 10.5px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: #8E8983;
+  }
+.cat-page .card-ph::before { content: ""; width: 28px; height: 1px; background: var(--gold); }
+.cat-page .card-body { padding-top: 15px; }
+.cat-page .card-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 18px; }
+.cat-page .card-zone { margin: 0; font: 400 clamp(1.22rem, 1rem + .55vw, 1.5rem)/1.18 var(--serif); color: var(--ink); text-wrap: balance; }
+.cat-page .card-price { margin: 0; font-weight: 500; font-size: 15px; line-height: 1.3; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cat-page .card-price small { font-size: 12px; font-weight: 400; color: var(--humo); }
+.cat-page .card-sub { margin: 5px 0 0; font-size: 13px; line-height: 1.4; color: var(--humo); }
+.cat-page .card-seen { color: var(--humo); }
+.cat-page .card-specs {
+    margin: 13px 0 0; padding-top: 11px; border-top: 1px solid var(--line-2);
+    font-size: 13.5px; line-height: 1.45; color: var(--ink-2); font-variant-numeric: tabular-nums;
+  }
+.cat-page .card-specs span + span::before,
+.cat-page .card-extra span + span::before { content: "·"; margin: 0 .55em; color: #B6B1A9; }
+.cat-page .card-extra { margin: 6px 0 0; font-size: 12.5px; font-weight: 500; line-height: 1.4; color: var(--avila); }
+/* ---- Estado vacío ---- */
+.cat-page .empty { max-width: 560px; padding: clamp(8px, 2vw, 24px) 0; }
+.cat-page .empty[hidden] { display: none; }
+.cat-page .empty-t { margin: 0; font: 400 clamp(1.4rem, 1.1rem + 1vw, 1.9rem)/1.2 var(--serif); color: var(--ink); }
+.cat-page .empty-sug { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 0; }
+.cat-page .empty-sug .chip { height: 40px; }
+.cat-page .empty-sug .chip small { color: var(--humo); font-weight: 400; }
+.cat-page .empty-wa { margin: 22px 0 0; font-size: 14px; line-height: 1.6; color: var(--ink-2); }
+.cat-page .empty-wa a { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 4px; }
+/* ---- Mapa ---- */
+.cat-page .mapcol { position: relative; }
+.cat-page #map { position: absolute; inset: 0; background: #E9E6DF; }
+/* Plano a color (OpenStreetMap), con un leve realce para que el verde del Ávila y los parques
+     den contraste. */
+.cat-page #map .leaflet-tile-pane { filter: saturate(1.08); }
+.cat-page .leaflet-container { font-family: var(--sans); }
+.cat-page .leaflet-control-attribution { font-size: 10px; background: rgba(255, 255, 255, .72) !important; }
+/* Pines: etiqueta de precio con su punta. */
+.cat-page .gp { background: none; border: 0; }
+.cat-page .gp-tag {
+    position: absolute; left: 0; top: 0;
+    transform: translate(-50%, calc(-100% - 7px));
+    display: block; padding: 6px 9px 5px;
+    background: #fff; color: var(--ink);
+    border: 1px solid rgba(20, 16, 28, .16); border-radius: 2px;
+    font: 600 12px/1 var(--sans); letter-spacing: .01em; white-space: nowrap; font-variant-numeric: tabular-nums;
+    box-shadow: 0 4px 12px -4px rgba(20, 16, 28, .38);
     cursor: pointer;
-    transition: background .15s ease, color .15s ease;
+    transition: background-color .16s ease, color .16s ease, border-color .16s ease, transform .2s var(--ease-out);
   }
-  .gg-dd-opt.is-hi,
-  .gg-dd-opt:hover { background: color-mix(in srgb, #C9A46A 15%, transparent); color: #14101C; }
-  .gg-dd-opt[aria-selected="true"] { color: #14101C; font-weight: 600; }
-
-  /* Móvil: los filtros (dentro de .cat-field) ocupan el ancho completo del chip. */
-  @media (max-width: 559px) {
-    .cat-field .gg-dd,
-    .cat-field .gg-dd-btn { width: 100%; }
+.cat-page .gp-tag::after {
+    content: ""; position: absolute; left: 50%; top: 100%; width: 8px; height: 8px;
+    background: inherit; border-right: inherit; border-bottom: inherit;
+    transform: translate(-50%, -4px) rotate(45deg);
   }
-  @media (prefers-reduced-motion: reduce) {
-    .gg-dd-menu { transition: opacity .12s ease; transform: none; }
+.cat-page .gp-tag.is-seen { color: var(--humo); }
+.cat-page .gp.is-active .gp-tag { background: var(--ink); color: var(--paper); border-color: var(--ink); transform: translate(-50%, calc(-100% - 9px)); }
+.cat-page .gp.is-sel .gp-tag { background: var(--gold); color: var(--ink); border-color: var(--gold); transform: translate(-50%, calc(-100% - 9px)); }
+/* Etiqueta debajo de su punto (cuando arriba pisaría a otra): la punta mira hacia arriba. */
+.cat-page .gp.is-below .gp-tag { transform: translate(-50%, 7px); }
+.cat-page .gp.is-below .gp-tag::after { top: auto; bottom: 100%; border: 0; border-left: inherit; border-top: inherit; transform: translate(-50%, 4px) rotate(45deg); }
+.cat-page .gp.is-below.is-active .gp-tag,
+.cat-page .gp.is-below.is-sel .gp-tag { transform: translate(-50%, 9px); }
+/* A un lado del punto (si arriba y abajo pisaría a otras): la punta mira al punto. */
+.cat-page .gp.is-right .gp-tag,
+.cat-page .gp.is-right.is-active .gp-tag,
+.cat-page .gp.is-right.is-sel .gp-tag { transform: translate(9px, -50%); }
+.cat-page .gp.is-left .gp-tag,
+.cat-page .gp.is-left.is-active .gp-tag,
+.cat-page .gp.is-left.is-sel .gp-tag { transform: translate(calc(-100% - 9px), -50%); }
+.cat-page .gp.is-right .gp-tag::after { left: 0; top: 50%; border: 0; border-left: inherit; border-bottom: inherit; transform: translate(-50%, -50%) rotate(45deg); }
+.cat-page .gp.is-left .gp-tag::after { left: 100%; top: 50%; border: 0; border-right: inherit; border-top: inherit; transform: translate(-50%, -50%) rotate(45deg); }
+.cat-page .gp:focus-visible { outline: none; }
+.cat-page .gp:focus-visible .gp-tag { outline: 2px solid var(--gold); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .cat-page .gp.is-in .gp-tag { animation: cat-pin-in .5s var(--ease-out) backwards; animation-delay: var(--d, 0s); }
+}
+@keyframes cat-pin-in { from { opacity: 0; } }
+/* Ventana del pin (computador): mini tarjeta. */
+.cat-page .gpop .leaflet-popup-content-wrapper { padding: 0; overflow: hidden; border-radius: 2px; box-shadow: 0 22px 48px -18px rgba(20, 16, 28, .55); }
+.cat-page .gpop .leaflet-popup-content { margin: 0; width: 248px !important; line-height: 1.4; }
+.cat-page .gpop .leaflet-popup-tip { box-shadow: none; }
+.cat-page .mini,
+.cat-page .leaflet-container a.mini,
+.cat-page .leaflet-container .mini-acts a { display: block; color: var(--ink); text-decoration: none; }
+.cat-page .mini-media { position: relative; display: block; aspect-ratio: 16 / 10; background: var(--ph); overflow: hidden; }
+.cat-page .mini-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cat-page .mini-media .card-ph { font-size: 9.5px; gap: 10px; }
+.cat-page .mini-body { display: block; padding: 11px 14px 12px; }
+.cat-page .mini-zone { display: block; font: 400 17px/1.2 var(--serif); }
+.cat-page .mini-price { display: block; margin-top: 4px; font: 500 13.5px var(--sans); font-variant-numeric: tabular-nums; }
+.cat-page .mini-price small { font-size: 11.5px; color: var(--humo); font-weight: 400; }
+.cat-page .mini-specs { display: block; margin-top: 3px; font-size: 12px; color: var(--humo); font-variant-numeric: tabular-nums; }
+.cat-page .mini-acts { display: flex; border-top: 1px solid var(--line-2); }
+.cat-page .mini-acts a { flex: 1; padding: 10px 12px; text-align: center; font: 600 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); text-decoration: none; }
+.cat-page .mini-acts a + a { border-left: 1px solid var(--line-2); }
+@media (hover: hover) and (pointer: fine) {
+  .cat-page .mini-acts a:hover { background: #F8F6F1; }
+}
+/* Tarjeta inferior del mapa (móvil). */
+.cat-page .msheet {
+    position: absolute; left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 600;
+    display: grid; grid-template-columns: 112px minmax(0, 1fr); background: #fff; border-radius: 2px;
+    box-shadow: 0 20px 44px -18px rgba(20, 16, 28, .6); color: var(--ink); text-decoration: none; overflow: hidden;
+    transform: translateY(14px); opacity: 0; pointer-events: none;
+    transition: transform .26s var(--ease-out), opacity .18s ease;
   }
+.cat-page .msheet.is-on { transform: none; opacity: 1; pointer-events: auto; }
+.cat-page .msheet .mini-media { aspect-ratio: auto; height: 100%; min-height: 104px; }
+.cat-page .msheet .mini-body { align-self: center; }
+.cat-page .msheet .card-ph { padding: 0 10px; text-align: center; font-size: 9px; letter-spacing: .14em; line-height: 1.5; gap: 10px; }
+/* Botón flotante Ver mapa / Ver lista (pantallas sin vista dividida). */
+.cat-page .mtoggle {
+    position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 48;
+    display: none; align-items: center; gap: 10px; height: 48px; padding: 0 20px;
+    background: var(--ink); color: var(--paper); border: 0; border-radius: 2px; cursor: pointer;
+    font: 600 11.5px var(--sans); letter-spacing: .14em; text-transform: uppercase;
+    box-shadow: 0 14px 32px -12px rgba(11, 10, 17, .6);
+    transform: translateX(-50%);
+    transition: transform .18s var(--ease-out), opacity .3s ease, visibility .3s;
+  }
+.cat-page .mtoggle:active { transform: translateX(-50%) scale(.97); }
+.cat-page .mtoggle.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+.cat-page .mtoggle svg { color: var(--gold-hi); }
+@media (min-width: 1080px) {
+  .cat-page .split { grid-template-columns: minmax(0, 1fr) clamp(420px, 41vw, 800px); }
+  .cat-page .list { padding-right: clamp(26px, 2.6vw, 44px); }
+  /* El mapa: pegado al borde derecho y bajo la nav, a toda altura. Solo se desplaza la lista. */
+  .cat-page .mapcol {
+      position: sticky; top: var(--nav-h); align-self: start;
+      height: calc(100dvh - var(--nav-h));
+      margin-top: clamp(26px, 2.8vw, 40px);
+      border-left: 1px solid var(--line-2);
+    }
+  .cat-page .msheet { display: none; }
+}
+@media (max-width: 1079px) {
+  .cat-page .mapcol {
+      position: fixed; inset: var(--nav-h) 0 0 0; z-index: 45;
+      opacity: 0; visibility: hidden; pointer-events: none;
+      transition: opacity .22s ease, visibility 0s linear .22s;
+    }
+  body.map-open .cat-page .mapcol { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .22s ease; }
+  body.map-open { overflow: hidden; }
+  .cat-page .mtoggle { display: inline-flex; }
+}
+@media (max-width: 760px) {
+  .cat-page .head { align-items: stretch; flex-direction: column; gap: 20px; }
+  .cat-page .seg { width: 100%; }
+  .cat-page .seg-btn { height: 44px; }
+  .cat-page .search { flex-basis: 100%; }
+  .cat-page .search input { font-size: 16px; } /* iOS no hace zoom al enfocar */
+/* Filtros en una fila que se desliza con el dedo. */
+  .cat-page .flt { flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; margin-right: calc(-1 * var(--gut-r)); padding-right: var(--gut-r); }
+  .cat-page .flt::-webkit-scrollbar { display: none; }
+  .cat-page .flt-field { flex: 0 0 auto; }
+  .cat-page .sel { height: 44px; }
+  .cat-page .tb { align-items: flex-start; }
+  .cat-page .chip { height: 40px; }
+}
+/* ---- Entrada al cargar: una sola, en grupo ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .cat-page .head { animation: cat-rise .75s var(--ease-ed) backwards; }
+  .cat-page .bar { animation: cat-rise .75s var(--ease-ed) .08s backwards; }
+  .cat-page .list { animation: cat-rise .75s var(--ease-ed) .16s backwards; }
+  .cat-page .split > .mapcol { animation: cat-fade .9s ease .1s backwards; }
+}
+@media (max-width: 1079px) {
+  .cat-page .split > .mapcol { animation: none; }
+}
+@keyframes cat-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes cat-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .cat-page .seg-thumb,
+  .cat-page .card-media img,
+  .cat-page .card-media::after,
+  .cat-page .dd-menu,
+  .cat-page .sugg,
+  .cat-page .msheet,
+  .cat-page .gp-tag { transition-duration: .01ms !important; }
+  .cat-page .card:hover .card-media img { transform: none; }
+}
+/* Con el mapa abierto (móvil) el WhatsApp flotante se aparta: taparía la tarjeta inferior. El
+   componente lo muestra con una regla de más peso (scoped), de ahí el !important. */
+body.map-open .gg-fab { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
 </style>

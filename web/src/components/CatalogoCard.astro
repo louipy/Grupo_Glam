@@ -1,0 +1,73 @@
+---
+import type { PropiedadDemo } from '../data/propiedades.sample';
+
+// Tarjeta del catálogo de Propiedades (rediseño dic-2026; vista previa: public/preview/propiedades.html).
+// Foto 4:3 sin velos ni etiquetas; urbanización y precio; tipo y calle; ficha con hab · baños ·
+// m² · puestos; planta eléctrica y pozo SOLO si el inmueble los tiene. Un dato que falta no se
+// pinta (nunca «0 hab»). Solo marcado: los estilos y el enlace tarjeta ↔ pin viven en la página
+// (los comparten la ventana del mapa y la tarjeta inferior del móvil, creadas por JavaScript).
+export interface FotoSpec { dir: string; base: string; ws: number[]; fmts: string[]; alt: string }
+
+interface Props {
+  p: PropiedadDemo;
+  foto?: FotoSpec;
+  href: string;
+  /** Raíz del sitio (BASE_URL con barra final). */
+  root: string;
+  /** Primeras tarjetas: la foto se pide con prioridad (está en la primera pantalla). */
+  eager?: boolean;
+  /** Oculta de inicio (p. ej. alquileres con «Comprar» activo): sin saltos al cargar. */
+  hidden?: boolean;
+}
+const { p, foto, href, root, eager = false, hidden = false } = Astro.props;
+
+const TIPO: Record<PropiedadDemo['tipo'], string> = {
+  apartamento: 'Apartamento', casa: 'Casa', edificio: 'Edificio', local: 'Local', oficina: 'Oficina', terreno: 'Terreno',
+};
+const plural = (n: number, s: string, pl: string) => `${n} ${n === 1 ? s : pl}`;
+const specs = [
+  p.habitaciones ? plural(p.habitaciones, 'hab', 'hab') : null,
+  p.banos ? plural(p.banos, 'baño', 'baños') : null,
+  p.area ? `${p.area} m²` : null,
+  p.puestos ? plural(p.puestos, 'puesto', 'puestos') : null,
+].filter(Boolean) as string[];
+const extras = [p.planta ? 'Planta eléctrica' : null, p.pozo ? 'Pozo de agua' : null].filter(Boolean) as string[];
+
+const precio = p.aConsultar || p.precio === null
+  ? 'Precio a consultar'
+  : `US$&nbsp;${p.precio.toLocaleString('de-DE')}${p.operacion === 'alquiler' ? ' <small>/ mes</small>' : ''}`;
+
+const sizes = '(min-width: 1080px) 28vw, (min-width: 640px) 46vw, 92vw';
+const set = (f: FotoSpec, ext: string) => f.ws.map((w) => `${root}${f.dir}/${f.base}-${w}.${ext} ${w}w`).join(', ');
+---
+<a class="card" href={href} data-ref={p.ref} hidden={hidden}>
+  <div class="card-media">
+    {foto ? (
+      <picture>
+        {foto.fmts.filter((f) => f !== 'jpg').map((f) => <source type={`image/${f}`} srcset={set(foto, f)} sizes={sizes} />)}
+        <img
+          src={`${root}${foto.dir}/${foto.base}-${foto.ws[0]}.jpg`}
+          srcset={set(foto, 'jpg')}
+          sizes={sizes}
+          alt={foto.alt}
+          width="1280"
+          height="960"
+          loading={eager ? 'eager' : 'lazy'}
+          fetchpriority={eager ? 'high' : undefined}
+          decoding="async"
+        />
+      </picture>
+    ) : (
+      <span class="card-ph">Fotografías en preparación</span>
+    )}
+  </div>
+  <div class="card-body">
+    <div class="card-top">
+      <h2 class="card-zone">{p.zona}</h2>
+      <p class="card-price" set:html={precio} />
+    </div>
+    <p class="card-sub">{TIPO[p.tipo]}{p.calle && ` · ${p.calle}`}<span class="card-seen"></span></p>
+    {specs.length > 0 && <p class="card-specs">{specs.map((s) => <span>{s}</span>)}</p>}
+    {extras.length > 0 && <p class="card-extra">{extras.map((s) => <span>{s}</span>)}</p>}
+  </div>
+</a>

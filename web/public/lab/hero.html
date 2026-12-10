@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Hero Lab · Grupo Glam</title>
+<!--
+  LABORATORIO DEL HERO (independiente del sitio Astro).
+  Ver en: http://localhost:4321/lab/hero.html  (sirve /hero, /brand, /destacados desde web/public)
+
+  Decisiones (una línea cada una):
+  · Cobertura = réplica de weahomes.com: lámina a pantalla completa con la silueta del diamante
+    recortada. Por la silueta se ve el vídeo vivo; al deslizar, la silueta crece hasta engullir
+    la pantalla. Es la marca como puerta de entrada.
+  · La lámina es un SVG vectorial (rect con degradado + <mask>); el diamante se mueve con una
+    sola matriz por frame. Con mask-image de CSS el navegador re-rasterizaba la máscara y
+    redondeaba tamaño y posición por separado: el borde temblaba ±1px al scrollear.
+  · Color de la cobertura: escala monocromática del morado de marca (#C68EE3, h 313.6 en OKLCH):
+    berenjena #442752 tras el diamante → #0C0511 en los bordes. Lienzo con tramado, sin bandas.
+  · El navbar no existe sobre la cobertura: entra con el hero, después del titular.
+  · El zoom crece en escala EXPONENCIAL y converge en el vértice del trazo lila (punto más hondo
+    del trazo, medido sobre la máscara): así la pantalla queda dentro del trazo (vídeo) y no en el
+    hueco interior del diamante (lámina), y la velocidad percibida del zoom es constante.
+  · Fraunces = tipografía display del sistema de marca (tokens del sitio); Inter Tight = cuerpo/UI.
+  · Paleta = tokens del sitio: lino, tinta, crema y un solo acento bronce (#C9A46A / #8A6534 en claro).
+  · Hero: titular corto + subtítulo (<= 20 palabras) + 2 intenciones distintas (ver / vender).
+    La lámina siguiente asoma abajo (14svh) para romper la "falsa base" y dar aroma de contenido
+    (NN/g: las señales de contenido cortado inducen el scroll; el 74% de la atención vive en las
+    dos primeras pantallas).
+  · Movimiento: la cobertura va por scroll (scrub, la controla el usuario); el titular entra por
+    tiempo una sola vez (máscara de línea, expo.out) para que se sienta vivo, no arrastrado.
+  · Sin JS / sin GSAP: no hay cobertura, el hero se muestra tal cual (degradación limpia).
+-->
+<script>document.documentElement.classList.add('js', 'has-intro')</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..500;1,9..144,300..400&family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="/hero/caracas-poster.jpg" fetchpriority="high">
+<link rel="preload" href="/brand/grupoglam-diamond-mask.svg" as="fetch" crossorigin>
+<link rel="icon" type="image/png" href="/favicon.png">
+<style>
+  :root {
+    --tinta: #0B0C0E;
+    --noche: #0B0A11;
+    --lino: #E8E4DB;
+    --crema: #F6F3EC;
+    --bronce: #C9A46A;          /* acento sobre oscuro */
+    --bronce-tinta: #8A6534;    /* acento sobre lino (4.15:1, solo texto >= 20px) */
+    --gris-lino: #4A4744;       /* texto secundario sobre lino (7.27:1) */
+
+    --font-display: "Fraunces", Georgia, serif;
+    --font-ui: "Inter Tight", system-ui, sans-serif;
+
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+    --nav-h: 76px;
+    --gutter: clamp(20px, 4vw, 56px);
+    --peek: 14svh;              /* cuánto asoma la lámina siguiente bajo el hero */
+    --runway: 90svh;            /* recorrido de scroll de la cobertura (~8 muescas de rueda) */
+
+    /* Cobertura: sombras del morado de marca en OKLCH (ver "Color de la cobertura" en el JS).
+       El degradado se pinta en un lienzo con tramado y entra al SVG como <image>. */
+    --cover-ink: var(--crema);
+    --cover-ink-2: rgba(246, 243, 236, .8);
+    --cover-amp: var(--bronce);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { background: var(--noche); -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    font-family: var(--font-ui);
+    color: var(--tinta);
+    background: var(--lino);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  img, video { display: block; max-width: 100%; }
+  a { color: inherit; }
+  button { font: inherit; color: inherit; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  :focus-visible { outline: 2px solid var(--bronce); outline-offset: 4px; }
+
+  /* Lenis (scroll suave) */
+  html.lenis, html.lenis body { height: auto; }
+  .lenis.lenis-smooth { scroll-behavior: auto !important; }
+  .lenis.lenis-stopped { overflow: hidden; }
+
+  /* ============================== NAVBAR ============================== */
+  .nav {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 10;
+    height: var(--nav-h);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 var(--gutter);
+    color: var(--crema);
+    transition: color .5s ease, background-color .45s ease, border-color .45s ease;
+    border-bottom: 1px solid transparent;
+  }
+  .nav-logo { display: inline-flex; height: 34px; border-radius: 2px; transition: opacity .5s ease; }
+  .nav-logo img { height: 100%; width: auto; }
+  .nav-links { display: flex; align-items: center; gap: clamp(24px, 2.6vw, 40px); }
+  .nav-link {
+    position: relative;
+    text-decoration: none;
+    font-weight: 500;
+    font-size: 12px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    padding: 14px 0;
+  }
+  .nav-link::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: 8px;
+    height: 1px;
+    background: var(--bronce);
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform .45s var(--ease-out);
+  }
+  .nav-wa {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 20px;
+    border: 1px solid color-mix(in srgb, var(--bronce) 60%, transparent);
+    border-radius: 2px;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 12px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    transition: background-color .3s ease, color .3s ease, border-color .3s ease, transform .16s var(--ease-out);
+  }
+  .nav-wa:active { transform: scale(.97); }
+  @media (hover: hover) and (pointer: fine) {
+    .nav-link:hover::after { transform: scaleX(1); transform-origin: left; }
+    .nav-wa:hover { background: var(--bronce); border-color: var(--bronce); color: var(--tinta); }
+  }
+  .nav-burger {
+    display: none;
+    width: 44px; height: 44px;
+    margin-right: -10px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+  }
+  .nav-burger span { display: block; width: 26px; height: 1.5px; background: currentColor; }
+
+  /* El navbar NO existe sobre la cobertura (la cobertura es la marca): entra con el hero.
+     GSAP lo lleva a visible (autoAlpha) dentro del reveal y lo retira si se vuelve atrás. */
+  .js.has-intro .nav { opacity: 0; visibility: hidden; }
+  /* Sobre la lámina de contenido: barra oscura sólida. */
+  .nav.is-solid { background: var(--noche); border-bottom-color: color-mix(in srgb, var(--bronce) 18%, transparent); color: var(--crema); }
+
+  @media (max-width: 860px) {
+    .nav-links { display: none; }
+    .nav-burger { display: inline-flex; }
+  }
+
+  /* Menú móvil (dialog nativo: Esc cierra, foco atrapado por el navegador) */
+  .menu {
+    width: 100%; height: 100%;
+    max-width: none; max-height: none;
+    margin: 0; padding: var(--gutter);
+    border: 0;
+    background: var(--noche);
+    color: var(--crema);
+    font-family: var(--font-ui);
+  }
+  .menu[open] { display: flex; flex-direction: column; animation: menu-in .32s var(--ease-out); }
+  @keyframes menu-in { from { opacity: 0; transform: translateY(-8px); } }
+  .menu::backdrop { background: rgba(11, 10, 17, .6); }
+  .menu-top { display: flex; justify-content: space-between; align-items: center; height: calc(var(--nav-h) - 2 * var(--gutter) + 40px); }
+  .menu-top img { height: 34px; width: auto; }
+  .menu-close {
+    width: 44px; height: 44px; border: 1px solid color-mix(in srgb, var(--bronce) 45%, transparent);
+    border-radius: 999px; background: transparent; cursor: pointer; font-size: 20px; line-height: 1;
+  }
+  .menu-nav { display: flex; flex-direction: column; gap: 18px; margin-top: 48px; }
+  .menu-nav a { font-family: var(--font-display); font-weight: 350; font-size: 2rem; text-decoration: none; letter-spacing: -.01em; }
+  .menu-wa {
+    margin-top: auto; display: flex; justify-content: center; align-items: center; min-height: 52px;
+    background: var(--bronce); color: var(--tinta); text-decoration: none; border-radius: 2px;
+    font-weight: 600; font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
+  }
+
+  /* ============================== INTRO / HERO ============================== */
+  .intro {
+    position: relative;
+    z-index: 0;
+    /* Sin JS: el hero ocupa su pantalla y la lámina sube encima como en el sitio. */
+    height: 200svh;
+  }
+  .js.has-intro .intro { height: calc(200svh + var(--runway)); }
+  .intro-runway { position: absolute; top: 0; left: 0; width: 1px; height: var(--runway); pointer-events: none; }
+
+  .stage {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: hidden;
+    background: var(--noche);
+    color: var(--crema);
+  }
+
+  /* Vídeo: el escalado vive en el contenedor (no en el <video>) */
+  .media { position: absolute; inset: 0; will-change: transform; transform-origin: 50% 55%; }
+  .media video, .media .poster {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  }
+  .media .poster {
+    display: none;
+    background: url('/hero/caracas-poster.jpg') center / cover no-repeat;
+  }
+
+  /* Scrims calibrados: base de lectura abajo-izquierda + franja superior para el navbar */
+  .scrim { position: absolute; inset: 0; pointer-events: none; }
+  .scrim--top { background: linear-gradient(180deg, rgba(11, 10, 17, .55) 0%, rgba(11, 10, 17, 0) 22%); }
+  .scrim--base {
+    background:
+      linear-gradient(0deg, rgba(11, 10, 17, .88) 0%, rgba(11, 10, 17, .55) 30%, rgba(11, 10, 17, 0) 62%),
+      linear-gradient(90deg, rgba(11, 10, 17, .58) 0%, rgba(11, 10, 17, .2) 40%, rgba(11, 10, 17, 0) 62%);
+  }
+  .veil { position: absolute; inset: 0; background: var(--noche); opacity: 0; pointer-events: none; }
+
+  /* Composición del hero: titular abajo a la izquierda, acciones a la derecha, sobre la línea
+     de base. El margen inferior reserva el asomo de la lámina siguiente. */
+  .hero-frame {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    align-content: end;   /* en una columna, las filas se apilan abajo en vez de repartirse */
+    gap: 32px 48px;
+    padding: var(--nav-h) var(--gutter) calc(var(--peek) + clamp(64px, 10vh, 112px));
+  }
+  .hero-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 300;
+    font-optical-sizing: auto;
+    font-size: clamp(3.1rem, 7.4vw, 8.25rem);
+    line-height: 1.0;
+    letter-spacing: -.028em;
+    color: var(--crema);
+  }
+  .hero-title .line { display: block; overflow: hidden; padding-bottom: .1em; margin-bottom: -.1em; }
+  .hero-title .line > span { display: block; }
+  .hero-title em { font-style: italic; font-weight: 300; letter-spacing: -.02em; }
+  .hero-sub {
+    margin: clamp(18px, 2.4vh, 28px) 0 0;
+    max-width: 34ch;
+    font-size: clamp(1rem, 1.1vw, 1.125rem);
+    line-height: 1.6;
+    color: rgba(246, 243, 236, .88);
+    text-wrap: pretty;
+  }
+  .hero-actions {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    padding-bottom: 6px;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 54px;
+    padding: 0 30px;
+    border-radius: 2px;
+    background: var(--crema);
+    color: var(--tinta);
+    text-decoration: none;
+    white-space: nowrap;
+    font-weight: 600;
+    font-size: 12px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    transition: background-color .3s ease, transform .16s var(--ease-out);
+  }
+  .btn:active { transform: scale(.97); }
+  .link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--crema);
+    text-decoration: none;
+    white-space: nowrap;
+    font-weight: 500;
+    font-size: 14px;
+    letter-spacing: .01em;
+  }
+  .link::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: 10px;
+    height: 1px;
+    background: currentColor;
+    opacity: .55;
+    transform-origin: left;
+    transition: transform .5s var(--ease-out), opacity .3s ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .btn:hover { background: var(--bronce); }
+    .link:hover::after { opacity: 1; }
+  }
+
+  /* Control del vídeo (WCAG 2.2.2: todo lo que se mueve más de 5 s debe poder pausarse) */
+  .video-toggle {
+    position: absolute;
+    left: var(--gutter);
+    bottom: calc(var(--peek) + 12px);
+    z-index: 2;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    color: rgba(246, 243, 236, .72);
+    font-weight: 500;
+    font-size: 11px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    transition: color .3s ease;
+  }
+  @media (hover: hover) and (pointer: fine) { .video-toggle:hover { color: var(--crema); } }
+
+  /* Estado previo al reveal (solo con JS): oculto, lo anima GSAP */
+  .js.has-intro .hero-title .line > span { transform: translateY(110%); }
+  .js.has-intro .hero-sub,
+  .js.has-intro .hero-actions,
+  .js.has-intro .video-toggle { opacity: 0; }
+
+  /* ============================== COBERTURA ============================== */
+  .cover { display: none; }
+  .js.has-intro .cover {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+  }
+  /* Lámina troquelada en SVG vectorial: un <rect> con el degradado, enmascarado por
+     (blanco total) MENOS (trazo del diamante). El diamante se mueve con UNA sola matriz
+     de transformación por frame → posición y escala en subpíxel, sin re-rasterizar una
+     imagen de máscara ni redondear tamaño y posición por separado (eso era el temblor). */
+  .cover-svg {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    shape-rendering: geometricPrecision;
+  }
+  .cover-content {
+    position: absolute;
+    left: 0; right: 0;
+    top: var(--cover-text-top, 62%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 var(--gutter);
+    text-align: center;
+    color: var(--cover-ink);
+    will-change: transform, opacity;
+  }
+  .cover-lead {
+    margin: 0;
+    text-wrap: balance;
+    max-width: 50ch;
+    font-weight: 500;
+    font-size: clamp(11px, .78vw, 13px);
+    line-height: 1.75;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+  }
+  .cover-text {
+    margin: 10px 0 0;
+    max-width: 58ch;
+    font-size: clamp(13px, .92vw, 15px);
+    line-height: 1.65;
+    color: var(--cover-ink-2);
+    text-wrap: pretty;
+  }
+  .cover-cue {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    margin-top: clamp(22px, 4vh, 44px);
+    padding: 0 6px;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 12px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--cover-ink);
+  }
+  .cover-cue em {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 300;
+    font-size: 24px;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--cover-amp);
+    transition: transform .5s var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .cover-cue:hover em { transform: rotate(-8deg) scale(1.08); }
+  }
+  /* Estado inicial de la entrada por carga (lo anima GSAP) */
+  .js.has-intro .cover-content > * { opacity: 0; transform: translateY(14px); }
+
+  /* ============================== LÁMINA SIGUIENTE ============================== */
+  .sheet {
+    position: relative;
+    z-index: 1;
+    /* La lámina arranca 100svh antes del final del intro, más lo que asoma: al terminar el
+       recorrido de la cobertura queda exactamente con --peek a la vista, y luego cubre el hero
+       (que sigue fijo) hasta taparlo. */
+    margin-top: calc(-100svh - var(--peek));
+    min-height: 100svh;
+    background: var(--lino);
+    box-shadow: 0 -30px 60px -28px rgba(11, 12, 14, .55);
+    padding: clamp(22px, 3.4svh, 34px) var(--gutter) clamp(64px, 10vh, 128px);
+  }
+  .sheet-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: clamp(22px, 3.2svh, 36px);
+  }
+  .sheet-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 350;
+    font-size: clamp(1.9rem, 3.4vw, 3.4rem);
+    line-height: 1;
+    letter-spacing: -.02em;
+    color: var(--tinta);
+  }
+  .sheet-cta {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    text-decoration: none;
+    white-space: nowrap;
+    font-weight: 600;
+    font-size: 12px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--tinta);
+    border-bottom: 1px solid color-mix(in srgb, var(--tinta) 30%, transparent);
+    transition: border-color .3s ease;
+  }
+  @media (hover: hover) and (pointer: fine) { .sheet-cta:hover { border-color: var(--tinta); } }
+  .sheet-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .sheet-grid a { display: block; overflow: hidden; background: #d6d0c4; }
+  .sheet-grid img {
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+    transition: transform 1.1s var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) { .sheet-grid a:hover img { transform: scale(1.035); } }
+  .sheet-note { margin: 28px 0 0; color: var(--gris-lino); font-size: 14px; }
+
+  /* ============================== RESPONSIVE ============================== */
+  @media (max-width: 1100px) {
+    .hero-frame { grid-template-columns: minmax(0, 1fr); }
+    .hero-actions { padding-bottom: 0; }
+  }
+  @media (max-width: 860px) {
+    :root { --peek: 12svh; --runway: 110svh; --nav-h: 68px; }
+    .sheet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 767px) {
+    /* Móvil: sin vídeo (ahorro de datos y batería); póster con un vaivén muy lento. */
+    .media video { display: none; }
+    .media .poster { display: block; animation: ken 28s ease-in-out infinite alternate; }
+    .hero-frame { gap: 24px; }
+    .hero-actions { flex-direction: column; align-items: stretch; gap: 6px; }
+    .btn { width: 100%; }
+    .link { align-self: center; }
+    /* En vertical el titular cae a media altura (sobre cielo claro): scrim más alto para AA */
+    .scrim--base {
+      background: linear-gradient(0deg, rgba(11, 10, 17, .9) 0%, rgba(11, 10, 17, .74) 40%, rgba(11, 10, 17, .6) 62%, rgba(11, 10, 17, .34) 80%, rgba(11, 10, 17, .12) 100%);
+    }
+    .video-toggle { display: none; }
+    .sheet-head { flex-direction: column; align-items: flex-start; gap: 8px; }
+  }
+  @keyframes ken { from { transform: scale(1.04); } to { transform: scale(1.12) translate3d(-1.5%, -1%, 0); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .media .poster { animation: none; }
+    .media video { display: none; }
+    .media .poster { display: block; }
+    .video-toggle { display: none; }
+    *, *::before, *::after { transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="nav" id="nav">
+  <a class="nav-logo" href="/" aria-label="Grupo Glam Inmobiliaria, inicio">
+    <img src="/brand/grupoglam-diamond-white.png" alt="" width="384" height="410">
+  </a>
+  <nav class="nav-links" aria-label="Principal">
+    <a class="nav-link" href="/propiedades">Propiedades</a>
+    <a class="nav-link" href="/nosotros">Nosotros</a>
+    <a class="nav-link" href="/contacto">Contáctanos</a>
+    <a class="nav-wa" href="https://wa.me/584122398253" target="_blank" rel="noopener">WhatsApp</a>
+  </nav>
+  <button class="nav-burger" type="button" aria-label="Abrir menú" aria-controls="menu" aria-expanded="false">
+    <span></span><span></span><span></span>
+  </button>
+</header>
+
+<dialog class="menu" id="menu" aria-label="Menú de navegación">
+  <div class="menu-top">
+    <img src="/brand/grupoglam-diamond-white.png" alt="Grupo Glam" width="384" height="410">
+    <button class="menu-close" type="button" aria-label="Cerrar menú">&times;</button>
+  </div>
+  <nav class="menu-nav" aria-label="Principal">
+    <a href="/">Inicio</a>
+    <a href="/propiedades">Propiedades</a>
+    <a href="/nosotros">Nosotros</a>
+    <a href="/contacto">Contáctanos</a>
+  </nav>
+  <a class="menu-wa" href="https://wa.me/584122398253" target="_blank" rel="noopener">WhatsApp</a>
+</dialog>
+
+<main>
+  <section class="intro" id="inicio" aria-label="Portada">
+    <div class="intro-runway" aria-hidden="true"></div>
+
+    <div class="stage">
+      <div class="media" aria-hidden="true">
+        <video class="video" autoplay muted loop playsinline preload="auto" poster="/hero/caracas-poster.jpg" width="1920" height="1080">
+          <source src="/hero/caracas-hero.mp4" type="video/mp4">
+          <source src="/hero/caracas-hero.webm" type="video/webm">
+        </video>
+        <div class="poster"></div>
+      </div>
+      <div class="scrim scrim--top" aria-hidden="true"></div>
+      <div class="scrim scrim--base" aria-hidden="true"></div>
+
+      <div class="hero-frame" id="hero-frame">
+        <div class="hero-copy">
+          <h1 class="hero-title">
+            <span class="line"><span>Caracas,</span></span>
+            <span class="line"><span>a otra <em>altura</em>.</span></span>
+          </h1>
+          <p class="hero-sub">Venta y alquiler de inmuebles de alta gama, con un asesor dedicado de la primera visita a la firma.</p>
+        </div>
+        <div class="hero-actions">
+          <a class="btn" href="/propiedades">Ver propiedades</a>
+          <a class="link" href="/contacto">Vender o alquilar su inmueble</a>
+        </div>
+      </div>
+
+      <button class="video-toggle" type="button" aria-pressed="false" hidden>Pausar video</button>
+      <div class="veil" aria-hidden="true"></div>
+
+      <div class="cover" id="cover">
+        <svg class="cover-svg" aria-hidden="true" focusable="false">
+          <defs>
+            <!-- Respaldo mientras se pinta el lienzo con tramado: misma curva (OKLab, smoothstep),
+                 muestreada en 11 paradas. JS fija centro y radio en px para que coincida. -->
+            <radialGradient id="cover-grad" gradientUnits="userSpaceOnUse" cx="720" cy="324" r="922">
+              <stop offset="0" stop-color="#442752" />
+              <stop offset=".1" stop-color="#422650" />
+              <stop offset=".2" stop-color="#3E234B" />
+              <stop offset=".3" stop-color="#371F43" />
+              <stop offset=".4" stop-color="#2F1A39" />
+              <stop offset=".5" stop-color="#27152F" />
+              <stop offset=".6" stop-color="#1E1026" />
+              <stop offset=".7" stop-color="#170B1D" />
+              <stop offset=".8" stop-color="#120717" />
+              <stop offset=".9" stop-color="#0E0612" />
+              <stop offset="1" stop-color="#0C0511" />
+            </radialGradient>
+            <mask id="cover-hole" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+              <rect width="100%" height="100%" fill="#fff" />
+              <path id="cover-logo" fill="#000" fill-opacity="0" fill-rule="evenodd" d="" />
+            </mask>
+          </defs>
+          <g mask="url(#cover-hole)">
+            <rect id="cover-fill" width="100%" height="100%" fill="url(#cover-grad)" />
+            <image id="cover-img" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" />
+          </g>
+        </svg>
+        <div class="cover-content">
+          <p class="cover-lead">Grupo Glam es un club inmobiliario de alta gama en Caracas.</p>
+          <p class="cover-text">Venta y alquiler en Altamira, La Castellana, Los Palos Grandes, Sebucán y Las Mercedes. Más de diez años asesorando cada operación con estándares internacionales.</p>
+          <button class="cover-cue" type="button">Desliza <em>&amp;</em> entra</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sheet" id="destacados" aria-labelledby="destacados-title">
+    <div class="sheet-head">
+      <h2 class="sheet-title" id="destacados-title">Inmuebles destacados</h2>
+      <a class="sheet-cta" href="/propiedades">Todas las propiedades</a>
+    </div>
+    <div class="sheet-grid">
+      <a href="/propiedades"><img src="/destacados/sebucan-edificio-1280.webp" alt="Edificio residencial de alta gama en Sebucán" width="1280" height="1707" loading="lazy" decoding="async"></a>
+      <a href="/propiedades"><img src="/destacados/la-castellana-jardin-1280.webp" alt="Casa con jardín y piscina en La Castellana" width="1280" height="1707" loading="lazy" decoding="async"></a>
+      <a href="/propiedades"><img src="/destacados/los-palos-grandes-interior-1280.webp" alt="Salón luminoso de apartamento en Los Palos Grandes" width="1280" height="1707" loading="lazy" decoding="async"></a>
+      <a href="/propiedades"><img src="/destacados/altamira-terraza-1280.webp" alt="Terraza con vista al Ávila en Altamira" width="1280" height="1707" loading="lazy" decoding="async"></a>
+    </div>
+    <p class="sheet-note">Laboratorio del hero: aquí continúa la home real.</p>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.3.21/dist/lenis.min.js"></script>
+<script>
+(function () {
+  var root = document.documentElement;
+
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var mobile = matchMedia('(max-width: 767px)').matches;
+
+  var nav = document.getElementById('nav');
+  var video = document.querySelector('.video');
+  var toggle = document.querySelector('.video-toggle');
+  var heroFrame = document.getElementById('hero-frame');
+
+  /* ---------- Menú móvil ---------- */
+  var menu = document.getElementById('menu');
+  var burger = document.querySelector('.nav-burger');
+  burger.addEventListener('click', function () { menu.showModal(); burger.setAttribute('aria-expanded', 'true'); });
+  menu.addEventListener('close', function () { burger.setAttribute('aria-expanded', 'false'); burger.focus(); });
+  menu.querySelector('.menu-close').addEventListener('click', function () { menu.close(); });
+  menu.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', function () { menu.close(); }); });
+
+  /* ---------- Vídeo: no se descarga en móvil ni con movimiento reducido ---------- */
+  if (mobile || reduce) {
+    video.querySelectorAll('source').forEach(function (s) { s.remove(); });
+    video.removeAttribute('autoplay');
+    video.load();
+  }
+  toggle.hidden = false; /* sin JS no se muestra: sería un control muerto */
+  toggle.addEventListener('click', function () {
+    var paused = video.paused;
+    if (paused) { video.play(); } else { video.pause(); }
+    toggle.textContent = paused ? 'Pausar video' : 'Reproducir video';
+    toggle.setAttribute('aria-pressed', String(!paused));
+  });
+  /* Ahorro: pausa el vídeo cuando la lámina ya lo tapó por completo */
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!video.currentSrc) return;
+        if (e.isIntersecting && toggle.getAttribute('aria-pressed') !== 'true') video.play().catch(function () {});
+        else if (!e.isIntersecting) video.pause();
+      });
+    }).observe(document.querySelector('.stage'));
+  }
+
+  /* ---------- Sin GSAP: degradación limpia (sin cobertura, hero visible) ---------- */
+  if (!window.gsap || !window.ScrollTrigger) {
+    root.classList.remove('js', 'has-intro');
+    return;
+  }
+  gsap.registerPlugin(ScrollTrigger);
+
+  /* ---------- Lenis: scroll suave sincronizado con el ticker de GSAP ---------- */
+  var lenis = null;
+  if (!reduce && window.Lenis) {
+    /* lerp más alto = el scroll suave sigue a la rueda con menos retraso */
+    lenis = new Lenis({ lerp: 0.12, wheelMultiplier: 1 });
+    lenis.on('scroll', ScrollTrigger.update);
+    gsap.ticker.add(function (t) { lenis.raf(t * 1000); });
+    gsap.ticker.lagSmoothing(0);
+  }
+
+  var stage = document.querySelector('.stage');
+  var media = document.querySelector('.media');
+  var veil = document.querySelector('.veil');
+  var cover = document.getElementById('cover');
+  var coverSvg = cover.querySelector('.cover-svg');
+  var logoPath = document.getElementById('cover-logo');
+  var coverContent = cover.querySelector('.cover-content');
+  var cue = cover.querySelector('.cover-cue');
+  var runway = document.querySelector('.intro-runway');
+
+  /* Geometría de la máscara (grupoglam-diamond-mask.svg, 2304 x 2460):
+     · caja visible del diamante dentro del SVG: x 0.075..0.946, y 0..0.90
+     · punto focal = vértice del trazo lila (u 0.50, v 0.58): radio inscrito 0.0454 del ancho. */
+  var VBW = 2304, AR = 2460 / 2304;
+  var BOX = { cx: 0.51, cy: 0.45, h: 0.90 };
+  var FOCAL = { u: 0.50, v: 0.58, r: 0.0454 };
+
+  /* ---------- Color de la cobertura ----------
+     Escala monocromática del morado de marca en OKLCH: mismo tono (h 313.6, el de #C68EE3),
+     solo baja la luminosidad y la croma (sombras + tonos = serio, no chillón). En OKLCH el tono
+     no deriva hacia el azul al oscurecer, como pasa en HSL.
+       centro (tras el diamante) oklch(.33 .08 313.6) #442752 · borde oklch(.135 .03 313.6) #0C0511
+     El vídeo es ~73% azul cielo y tiene L media .56: la lámina, mucho más oscura y en un tono a 90°
+     del azul, hace que la silueta se lea como una ventana encendida.
+     Sin bandas: se pinta en un lienzo (mezcla en OKLab, curva smoothstep sin quiebres = sin bandas
+     de Mach entre paradas) con tramado TPDF de ±1 nivel, que rompe los escalones de 8 bits.
+     Chrome tramaba los degradados por su cuenta; Safari (todo iOS) y Firefox no. */
+  var COVER_C0 = [0.33, 0.08], COVER_C1 = [0.135, 0.03], COVER_H = 313.6 * Math.PI / 180;
+  var coverGrad = document.getElementById('cover-grad');
+  var coverFill = document.getElementById('cover-fill');
+  var coverImg = document.getElementById('cover-img');
+  var coverLut = null, coverUrl = null, coverKey = '', coverJob = 0;
+
+  function buildCoverLut() {
+    var N = 1024, lut = new Float32Array(N * 3);
+    var enc = function (x) { x = Math.max(0, x); return 255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055); };
+    for (var i = 0; i < N; i++) {
+      var e = i / (N - 1);
+      var L = COVER_C0[0] + (COVER_C1[0] - COVER_C0[0]) * e;
+      var C = COVER_C0[1] + (COVER_C1[1] - COVER_C0[1]) * e;
+      var a = C * Math.cos(COVER_H), b = C * Math.sin(COVER_H);
+      var l = Math.pow(L + 0.3963377774 * a + 0.2158037573 * b, 3);
+      var m = Math.pow(L - 0.1055613458 * a - 0.0638541728 * b, 3);
+      var s = Math.pow(L - 0.0894841775 * a - 1.291485548 * b, 3);
+      lut[i * 3] = enc(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s);
+      lut[i * 3 + 1] = enc(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s);
+      lut[i * 3 + 2] = enc(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s);
+    }
+    return lut;
+  }
+
+  function paintCover(w, h, cy) {
+    var R = Math.hypot(w / 2, Math.max(cy, h - cy));
+    coverGrad.setAttribute('cx', w / 2);
+    coverGrad.setAttribute('cy', cy);
+    coverGrad.setAttribute('r', R);
+    var key = w + 'x' + h + '@' + Math.round(cy);
+    if (key === coverKey) return;
+    coverKey = key;
+    if (!coverLut) coverLut = buildCoverLut();
+    /* Densidad hasta 2x, con techo de ~4 MP (el degradado es suave: más no aporta) */
+    var k = Math.min(window.devicePixelRatio || 1, 2);
+    k = Math.min(k, Math.sqrt(4.2e6 / (w * h)));
+    var W = Math.round(w * k), Hh = Math.round(h * k);
+    var cv = document.createElement('canvas');
+    cv.width = W; cv.height = Hh;
+    var ctx = cv.getContext('2d');
+    var img = ctx.createImageData(W, Hh), d = img.data, lut = coverLut;
+    var cx = W / 2, cyk = cy * k, inv = 1 / (R * k), top = 1023;
+    for (var y = 0, p = 0; y < Hh; y++) {
+      var dy = (y + 0.5 - cyk) * inv, dy2 = dy * dy;
+      for (var x = 0; x < W; x++, p += 4) {
+        var dx = (x + 0.5 - cx) * inv;
+        var t = Math.sqrt(dx * dx + dy2); if (t > 1) t = 1;
+        var j = ((t * t * (3 - 2 * t)) * top + 0.5 | 0) * 3;
+        /* TPDF: suma de dos uniformes → ruido triangular de ±1 nivel, sin sesgo de tono */
+        d[p] = lut[j] + Math.random() + Math.random() - 1;
+        d[p + 1] = lut[j + 1] + Math.random() + Math.random() - 1;
+        d[p + 2] = lut[j + 2] + Math.random() + Math.random() - 1;
+        d[p + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    var job = ++coverJob;
+    cv.toBlob(function (blob) {
+      if (!blob || job !== coverJob) return;
+      var url = URL.createObjectURL(blob);
+      coverImg.setAttribute('href', url);
+      coverFill.style.display = 'none';
+      if (coverUrl) URL.revokeObjectURL(coverUrl);
+      coverUrl = url;
+    }, 'image/png');
+  }
+
+  var geo = {};
+  function measure() {
+    var w = stage.clientWidth, h = stage.clientHeight;
+    var s0 = mobile ? Math.min(w * 0.62, h * 0.36) : Math.min(w * 0.26, h * 0.42);
+    var cy = h * (mobile ? 0.37 : 0.36);
+    geo = {
+      w: w, h: h, s0: s0, cy: cy,
+      /* tamaño final: el círculo inscrito en el trazo cubre la esquina más lejana del centro */
+      s1: (Math.hypot(w / 2, h / 2) / FOCAL.r) * 1.12
+    };
+    /* 1 unidad del SVG = 1 px CSS: la matriz del diamante trabaja directamente en px */
+    coverSvg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    paintCover(w, h, cy);
+    var logoBottom = cy + (BOX.h * AR * s0) / 2;
+    coverContent.style.top = (logoBottom + Math.max(20, h * 0.035)) + 'px';
+  }
+
+  /* p = avance del scroll · k = escala de la entrada por carga · a = opacidad del troquel */
+  var state = { p: 0, k: reduce ? 1 : 0.92, a: 0 };
+  /* Solo se escribe en el DOM lo que cambia (evita trabajo de estilo redundante por frame) */
+  var last = {};
+  function setOnce(key, value, apply) { if (last[key] !== value) { last[key] = value; apply(value); } }
+  /* Zoom con pendiente inicial real: power2.inOut solo (pendiente 0 al inicio) dejaba las
+     primeras muescas de rueda casi sin respuesta. 70% lineal + 30% inOut responde desde la
+     primera muesca y conserva algo de aceleración en el tramo medio. */
+  var easeInOut = gsap.parseEase('power2.inOut');
+  var easeZoom = function (t) { return 0.7 * t + 0.3 * easeInOut(t); };
+  var easeTravel = gsap.parseEase('power3.out');
+  var easeText = gsap.parseEase('power1.in');
+  var clamp = gsap.utils.clamp(0, 1);
+
+  function render() {
+    var p = state.p, g = geo;
+    var t = clamp(p / 0.86);
+    var s0 = g.s0 * state.k;
+
+    /* Escala exponencial: velocidad de zoom percibida constante */
+    var s = reduce ? s0 : s0 * Math.pow(g.s1 / s0, easeZoom(t));
+    var hgt = s * AR;
+
+    /* Posición inicial: diamante centrado; el foco viaja al centro de la pantalla */
+    var x0 = g.w / 2 - BOX.cx * s0;
+    var y0 = g.cy - BOX.cy * s0 * AR;
+    var px0 = x0 + FOCAL.u * s0, py0 = y0 + FOCAL.v * s0 * AR;
+    var c = reduce ? 0 : easeTravel(clamp(t / 0.55));
+    var px = px0 + (g.w / 2 - px0) * c;
+    var py = py0 + (g.h / 2 - py0) * c;
+    var mx = px - FOCAL.u * s, my = py - FOCAL.v * hgt;
+
+    /* Una sola matriz (escala + traslación) sobre el trazo vectorial: subpíxel exacto */
+    var sc = s / VBW;
+    logoPath.setAttribute('transform',
+      'matrix(' + sc.toFixed(6) + ' 0 0 ' + sc.toFixed(6) + ' ' + mx.toFixed(3) + ' ' + my.toFixed(3) + ')');
+    setOnce('a', state.a.toFixed(3), function (v) { logoPath.setAttribute('fill-opacity', v); });
+
+    /* Texto de la cobertura: cae y se apaga al empezar el gesto */
+    var q = clamp(p / 0.22);
+    if (state.loaded) {
+      coverContent.style.transform = reduce ? '' : 'translate3d(0,' + (easeText(q) * g.h * 0.4).toFixed(2) + 'px,0)';
+      setOnce('co', (1 - q).toFixed(3), function (v) { coverContent.style.opacity = v; });
+    }
+
+    /* Lámina: se desvanece cuando la pantalla ya está dentro del trazo */
+    var fade = reduce ? clamp(p / 0.6) : clamp((p - 0.66) / 0.14);
+    setOnce('fade', (1 - fade).toFixed(3), function (v) { cover.style.opacity = v; });
+    setOnce('vis', fade >= 1 ? 'hidden' : 'visible', function (v) { cover.style.visibility = v; });
+    setOnce('act', p < 0.08, function (on) { cover.inert = !on; cover.style.pointerEvents = on ? 'auto' : 'none'; });
+
+    /* El vídeo se asienta mientras se entra por la silueta (profundidad) */
+    if (!reduce) media.style.transform = 'scale(' + (1.14 - 0.14 * easeTravel(t)).toFixed(5) + ')';
+
+    /* Histéresis: entra al cruzar 0.66 y solo se retira si se vuelve por debajo de 0.5 */
+    if (p >= 0.66) reveal.play(); else if (p < 0.5) reveal.reverse();
+  }
+
+  /* ---------- Reveal del hero (por tiempo, una vez cruzado el umbral) ---------- */
+  var reveal = gsap.timeline({
+    paused: true,
+    defaults: { ease: 'expo.out' },
+    onStart: function () { heroFrame.inert = false; },
+    onReverseComplete: function () { heroFrame.inert = true; }
+  });
+  if (reduce) {
+    reveal
+      .set('.hero-title .line > span', { y: 0 })
+      .to(['.hero-sub', '.hero-actions'], { opacity: 1, duration: .4, ease: 'none' })
+      .to(nav, { autoAlpha: 1, duration: .4, ease: 'none' }, 0);
+  } else {
+    reveal
+      .fromTo('.hero-title .line > span', { yPercent: 110, y: 0 }, { yPercent: 0, duration: 1.25, stagger: .1 }, 0)
+      .fromTo('.hero-sub', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 1 }, .35)
+      .fromTo('.hero-actions', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 1 }, .48)
+      /* Navbar: entra al final, delicado (fundido + 10px desde arriba), cuando el hero ya habló */
+      .fromTo(nav, { autoAlpha: 0, y: -10 }, { autoAlpha: 1, y: 0, duration: 1.4, ease: 'power2.out' }, .6)
+      .to('.video-toggle', { opacity: 1, duration: .8, ease: 'power1.out' }, .7);
+  }
+  heroFrame.inert = true;
+
+  /* ---------- Scrub de la cobertura ---------- */
+  measure();
+  render();
+  var intro = gsap.timeline({
+    scrollTrigger: {
+      trigger: '.intro',
+      start: 'top top',
+      end: function () { return '+=' + runway.offsetHeight; },
+      /* Con Lenis el scroll ya llega suavizado: un segundo suavizado (scrub numérico)
+         persigue a otro valor en movimiento y produce micro-correcciones. Se engancha directo. */
+      scrub: lenis ? true : 0.6,
+      invalidateOnRefresh: true
+    }
+  });
+  intro.to(state, { p: 1, ease: 'none', duration: 1, onUpdate: render });
+
+  /* ---------- La lámina cubre el hero: velo + el texto se retira ---------- */
+  gsap.timeline({
+    scrollTrigger: { trigger: '.sheet', start: 'top bottom', end: 'top top', scrub: true }
+  })
+    .to(veil, { opacity: 0.55, ease: 'none' }, 0)
+    .to(heroFrame, { y: function () { return -window.innerHeight * 0.08; }, opacity: 0, ease: 'power1.in' }, 0);
+
+  ScrollTrigger.create({
+    trigger: '.sheet',
+    start: function () { return 'top ' + nav.offsetHeight; },
+    onToggle: function (self) { nav.classList.toggle('is-solid', self.isActive); },
+    end: 'bottom top'
+  });
+
+  /* ---------- "Desliza & entra": recorre la entrada sola ---------- */
+  cue.addEventListener('click', function () {
+    var target = runway.offsetHeight;
+    if (lenis) lenis.scrollTo(target, { duration: 2.2, easing: function (x) { return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; } });
+    else window.scrollTo({ top: target, behavior: reduce ? 'auto' : 'smooth' });
+  });
+
+  /* ---------- Entrada por carga ----------
+     Se trae el trazo del diamante (mismo SVG de marca, un único path) y, ya listo, el troquel
+     aparece: el vídeo "se enciende" dentro del diamante mientras este se asienta a su tamaño,
+     y el texto sube escalonado. Si el SVG no llega, se cae al hero sin cobertura. */
+  fetch('/brand/grupoglam-diamond-mask.svg')
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+    .then(function (txt) {
+      var d = new DOMParser().parseFromString(txt, 'image/svg+xml').querySelector('path');
+      if (!d) throw new Error('sin path');
+      logoPath.setAttribute('d', d.getAttribute('d'));
+      render();
+      gsap.to(state, { a: 1, duration: 1.2, ease: 'power2.out', delay: .1, onUpdate: render });
+      gsap.to(state, { k: 1, duration: 2, ease: 'expo.out', delay: .1, onUpdate: render });
+      gsap.to(coverContent.children, {
+        opacity: 1, y: 0, duration: 1.1, ease: 'expo.out', stagger: .09, delay: .45,
+        onComplete: function () { state.loaded = true; render(); }
+      });
+    })
+    .catch(function () {
+      root.classList.remove('has-intro');
+      ScrollTrigger.getAll().forEach(function (st) { st.kill(); });
+      gsap.set(nav, { clearProps: 'all' });
+      heroFrame.inert = false;
+      gsap.set(['.hero-title .line > span', '.hero-sub', '.hero-actions', '.video-toggle'], { clearProps: 'all' });
+    });
+
+  var rt;
+  addEventListener('resize', function () {
+    clearTimeout(rt);
+    rt = setTimeout(function () { mobile = matchMedia('(max-width: 767px)').matches; measure(); render(); ScrollTrigger.refresh(); }, 120);
+  });
+  document.fonts && document.fonts.ready.then(function () { ScrollTrigger.refresh(); });
+})();
+</script>
+</body>
+</html>

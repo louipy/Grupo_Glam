@@ -17,6 +17,9 @@ export interface PropiedadDemo {
   calle?: string;
   lat?: number;
   lng?: number;
+  // Servicios que pesan en Caracas: solo se muestran cuando se sabe que el inmueble los tiene.
+  planta?: boolean;   // planta eléctrica
+  pozo?: boolean;     // pozo de agua
 }
 
 export const propiedadesDemo: PropiedadDemo[] = [
@@ -28,7 +31,7 @@ export const propiedadesDemo: PropiedadDemo[] = [
     titulo: 'Apartamento de alta gama en Sebucán',
     destacado: true,
     tono: 'linear-gradient(135deg,#2E4034 0%,#17191D 100%)',
-    calle: 'Av. Sanz', lat: 10.4958, lng: -66.8378,
+    calle: 'Av. Sanz', lat: 10.4958, lng: -66.8378, planta: true, pozo: true,
   },
   {
     ref: 'DEMO-02', operacion: 'venta', tipo: 'casa',
@@ -38,17 +41,17 @@ export const propiedadesDemo: PropiedadDemo[] = [
     titulo: 'Casa con jardín en La Castellana',
     destacado: true,
     tono: 'linear-gradient(135deg,#B4884E 0%,#6B6E73 100%)',
-    calle: 'Av. Principal', lat: 10.4972, lng: -66.8588,
+    calle: 'Av. Principal', lat: 10.4972, lng: -66.8588, planta: true, pozo: true,
   },
   {
     ref: 'DEMO-03', operacion: 'alquiler', tipo: 'apartamento',
     zona: 'Los Palos Grandes', zonaSlug: 'los-palos-grandes',
-    precio: 250000, aConsultar: false,
+    precio: 4500, aConsultar: false,
     area: 210, habitaciones: 3, banos: 3, puestos: 2,
     titulo: 'Apartamento luminoso en Los Palos Grandes',
     destacado: true,
     tono: 'linear-gradient(135deg,#0B0C0E 0%,#2E4034 100%)',
-    calle: '3ª Transversal', lat: 10.5006, lng: -66.8430,
+    calle: '3ª Transversal', lat: 10.5006, lng: -66.8430, planta: true,
   },
   {
     ref: 'DEMO-04', operacion: 'venta', tipo: 'apartamento',
@@ -58,7 +61,7 @@ export const propiedadesDemo: PropiedadDemo[] = [
     titulo: 'Penthouse en Altamira',
     destacado: true,
     tono: 'linear-gradient(135deg,#241A2E 0%,#0B0A11 100%)',
-    calle: 'Av. Luis Roche', lat: 10.4979, lng: -66.8523,
+    calle: 'Av. Luis Roche', lat: 10.4979, lng: -66.8523, planta: true,
   },
   {
     ref: 'DEMO-05', operacion: 'alquiler', tipo: 'apartamento',
@@ -68,7 +71,7 @@ export const propiedadesDemo: PropiedadDemo[] = [
     titulo: 'Apartamento en Las Mercedes',
     destacado: false,
     tono: 'linear-gradient(135deg,#17191D 0%,#3A3540 100%)',
-    calle: 'Calle Madrid', lat: 10.4868, lng: -66.8636,
+    calle: 'Calle Madrid', lat: 10.4868, lng: -66.8636, pozo: true,
   },
   {
     ref: 'DEMO-06', operacion: 'venta', tipo: 'casa',
@@ -78,7 +81,7 @@ export const propiedadesDemo: PropiedadDemo[] = [
     titulo: 'Casa en Country Club',
     destacado: false,
     tono: 'linear-gradient(135deg,#2E4034 0%,#0B0A11 100%)',
-    calle: 'Av. del Club', lat: 10.4996, lng: -66.8692,
+    calle: 'Av. del Club', lat: 10.4996, lng: -66.8692, planta: true, pozo: true,
   },
   {
     ref: 'DEMO-07', operacion: 'venta', tipo: 'apartamento',
@@ -88,7 +91,7 @@ export const propiedadesDemo: PropiedadDemo[] = [
     titulo: 'Apartamento en Chuao',
     destacado: false,
     tono: 'linear-gradient(135deg,#17191D 0%,#2E4034 100%)',
-    calle: 'Av. Río de Janeiro', lat: 10.4835, lng: -66.8555,
+    calle: 'Av. Río de Janeiro', lat: 10.4835, lng: -66.8555, planta: true,
   },
   {
     ref: 'DEMO-08', operacion: 'alquiler', tipo: 'apartamento',
@@ -118,7 +121,7 @@ export const propiedadesDemo: PropiedadDemo[] = [
     titulo: 'Casa en La Trinidad',
     destacado: false,
     tono: 'linear-gradient(135deg,#B4884E 0%,#6B6E73 100%)',
-    calle: 'Calle El Vigía', lat: 10.4485, lng: -66.8562,
+    calle: 'Calle El Vigía', lat: 10.4485, lng: -66.8562, pozo: true,
   },
   {
     ref: 'DEMO-11', operacion: 'venta', tipo: 'casa',
@@ -128,7 +131,7 @@ export const propiedadesDemo: PropiedadDemo[] = [
     titulo: 'Casa en Sorocaima',
     destacado: false,
     tono: 'linear-gradient(135deg,#241A2E 0%,#0B0A11 100%)',
-    calle: 'Calle Los Samanes', lat: 10.4520, lng: -66.8448,
+    calle: 'Calle Los Samanes', lat: 10.4520, lng: -66.8448, planta: true, pozo: true,
   },
   {
     ref: 'DEMO-12', operacion: 'alquiler', tipo: 'apartamento',

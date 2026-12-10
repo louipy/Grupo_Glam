@@ -1,0 +1,1381 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Propiedades · Grupo Glam (vista previa)</title>
+<meta name="description" content="Inmuebles en venta y alquiler en Caracas, con mapa." />
+<meta name="theme-color" content="#0B0A11" />
+<link rel="icon" type="image/png" href="../favicon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Playfair+Display:wght@300;400&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script>document.documentElement.classList.add('js');</script>
+<!--
+  PROPIEDADES · catálogo con mapa (vista previa independiente, 2026-12-10)
+  Sustituirá a src/pages/propiedades/index.astro + CatalogoPropiedadCard.astro.
+
+  Decisiones (de la investigación y de lo hablado con el cliente):
+  · Computador: lista y mapa a la vez, siempre (con lista sola, la mayoría no encuentra el mapa).
+    El mapa va pegado al borde derecho y a la nav, a toda altura: es el plano de la búsqueda.
+  · El mapa filtra la lista al moverlo o acercarlo (siempre; zoom con la rueda o los dedos, sin
+    botones). Solo cuentan los gestos del usuario: los movimientos del propio mapa (encuadre,
+    ventana emergente) no filtran. «Ver toda Caracas» lo deshace.
+  · Pines con el precio (etiqueta rectangular, el radio de 2 px de la marca), uno por inmueble y
+    sin agrupar. Si una etiqueta pisaría a otra, va debajo de su punto con la punta hacia arriba.
+  · Tarjeta sobria: foto 4:3 sin velos ni etiquetas; urbanización, precio, tipo y calle; una
+    ficha con hab · baños · m² · puestos; planta eléctrica y pozo SOLO si el inmueble los tiene.
+    Un dato que falta no se pinta (nunca «0 hab»).
+  · Tarjeta ↔ pin: pasar por una enciende la otra (filete dorado bajo la foto / etiqueta en tinta).
+    Nunca se mueve el scroll del usuario ni el mapa por un hover.
+  · Móvil: primero la lista; botón flotante «Ver mapa» → mapa a pantalla completa bajo la nav;
+    tocar un pin sube su tarjeta abajo. El botón Atrás del teléfono cierra el mapa.
+    Selectores nativos en pantallas táctiles (la rueda del sistema); en escritorio, desplegable propio.
+  · Buscador con sugerencias de urbanizaciones (con su número de inmuebles) y sin tildes.
+  · Filtros activos como fichas que se quitan de un toque; estado vacío que propone qué filtro
+    quitar (con cuántos verías) y un WhatsApp con el mensaje ya escrito.
+  · La búsqueda queda en la dirección (?op=alquiler&tipo=casa…): se puede compartir y volver.
+  · Movimiento: una entrada al cargar (cabecera, filtros, lista; el mapa solo funde) y los pines
+    aparecen escalonados la primera vez. Nada más se anima al filtrar (es una acción frecuente).
+
+  CONTENIDO DE EJEMPLO: los 14 inmuebles DEMO de src/data/propiedades.sample.ts. Para el
+  prototipo: alquileres en US$ al mes, planta/pozo inventados para ver los dos casos, y fotos
+  reutilizadas de /destacados y /complementario (una por inmueble, ninguna repetida). El resto
+  muestra el estado «Fotografías en preparación». Mapa a color (decisión del cliente).
+
+  Reglas del compositor respetadas: fotos con radio 0 (zoom dentro de su marco sin máscara de
+  esquinas), sin filter animado, entradas con fill-mode backwards, solo transform/opacity.
+-->
+<style>
+  :root {
+    --ink: #14101C;
+    --ink-2: #3A3540;
+    --humo: #6B6E73;
+    --line: rgba(20, 16, 28, .14);
+    --line-2: rgba(20, 16, 28, .08);
+    --gold: #C9A46A;
+    --gold-hi: #DDB56C;
+    --avila: #2E4034;
+    --paper: #F6F3EC;
+    --lino: #E8E4DB;
+    --plate: #0B0A11;
+    --ph: #F1EEE8;
+    --ease-out: cubic-bezier(.23, 1, .32, 1);
+    --ease-ed: cubic-bezier(.2, 0, 0, 1);
+    --serif: 'Playfair Display', Georgia, serif;
+    --sans: 'Montserrat', system-ui, sans-serif;
+    /* Gutters de la nav (a ellos alinean el footer y aquí la cabecera y los filtros). */
+    --gut-l: clamp(16px, 3vw, 32px);
+    --gut-r: clamp(20px, 5vw, 54px);
+    /* Alto de la nav: relleno vertical + lo más alto entre logo (34) y enlaces (32). */
+    --nav-h: calc(2 * clamp(12px, 1.1vw, 16px) + max(clamp(28px, 3vw, 34px), 32px));
+  }
+  @media (max-width: 880px) {
+    :root { --nav-h: calc(2 * clamp(12px, 1.1vw, 16px) + 44px); }
+  }
+
+  * { box-sizing: border-box; }
+  html {
+    background: #100E17;
+    overscroll-behavior: none;
+    scrollbar-width: none;
+    -webkit-text-size-adjust: 100%;
+  }
+  html::-webkit-scrollbar { width: 0; height: 0; display: none; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    font-weight: 400;
+    line-height: 1.6;
+    color: var(--ink);
+    background: var(--lino);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  button { font: inherit; color: inherit; }
+  .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+
+  /* ================================ NAV (réplica de HeroNav sobre claro) ================================ */
+  .nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+    background: var(--plate);
+    border-bottom: 1px solid rgba(201, 164, 106, .18);
+  }
+  .nav-inner {
+    display: flex; align-items: center; justify-content: space-between; gap: 24px;
+    padding: clamp(12px, 1.1vw, 16px) var(--gut-r) clamp(12px, 1.1vw, 16px) var(--gut-l);
+    color: #F6F3EC;
+  }
+  .nav-logo { display: inline-flex; align-items: center; gap: 14px; height: clamp(28px, 3vw, 34px); color: currentColor; text-decoration: none; border-radius: 2px; }
+  .nav-logo img { height: 100%; width: auto; display: block; }
+  .nav-name { font-size: .8125rem; line-height: 1; letter-spacing: .06em; white-space: nowrap; }
+  .nav-name b { font-weight: 700; }
+  .nav-links { display: flex; align-items: center; gap: clamp(22px, 2.6vw, 40px); }
+  .nav-link {
+    position: relative; padding: 10px 0; color: currentColor;
+    font-weight: 500; font-size: .75rem; line-height: 1; letter-spacing: .16em; text-transform: uppercase;
+    text-decoration: none; opacity: .86; transition: opacity .3s ease;
+  }
+  .nav-link::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 4px; height: 1px; background: var(--gold-hi);
+    transform: scaleX(0); transform-origin: right; transition: transform .45s var(--ease-out);
+  }
+  .nav-link.is-active { opacity: 1; }
+  .nav-link.is-active::after { transform: scaleX(1); }
+  @media (hover: hover) and (pointer: fine) {
+    .nav-link:hover { opacity: 1; }
+    .nav-link:hover::after { transform: scaleX(1); transform-origin: left; }
+  }
+  .nav-burger {
+    display: none; flex-direction: column; justify-content: center; gap: 6px;
+    width: 44px; height: 44px; padding: 0 7px; margin-right: -7px;
+    color: currentColor; background: none; border: 0; cursor: pointer;
+  }
+  .nav-burger span { display: block; height: 1.5px; background: currentColor; }
+  .nav-burger span:nth-child(2) { width: 70%; }
+  .nav a:focus-visible, .nav button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 4px; }
+  @media (max-width: 880px) {
+    .nav-link, .nav-name { display: none; }
+    .nav-burger { display: inline-flex; }
+  }
+
+  /* Menú lateral (mismo del sitio, simplificado para la vista previa). */
+  .drawer { position: fixed; inset: 0; z-index: 70; }
+  .drawer[hidden] { display: none; }
+  .drawer-scrim { position: absolute; inset: 0; background: rgba(11, 10, 17, .6); opacity: 0; transition: opacity .24s ease; }
+  .drawer.is-open .drawer-scrim { opacity: 1; }
+  .drawer-panel {
+    position: absolute; inset: 0 auto 0 0; width: min(88vw, 440px);
+    display: flex; flex-direction: column; padding: 24px clamp(24px, 4vw, 44px) calc(28px + env(safe-area-inset-bottom));
+    background: #241A2E; color: #F6F3EC; overflow-y: auto;
+    transform: translateX(-100%); transition: transform .24s cubic-bezier(.32, .72, 0, 1);
+  }
+  .drawer.is-open .drawer-panel { transform: none; transition-duration: .42s; }
+  .drawer-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: clamp(36px, 7vh, 72px); }
+  .drawer-top img { width: 44px; height: auto; }
+  .drawer-close { width: 44px; height: 44px; display: grid; place-items: center; background: none; border: 1px solid rgba(221, 181, 108, .55); border-radius: 999px; color: #F6F3EC; cursor: pointer; }
+  .drawer-nav { display: flex; flex-direction: column; gap: clamp(8px, 1.6vh, 14px); }
+  .drawer-nav a { width: fit-content; padding: 4px 0; color: #F6F3EC; font: 400 clamp(1.8rem, 1.3rem + 1.6vw, 2.5rem)/1.12 var(--serif); text-decoration: none; }
+  .drawer-nav a.is-active { color: var(--gold-hi); }
+
+  /* ================================ PÁGINA ================================ */
+  /* Lámina de contenido (blanca, como las secciones claras de la home) que al final se levanta
+     y descubre el footer sticky. */
+  .pg {
+    position: relative; z-index: 1;
+    background: #FFFFFF;
+    box-shadow: 0 34px 60px -30px color-mix(in srgb, #0B0C0E 55%, transparent);
+  }
+
+  /* ---- Cabecera: título que dice qué hay (venta / alquiler) + interruptor de operación ---- */
+  .head {
+    display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 22px 40px;
+    padding: calc(var(--nav-h) + clamp(34px, 4.6vw, 70px)) var(--gut-r) 0 var(--gut-l);
+  }
+  .h1 {
+    margin: 0;
+    font: 300 clamp(2rem, 1.15rem + 3.2vw, 3.5rem)/1 var(--serif);
+    letter-spacing: .01em;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .h1-op { display: inline-block; }
+
+  /* Interruptor Comprar / Alquilar: una pastilla de tinta que se desliza (retargetable). */
+  .seg {
+    position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+    padding: 3px; background: #fff; border: 1px solid var(--line); border-radius: 2px;
+  }
+  .seg-thumb {
+    position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px);
+    background: var(--gold); border-radius: 1px;
+    transition: transform .34s var(--ease-out);
+  }
+  .seg[data-op="alquiler"] .seg-thumb { transform: translateX(100%); }
+  .seg-btn {
+    position: relative; z-index: 1; height: 42px; padding: 0 clamp(18px, 2vw, 28px);
+    background: none; border: 0; cursor: pointer;
+    font-weight: 600; font-size: 11.5px; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--humo); transition: color .25s ease;
+  }
+  .seg-btn[aria-pressed="true"] { color: var(--ink); }   /* tinta sobre dorado: 8:1 */
+  @media (hover: hover) and (pointer: fine) { .seg-btn[aria-pressed="false"]:hover { color: var(--ink); } }
+
+  /* ---- Barra de filtros ---- */
+  .bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    margin: clamp(22px, 2.6vw, 36px) var(--gut-r) 0 var(--gut-l);
+  }
+  .search { position: relative; flex: 1 1 320px; min-width: 0; }
+  .search-box {
+    display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 6px 0 16px;
+    background: #fff; border: 1px solid var(--line); border-radius: 2px;
+    transition: border-color .2s ease, box-shadow .2s ease;
+  }
+  .search-box:focus-within { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(201, 164, 106, .22); }
+  .search-ico { display: inline-flex; color: var(--humo); flex: 0 0 auto; }
+  .search input {
+    flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent;
+    font: 400 14px var(--sans); letter-spacing: .01em; color: var(--ink);
+  }
+  .search input::placeholder { color: #8C8A8E; }
+  .search input::-webkit-search-cancel-button { display: none; }
+  .search-clear {
+    width: 36px; height: 36px; display: grid; place-items: center; flex: 0 0 auto;
+    background: none; border: 0; border-radius: 2px; color: var(--humo); cursor: pointer;
+  }
+  .search-clear[hidden] { display: none; }
+  @media (hover: hover) and (pointer: fine) { .search-clear:hover { color: var(--ink); background: var(--ph); } }
+  .sugg {
+    position: absolute; top: calc(100% + 6px); left: 0; right: 0; max-width: 520px; z-index: 30;
+    margin: 0; padding: 6px; list-style: none; background: #fff;
+    border: 1px solid var(--line); border-radius: 2px; box-shadow: 0 18px 44px -22px rgba(20, 16, 28, .45);
+    transform-origin: top; transition: transform .16s var(--ease-out), opacity .14s ease;
+  }
+  .sugg[hidden] { display: none; }
+  .sugg.is-entering { opacity: 0; transform: translateY(-4px); }
+  .sugg-head { padding: 8px 10px 6px; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--humo); }
+  .sugg-opt {
+    display: flex; justify-content: space-between; gap: 16px; padding: 10px 10px; border-radius: 2px;
+    font-size: 14px; color: var(--ink-2); cursor: pointer;
+  }
+  .sugg-opt small { font-size: 12.5px; color: var(--humo); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sugg-opt.is-hi { background: rgba(201, 164, 106, .16); color: var(--ink); }
+  .sugg-opt mark { background: none; color: var(--ink); font-weight: 600; }
+
+  .flt { display: flex; gap: 10px; }
+  .flt-field { position: relative; display: flex; }
+  /* Selector nativo (táctil) con aspecto de ficha. En escritorio lo sustituye .dd. */
+  .sel {
+    appearance: none; -webkit-appearance: none;
+    height: 48px; padding: 0 38px 0 16px; min-width: 0;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%236B6E73' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 15px center;
+    border: 1px solid var(--line); border-radius: 2px;
+    font: 500 13px var(--sans); letter-spacing: .02em; color: var(--ink-2); cursor: pointer;
+  }
+  .sel.is-set { border-color: var(--ink); color: var(--ink); font-weight: 600; }
+
+  /* Desplegable propio (puntero fino). El <select> sigue debajo como fuente de verdad. */
+  .dd { position: relative; display: inline-flex; }
+  .dd-native { position: absolute !important; width: 1px; height: 1px; opacity: 0; pointer-events: none; clip-path: inset(50%); }
+  .dd-btn {
+    display: inline-flex; align-items: center; justify-content: space-between; gap: 12px;
+    height: 48px; padding: 0 15px 0 16px; background: #fff;
+    border: 1px solid var(--line); border-radius: 2px; cursor: pointer;
+    font: 500 13px var(--sans); letter-spacing: .02em; color: var(--ink-2); white-space: nowrap;
+    transition: border-color .2s ease, color .2s ease;
+  }
+  .dd-btn.is-set { border-color: var(--ink); color: var(--ink); font-weight: 600; }
+  @media (hover: hover) and (pointer: fine) { .dd-btn:hover { border-color: var(--ink); color: var(--ink); } }
+  .dd-chev { display: inline-flex; color: var(--humo); transition: transform .25s var(--ease-out); }
+  .dd-btn[aria-expanded="true"] .dd-chev { transform: rotate(180deg); }
+  .dd-btn--bare { height: 36px; padding: 0 2px; border: 0; background: none; gap: 8px; font-weight: 600; color: var(--ink); }
+  .sort { display: inline-flex; align-items: center; gap: 8px; }
+  .sort-lbl { font-size: 13px; color: var(--humo); }
+  .sel--bare { field-sizing: content; height: 36px; padding: 0 22px 0 0; border: 0; background-color: transparent; background-position: right 2px center; font-weight: 600; color: var(--ink); }
+  .dd-menu {
+    position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; min-width: 100%;
+    margin: 0; padding: 6px; list-style: none; background: #fff;
+    border: 1px solid var(--line); border-radius: 2px; box-shadow: 0 18px 44px -22px rgba(20, 16, 28, .45);
+    transform-origin: top left; transform: translateY(-4px) scale(.98); opacity: 0;
+    transition: transform .18s var(--ease-out), opacity .14s ease;
+  }
+  .dd--end .dd-menu { left: auto; right: 0; transform-origin: top right; }
+  .dd-menu.is-open { transform: none; opacity: 1; }
+  .dd-menu[hidden] { display: none; }
+  .dd-opt { padding: 10px 12px; border-radius: 2px; font-size: 13px; color: var(--ink-2); white-space: nowrap; cursor: pointer; }
+  .dd-opt.is-hi { background: rgba(201, 164, 106, .16); color: var(--ink); }
+  .dd-opt[aria-selected="true"] { color: var(--ink); font-weight: 600; }
+
+  /* ---- Lista + mapa ---- */
+  .split { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .list { padding: clamp(26px, 2.8vw, 40px) var(--gut-r) clamp(70px, 8vw, 120px) var(--gut-l); min-width: 0; }
+
+  .tb { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-bottom: clamp(22px, 2.4vw, 32px); }
+  .sum { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .sum b { font-weight: 600; color: var(--ink); }
+  .sum-sep { margin: 0 .35em; color: #B6B1A9; }
+  .linkbtn {
+    padding: 0; background: none; border: 0; cursor: pointer;
+    font: 600 13px var(--sans); color: var(--ink);
+    text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 1px; text-underline-offset: 4px;
+  }
+  @media (hover: hover) and (pointer: fine) { .linkbtn:hover { text-decoration-thickness: 2px; } }
+  .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+  .chips:empty { display: none; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 9px 0 12px;
+    background: #fff; border: 1px solid var(--line); border-radius: 2px; cursor: pointer;
+    font: 500 12.5px var(--sans); color: var(--ink);
+    transition: border-color .2s ease, transform .16s var(--ease-out);
+  }
+  .chip svg { color: var(--humo); }
+  .chip:active { transform: scale(.97); }
+  @media (hover: hover) and (pointer: fine) { .chip:hover { border-color: var(--ink); } .chip:hover svg { color: var(--ink); } }
+  .chips .linkbtn { margin-left: 4px; font-size: 12.5px; }
+
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(36px, 3.4vw, 52px) clamp(18px, 1.8vw, 28px); align-items: start; }
+  @media (min-width: 640px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  /* ---- Tarjeta ---- */
+  .card { display: block; color: inherit; text-decoration: none; border-radius: 2px; outline-offset: 6px; }
+  .card[hidden] { display: none; }
+  .card-media { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: var(--ph); }
+  .card-media img {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;
+    transition: transform .8s var(--ease-ed);
+  }
+  /* Filete dorado: la tarjeta cuyo pin señalas en el mapa. */
+  .card-media::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--gold);
+    transform: scaleX(0); transform-origin: left; transition: transform .32s var(--ease-out);
+  }
+  .card.is-linked .card-media::after { transform: scaleX(1); }
+  @media (hover: hover) and (pointer: fine) {
+    .card:hover .card-media img { transform: scale(1.03); }
+  }
+  .card-ph {
+    position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px;
+    font-size: 10.5px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: #8E8983;
+  }
+  .card-ph::before { content: ""; width: 28px; height: 1px; background: var(--gold); }
+
+  .card-body { padding-top: 15px; }
+  .card-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 18px; }
+  .card-zone { margin: 0; font: 400 clamp(1.22rem, 1rem + .55vw, 1.5rem)/1.18 var(--serif); color: var(--ink); text-wrap: balance; }
+  .card-price { margin: 0; font-weight: 500; font-size: 15px; line-height: 1.3; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .card-price small { font-size: 12px; font-weight: 400; color: var(--humo); }
+  .card-sub { margin: 5px 0 0; font-size: 13px; line-height: 1.4; color: var(--humo); }
+  .card-seen { color: var(--humo); }
+  .card-specs {
+    margin: 13px 0 0; padding-top: 11px; border-top: 1px solid var(--line-2);
+    font-size: 13.5px; line-height: 1.45; color: var(--ink-2); font-variant-numeric: tabular-nums;
+  }
+  .card-specs span + span::before, .card-extra span + span::before { content: "·"; margin: 0 .55em; color: #B6B1A9; }
+  .card-extra { margin: 6px 0 0; font-size: 12.5px; font-weight: 500; line-height: 1.4; color: var(--avila); }
+
+  /* ---- Estado vacío ---- */
+  .empty { max-width: 560px; padding: clamp(8px, 2vw, 24px) 0; }
+  .empty[hidden] { display: none; }
+  .empty-t { margin: 0; font: 400 clamp(1.4rem, 1.1rem + 1vw, 1.9rem)/1.2 var(--serif); color: var(--ink); }
+  .empty-sug { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 0; }
+  .empty-sug .chip { height: 40px; }
+  .empty-sug .chip small { color: var(--humo); font-weight: 400; }
+  .empty-wa { margin: 22px 0 0; font-size: 14px; line-height: 1.6; color: var(--ink-2); }
+  .empty-wa a { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 4px; }
+
+  /* ---- Mapa ---- */
+  .mapcol { position: relative; }
+  #map { position: absolute; inset: 0; background: #E9E6DF; }
+
+  /* Plano a color (OpenStreetMap), con un leve realce para que el verde del Ávila y los parques
+     den contraste. */
+  #map .leaflet-tile-pane { filter: saturate(1.08); }
+  .leaflet-container { font-family: var(--sans); }
+  .leaflet-control-attribution { font-size: 10px; background: rgba(255, 255, 255, .72) !important; }
+
+  /* Pines: etiqueta de precio con su punta. */
+  .gp { background: none; border: 0; }
+  .gp-tag {
+    position: absolute; left: 0; top: 0;
+    transform: translate(-50%, calc(-100% - 7px));
+    display: block; padding: 6px 9px 5px;
+    background: #fff; color: var(--ink);
+    border: 1px solid rgba(20, 16, 28, .16); border-radius: 2px;
+    font: 600 12px/1 var(--sans); letter-spacing: .01em; white-space: nowrap; font-variant-numeric: tabular-nums;
+    box-shadow: 0 4px 12px -4px rgba(20, 16, 28, .38);
+    cursor: pointer;
+    transition: background-color .16s ease, color .16s ease, border-color .16s ease, transform .2s var(--ease-out);
+  }
+  .gp-tag::after {
+    content: ""; position: absolute; left: 50%; top: 100%; width: 8px; height: 8px;
+    background: inherit; border-right: inherit; border-bottom: inherit;
+    transform: translate(-50%, -4px) rotate(45deg);
+  }
+  .gp-tag.is-seen { color: var(--humo); }
+  .gp.is-active .gp-tag { background: var(--ink); color: var(--paper); border-color: var(--ink); transform: translate(-50%, calc(-100% - 9px)); }
+  .gp.is-sel .gp-tag { background: var(--gold); color: var(--ink); border-color: var(--gold); transform: translate(-50%, calc(-100% - 9px)); }
+  /* Etiqueta debajo de su punto (cuando arriba pisaría a otra): la punta mira hacia arriba. */
+  .gp.is-below .gp-tag { transform: translate(-50%, 7px); }
+  .gp.is-below .gp-tag::after { top: auto; bottom: 100%; border: 0; border-left: inherit; border-top: inherit; transform: translate(-50%, 4px) rotate(45deg); }
+  .gp.is-below.is-active .gp-tag, .gp.is-below.is-sel .gp-tag { transform: translate(-50%, 9px); }
+  /* A un lado del punto (si arriba y abajo pisaría a otras): la punta mira al punto. */
+  .gp.is-right .gp-tag, .gp.is-right.is-active .gp-tag, .gp.is-right.is-sel .gp-tag { transform: translate(9px, -50%); }
+  .gp.is-left .gp-tag, .gp.is-left.is-active .gp-tag, .gp.is-left.is-sel .gp-tag { transform: translate(calc(-100% - 9px), -50%); }
+  .gp.is-right .gp-tag::after { left: 0; top: 50%; border: 0; border-left: inherit; border-bottom: inherit; transform: translate(-50%, -50%) rotate(45deg); }
+  .gp.is-left .gp-tag::after { left: 100%; top: 50%; border: 0; border-right: inherit; border-top: inherit; transform: translate(-50%, -50%) rotate(45deg); }
+  .gp:focus-visible { outline: none; }
+  .gp:focus-visible .gp-tag { outline: 2px solid var(--gold); outline-offset: 2px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .gp.is-in .gp-tag { animation: pin-in .5s var(--ease-out) backwards; animation-delay: var(--d, 0s); }
+  }
+  @keyframes pin-in { from { opacity: 0; } }
+
+  /* Ventana del pin (computador): mini tarjeta. */
+  .gpop .leaflet-popup-content-wrapper { padding: 0; overflow: hidden; border-radius: 2px; box-shadow: 0 22px 48px -18px rgba(20, 16, 28, .55); }
+  .gpop .leaflet-popup-content { margin: 0; width: 248px !important; line-height: 1.4; }
+  .gpop .leaflet-popup-tip { box-shadow: none; }
+  .mini, .leaflet-container a.mini, .leaflet-container .mini-acts a { display: block; color: var(--ink); text-decoration: none; }
+  .mini-media { position: relative; display: block; aspect-ratio: 16 / 10; background: var(--ph); overflow: hidden; }
+  .mini-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .mini-media .card-ph { font-size: 9.5px; gap: 10px; }
+  .mini-body { display: block; padding: 11px 14px 12px; }
+  .mini-zone { display: block; font: 400 17px/1.2 var(--serif); }
+  .mini-price { display: block; margin-top: 4px; font: 500 13.5px var(--sans); font-variant-numeric: tabular-nums; }
+  .mini-price small { font-size: 11.5px; color: var(--humo); font-weight: 400; }
+  .mini-specs { display: block; margin-top: 3px; font-size: 12px; color: var(--humo); font-variant-numeric: tabular-nums; }
+  .mini-acts { display: flex; border-top: 1px solid var(--line-2); }
+  .mini-acts a { flex: 1; padding: 10px 12px; text-align: center; font: 600 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); text-decoration: none; }
+  .mini-acts a + a { border-left: 1px solid var(--line-2); }
+  @media (hover: hover) and (pointer: fine) { .mini-acts a:hover { background: #F8F6F1; } }
+
+  /* Tarjeta inferior del mapa (móvil). */
+  .msheet {
+    position: absolute; left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 600;
+    display: grid; grid-template-columns: 112px minmax(0, 1fr); background: #fff; border-radius: 2px;
+    box-shadow: 0 20px 44px -18px rgba(20, 16, 28, .6); color: var(--ink); text-decoration: none; overflow: hidden;
+    transform: translateY(14px); opacity: 0; pointer-events: none;
+    transition: transform .26s var(--ease-out), opacity .18s ease;
+  }
+  .msheet.is-on { transform: none; opacity: 1; pointer-events: auto; }
+  .msheet .mini-media { aspect-ratio: auto; height: 100%; min-height: 104px; }
+  .msheet .mini-body { align-self: center; }
+  .msheet .card-ph { padding: 0 10px; text-align: center; font-size: 9px; letter-spacing: .14em; line-height: 1.5; gap: 10px; }
+
+  /* Botón flotante Ver mapa / Ver lista (pantallas sin vista dividida). */
+  .mtoggle {
+    position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 48;
+    display: none; align-items: center; gap: 10px; height: 48px; padding: 0 20px;
+    background: var(--ink); color: var(--paper); border: 0; border-radius: 2px; cursor: pointer;
+    font: 600 11.5px var(--sans); letter-spacing: .14em; text-transform: uppercase;
+    box-shadow: 0 14px 32px -12px rgba(11, 10, 17, .6);
+    transform: translateX(-50%);
+    transition: transform .18s var(--ease-out), opacity .3s ease, visibility .3s;
+  }
+  .mtoggle:active { transform: translateX(-50%) scale(.97); }
+  .mtoggle.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+  .mtoggle svg { color: var(--gold-hi); }
+
+  @media (min-width: 1080px) {
+    .split { grid-template-columns: minmax(0, 1fr) clamp(420px, 41vw, 800px); }
+    .list { padding-right: clamp(26px, 2.6vw, 44px); }
+    /* El mapa: pegado al borde derecho y bajo la nav, a toda altura. Solo se desplaza la lista. */
+    .mapcol {
+      position: sticky; top: var(--nav-h); align-self: start;
+      height: calc(100dvh - var(--nav-h));
+      margin-top: clamp(26px, 2.8vw, 40px);
+      border-left: 1px solid var(--line-2);
+    }
+    .msheet { display: none; }
+  }
+  @media (max-width: 1079px) {
+    .mapcol {
+      position: fixed; inset: var(--nav-h) 0 0 0; z-index: 45;
+      opacity: 0; visibility: hidden; pointer-events: none;
+      transition: opacity .22s ease, visibility 0s linear .22s;
+    }
+    body.map-open .mapcol { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .22s ease; }
+    body.map-open { overflow: hidden; }
+    .mtoggle { display: inline-flex; }
+    }
+  @media (max-width: 760px) {
+    .head { align-items: stretch; flex-direction: column; gap: 20px; }
+    .seg { width: 100%; }
+    .seg-btn { height: 44px; }
+    .search { flex-basis: 100%; }
+    .search input { font-size: 16px; } /* iOS no hace zoom al enfocar */
+    /* Filtros en una fila que se desliza con el dedo. */
+    .flt { flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; margin-right: calc(-1 * var(--gut-r)); padding-right: var(--gut-r); }
+    .flt::-webkit-scrollbar { display: none; }
+    .flt-field { flex: 0 0 auto; }
+    .sel { height: 44px; }
+    .tb { align-items: flex-start; }
+    .chip { height: 40px; }
+  }
+
+  /* ---- Entrada al cargar: una sola, en grupo ---- */
+  @media (prefers-reduced-motion: no-preference) {
+    .js .head  { animation: rise .75s var(--ease-ed) backwards; }
+    .js .bar   { animation: rise .75s var(--ease-ed) .08s backwards; }
+    .js .list  { animation: rise .75s var(--ease-ed) .16s backwards; }
+    .js .split > .mapcol { animation: fade .9s ease .1s backwards; }
+  }
+  @media (max-width: 1079px) { .js .split > .mapcol { animation: none; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+  @keyframes fade { from { opacity: 0; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .seg-thumb, .card-media img, .card-media::after, .dd-menu, .sugg, .msheet, .gp-tag, .drawer-panel { transition-duration: .01ms !important; }
+    .card:hover .card-media img { transform: none; }
+  }
+
+  /* ================================ FOOTER (réplica) ================================ */
+  .ft { position: sticky; bottom: 0; z-index: 0; background: #100E17; color: var(--lino); }
+  @media (prefers-reduced-motion: reduce) { .ft { position: static; } }
+  .ft-wrap { padding-inline: var(--gut-l) var(--gut-r); padding-block: clamp(56px, 8vw, 100px) clamp(28px, 3vw, 44px); }
+  .ft-grid { display: grid; grid-template-columns: 1fr; gap: clamp(32px, 4vw, 56px); }
+  @media (min-width: 560px) { .ft-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1024px) { .ft-grid { grid-template-columns: 1.4fr repeat(4, minmax(0, 1fr)); } }
+  .ft-brand { max-width: 320px; }
+  .ft-logo { width: 52px; height: auto; display: block; opacity: .95; }
+  .ft-brand-line { margin: 18px 0 0; font-weight: 300; font-style: italic; font-size: 15px; line-height: 1.6; color: color-mix(in srgb, var(--lino) 66%, transparent); }
+  .ft-col { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+  .ft-label { margin: 0 0 2px; font-weight: 600; font-size: 11px; line-height: 1; letter-spacing: .22em; text-transform: uppercase; color: var(--gold); }
+  .ft-link { color: color-mix(in srgb, var(--lino) 82%, transparent); text-decoration: none; font-size: 14px; letter-spacing: .01em; line-height: 1.3; box-shadow: inset 0 -1px 0 rgba(201, 164, 106, 0); transition: color .3s ease, box-shadow .3s ease; }
+  .ft-link:hover { color: var(--lino); box-shadow: inset 0 -1px 0 var(--gold); }
+  .ft-sede { font-size: 14px; line-height: 1.3; color: color-mix(in srgb, var(--lino) 52%, transparent); }
+  .ft-rule { border: 0; height: 1px; background: color-mix(in srgb, var(--gold) 24%, transparent); margin: clamp(40px, 5vw, 72px) 0; }
+  .ft-bottom { display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: space-between; font-size: 12px; letter-spacing: .02em; color: color-mix(in srgb, var(--lino) 48%, transparent); }
+  .ft-bottom-meta { font-weight: 500; letter-spacing: .14em; text-transform: uppercase; font-size: 11px; }
+
+  /* WhatsApp flotante (réplica). */
+  .fab {
+    position: fixed; right: clamp(8px, 1vw, 14px); bottom: clamp(16px, 2.4vw, 32px); z-index: 40;
+    display: inline-flex; align-items: center; justify-content: center;
+    width: clamp(52px, 5vw, 60px); height: clamp(52px, 5vw, 60px); border-radius: 999px;
+    background: #0B0C0E; color: #F5F3EE; border: 1px solid rgba(246, 243, 236, .14);
+    box-shadow: 0 10px 30px -12px rgba(11, 12, 14, .55);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: transform .18s var(--ease-out), opacity .4s ease, visibility .4s;
+  }
+  .fab.is-visible { opacity: 1; visibility: visible; pointer-events: auto; }
+  .fab svg { width: 52%; height: 52%; }
+  @media (hover: hover) and (pointer: fine) { .fab:hover { transform: translateY(-2px); } }
+  .fab:active { transform: scale(.94); }
+  body.map-open .fab { opacity: 0; visibility: hidden; pointer-events: none; }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav-inner">
+    <a href="/" class="nav-logo" aria-label="Grupo Glam Inmobiliaria, inicio">
+      <img src="../brand/grupoglam-diamond.png" alt="" width="384" height="410" />
+      <span class="nav-name" aria-hidden="true"><b>GRUPO</b>GLAM</span>
+    </a>
+    <nav class="nav-links" aria-label="Principal">
+      <a href="/propiedades" class="nav-link is-active" aria-current="page">Propiedades</a>
+      <a href="/invertir-desde-el-extranjero" class="nav-link">Invierte</a>
+      <a href="/nosotros" class="nav-link">Nosotros</a>
+      <a href="/contacto" class="nav-link">Contáctanos</a>
+      <button type="button" class="nav-burger" data-drawer-open aria-label="Abrir menú" aria-expanded="false" aria-controls="drawer"><span></span><span></span><span></span></button>
+    </nav>
+  </div>
+</header>
+
+<div id="drawer" class="drawer" hidden>
+  <div class="drawer-scrim" data-drawer-close></div>
+  <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="Menú de navegación">
+    <div class="drawer-top">
+      <img src="../brand/grupoglam-diamond-white.png" alt="Grupo Glam" width="384" height="410" />
+      <button type="button" class="drawer-close" aria-label="Cerrar menú" data-drawer-close>
+        <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M2 2l14 14M16 2 2 16" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <nav class="drawer-nav" aria-label="Menú">
+      <a href="/propiedades" class="is-active">Inmuebles disponibles</a>
+      <a href="/contacto">Vender un inmueble</a>
+      <a href="/invertir-desde-el-extranjero">Invertir desde el exterior</a>
+      <a href="/nosotros">Nosotros</a>
+      <a href="/contacto">Contacto</a>
+    </nav>
+  </aside>
+</div>
+
+<main class="pg">
+  <div class="head">
+    <h1 class="h1">Propiedades en <span class="h1-op" id="h1-op">venta</span></h1>
+    <div class="seg" id="seg" data-op="venta" role="group" aria-label="Operación">
+      <span class="seg-thumb" aria-hidden="true"></span>
+      <button type="button" class="seg-btn" data-op="venta" aria-pressed="true">Comprar</button>
+      <button type="button" class="seg-btn" data-op="alquiler" aria-pressed="false">Alquilar</button>
+    </div>
+  </div>
+
+  <div class="bar" role="search" aria-label="Filtros del catálogo">
+    <div class="search">
+      <div class="search-box">
+        <span class="search-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="5.2" stroke="currentColor" stroke-width="1.3"/><path d="M11 11l3.4 3.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>
+        <input id="q" type="search" placeholder="Urbanización, calle o código" autocomplete="off" spellcheck="false"
+          role="combobox" aria-label="Buscar por urbanización, calle o código" aria-expanded="false" aria-controls="sugg" aria-autocomplete="list" />
+        <button type="button" class="search-clear" id="q-clear" aria-label="Borrar búsqueda" hidden>
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2 2l8 8M10 2 2 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <ul class="sugg" id="sugg" role="listbox" aria-label="Urbanizaciones" hidden></ul>
+    </div>
+    <div class="flt">
+      <div class="flt-field">
+        <select id="f-tipo" class="sel" aria-label="Tipo de inmueble">
+          <option value="" data-any="Cualquier tipo">Tipo</option>
+          <option value="apartamento">Apartamento</option>
+          <option value="casa">Casa</option>
+          <option value="terreno">Terreno</option>
+          <option value="local">Local</option>
+          <option value="oficina">Oficina</option>
+        </select>
+      </div>
+      <div class="flt-field">
+        <select id="f-hab" class="sel" aria-label="Habitaciones mínimas">
+          <option value="" data-any="Cualquier número">Habitaciones</option>
+          <option value="1">1 o más</option>
+          <option value="2">2 o más</option>
+          <option value="3">3 o más</option>
+          <option value="4">4 o más</option>
+          <option value="5">5 o más</option>
+          <option value="6">6 o más</option>
+        </select>
+      </div>
+      <div class="flt-field">
+        <select id="f-precio" class="sel" aria-label="Precio"></select>
+      </div>
+    </div>
+  </div>
+
+  <div class="split">
+    <section class="list" aria-label="Resultados">
+      <div class="tb">
+        <p class="sum" id="sum" aria-live="polite"></p>
+        <div class="sort">
+          <span class="sort-lbl" aria-hidden="true">Ordenar</span>
+          <select id="f-orden" class="sel sel--bare" aria-label="Ordenar">
+            <option value="destacadas">Destacadas</option>
+            <option value="precio-asc">Precio: de menor a mayor</option>
+            <option value="precio-desc">Precio: de mayor a menor</option>
+            <option value="area-desc">Superficie: de mayor a menor</option>
+          </select>
+        </div>
+        <div class="chips" id="chips"></div>
+      </div>
+      <div class="grid" id="grid"></div>
+      <div class="empty" id="empty" hidden></div>
+    </section>
+
+    <aside class="mapcol" id="mapcol" aria-label="Mapa de inmuebles en Caracas">
+      <div id="map"></div>
+      <a class="msheet" id="msheet" href="#" aria-hidden="true" tabindex="-1"></a>
+    </aside>
+  </div>
+</main>
+
+<button type="button" class="mtoggle" id="mtoggle" aria-controls="mapcol">
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M1.5 3.5 5.5 2l5 1.5 4-1.5v10.5l-4 1.5-5-1.5-4 1.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M5.5 2v10.5M10.5 3.5V14" stroke="currentColor" stroke-width="1.2"/></svg>
+  <span id="mtoggle-t">Ver mapa</span>
+</button>
+
+<footer class="ft">
+  <div class="ft-wrap">
+    <div class="ft-grid">
+      <div class="ft-brand">
+        <img src="../brand/grupoglam-diamond.png" alt="Grupo Glam Inmobiliaria" width="384" height="410" class="ft-logo" />
+        <p class="ft-brand-line">Acompañando las buenas decisiones de inversión inmobiliaria.</p>
+      </div>
+      <div class="ft-col">
+        <p class="ft-label">Contacto</p>
+        <a href="tel:+584122398253" class="ft-link">+58 (412) 239 8253</a>
+        <a href="https://wa.me/584122398253" target="_blank" rel="noopener" class="ft-link">WhatsApp</a>
+      </div>
+      <div class="ft-col">
+        <p class="ft-label">Redes</p>
+        <a href="https://instagram.com/grupo_glam" target="_blank" rel="noopener" class="ft-link">Instagram · @grupo_glam</a>
+        <a href="https://tiktok.com/@grupo_glam" target="_blank" rel="noopener" class="ft-link">TikTok · @grupo_glam</a>
+        <a href="https://www.grupoinmueblesglam.com" target="_blank" rel="noopener" class="ft-link">grupoinmueblesglam.com</a>
+      </div>
+      <div class="ft-col">
+        <p class="ft-label">Explorar</p>
+        <a href="/propiedades" class="ft-link">Propiedades</a>
+        <a href="/nosotros" class="ft-link">Nosotros</a>
+        <a href="/contacto" class="ft-link">Contacto</a>
+      </div>
+      <div class="ft-col">
+        <p class="ft-label">Sede</p>
+        <span class="ft-sede">Caracas, Venezuela</span>
+      </div>
+    </div>
+    <hr class="ft-rule" />
+    <div class="ft-bottom">
+      <span>© 2026 Grupo Glam Inmobiliaria. Todos los derechos reservados.</span>
+      <span class="ft-bottom-meta">Powered by Inxanity Studios</span>
+    </div>
+  </div>
+</footer>
+
+<a href="https://wa.me/584122398253" target="_blank" rel="noopener" class="fab" aria-label="Escríbenos por WhatsApp">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51l-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.71.306 1.263.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.885-9.885 9.885m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
+</a>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // ---------------------------------------------------------------- Datos (DEMO)
+  // img: [carpeta, base, anchos, formatos]. Sin img → «Fotografías en preparación».
+  const D = 'destacados', C = 'complementario';
+  const STD = [[640, 1280], ['avif', 'webp', 'jpg']];
+  const DATA = [
+    { ref: 'DEMO-02', op: 'venta', tipo: 'casa', zona: 'La Castellana', zs: 'la-castellana', calle: 'Av. Principal', precio: 1450000, area: 620, hab: 6, banos: 7, puestos: 4, planta: true, pozo: true, lat: 10.4972, lng: -66.8588, img: [D, 'la-castellana-jardin', ...STD], alt: 'Casa con jardín y piscina en La Castellana' },
+    { ref: 'DEMO-04', op: 'venta', tipo: 'apartamento', zona: 'Altamira', zs: 'altamira', calle: 'Av. Luis Roche', precio: 2850000, area: 520, hab: 4, banos: 5, puestos: 3, planta: true, pozo: false, lat: 10.4979, lng: -66.8523, img: [D, 'altamira-terraza', ...STD], alt: 'Terraza con vista al Ávila en Altamira' },
+    { ref: 'DEMO-01', op: 'venta', tipo: 'apartamento', zona: 'Sebucán', zs: 'sebucan', calle: 'Av. Sanz', precio: 870000, area: 450, hab: 5, banos: 4, puestos: 3, planta: true, pozo: true, lat: 10.4958, lng: -66.8378, img: [D, 'sebucan-edificio', ...STD], alt: 'Edificio residencial en Sebucán' },
+    { ref: 'DEMO-07', op: 'venta', tipo: 'apartamento', zona: 'Chuao', zs: 'chuao', calle: 'Av. Río de Janeiro', precio: 1200000, area: 320, hab: 3, banos: 3, puestos: 2, planta: true, pozo: false, lat: 10.4835, lng: -66.8555, img: [C, 'edificio-torre', ...STD], alt: 'Torre residencial en Chuao' },
+    { ref: 'DEMO-13', op: 'venta', tipo: 'apartamento', zona: 'Los Dos Caminos', zs: 'los-dos-caminos', calle: 'Av. Rómulo Gallegos', precio: 520000, area: 130, hab: 2, banos: 2, puestos: 1, planta: false, pozo: false, lat: 10.5012, lng: -66.8285, img: [C, 'salon-interior', ...STD], alt: 'Salón con piso de mármol y vista a la montaña' },
+    { ref: 'DEMO-06', op: 'venta', tipo: 'casa', zona: 'Country Club', zs: 'country-club', calle: 'Av. del Club', precio: 4200000, area: 920, hab: 6, banos: 7, puestos: 4, planta: true, pozo: true, lat: 10.4996, lng: -66.8692 },
+    { ref: 'DEMO-10', op: 'venta', tipo: 'casa', zona: 'La Trinidad', zs: 'la-trinidad', calle: 'Calle El Vigía', precio: 1850000, area: 480, hab: 5, banos: 5, puestos: 3, planta: false, pozo: true, lat: 10.4485, lng: -66.8562 },
+    { ref: 'DEMO-11', op: 'venta', tipo: 'casa', zona: 'Sorocaima', zs: 'sorocaima', calle: 'Calle Los Samanes', precio: 2650000, area: 620, hab: 5, banos: 6, puestos: 4, planta: true, pozo: true, lat: 10.4520, lng: -66.8448 },
+    { ref: 'DEMO-09', op: 'venta', tipo: 'apartamento', zona: 'Los Ruices', zs: 'los-ruices', calle: 'Av. Principal', precio: 690000, area: 160, hab: 3, banos: 2, puestos: 2, planta: false, pozo: false, lat: 10.4892, lng: -66.8258 },
+    { ref: 'DEMO-14', op: 'venta', tipo: 'apartamento', zona: 'Palo Verde', zs: 'palo-verde', calle: 'Av. Sucre', precio: 480000, area: 140, hab: 3, banos: 2, puestos: null, planta: false, pozo: false, lat: 10.4930, lng: -66.8005 },
+    { ref: 'DEMO-03', op: 'alquiler', tipo: 'apartamento', zona: 'Los Palos Grandes', zs: 'los-palos-grandes', calle: '3ª Transversal', precio: 4500, area: 210, hab: 3, banos: 3, puestos: 2, planta: true, pozo: false, lat: 10.5006, lng: -66.8430, img: [D, 'los-palos-grandes-interior', ...STD], alt: 'Salón luminoso en Los Palos Grandes' },
+    { ref: 'DEMO-05', op: 'alquiler', tipo: 'apartamento', zona: 'Las Mercedes', zs: 'las-mercedes', calle: 'Calle Madrid', precio: 3800, area: 180, hab: 3, banos: 3, puestos: 2, planta: false, pozo: true, lat: 10.4868, lng: -66.8636, img: [C, 'salon-provisional', [960, 1920], ['jpg']], alt: 'Salón amueblado con cortinas mostaza' },
+    { ref: 'DEMO-08', op: 'alquiler', tipo: 'apartamento', zona: 'El Bosque', zs: 'el-bosque', calle: 'Av. Libertador', precio: 2200, area: 140, hab: 2, banos: 2, puestos: 1, planta: false, pozo: false, lat: 10.4928, lng: -66.8478 },
+    { ref: 'DEMO-12', op: 'alquiler', tipo: 'apartamento', zona: 'Colinas de Bello Monte', zs: 'colinas-de-bello-monte', calle: 'Calle Chopin', precio: 1500, area: 120, hab: 2, banos: 2, puestos: 1, planta: false, pozo: false, lat: 10.4718, lng: -66.8722 },
+  ];
+  DATA.forEach((p, i) => { p.i = i; });
+
+  const PRECIOS = {
+    venta: [['', 'Precio'], ['-500000', 'Hasta US$ 500 mil'], ['500000-1000000', 'US$ 500 mil – 1 M'], ['1000000-2000000', 'US$ 1 M – 2 M'], ['2000000-', 'Más de US$ 2 M']],
+    alquiler: [['', 'Precio al mes'], ['-2000', 'Hasta US$ 2.000'], ['2000-3500', 'US$ 2.000 – 3.500'], ['3500-', 'Más de US$ 3.500']],
+  };
+  const TIPO_SING = { apartamento: 'Apartamento', casa: 'Casa', terreno: 'Terreno', local: 'Local', oficina: 'Oficina' };
+  const WA = 'https://wa.me/584122398253';
+
+  // ---------------------------------------------------------------- Utilidades
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const norm = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const miles = (n) => n.toLocaleString('de-DE');
+  const precioTxt = (p) => p.precio == null ? 'Precio a consultar' : 'US$\u00A0' + miles(p.precio);
+  const precioHtml = (p) => p.precio == null ? 'Precio a consultar'
+    : 'US$&nbsp;' + miles(p.precio) + (p.op === 'alquiler' ? ' <small>/ mes</small>' : '');
+  function precioCorto(p) {
+    if (p.precio == null) return 'Consultar';
+    if (p.op === 'alquiler') return miles(p.precio) + '/mes';
+    if (p.precio >= 1e6) return String(+(p.precio / 1e6).toFixed(2)).replace('.', ',') + ' M';
+    return Math.round(p.precio / 1000) + ' mil';
+  }
+  const plural = (n, s, pl) => n + ' ' + (n === 1 ? s : pl);
+  const slug = (p) => `/propiedad/${p.op}-${p.tipo}-${p.zs}-${p.ref.toLowerCase()}`;
+  const specs = (p) => [
+    p.hab ? plural(p.hab, 'hab', 'hab') : null,
+    p.banos ? plural(p.banos, 'baño', 'baños') : null,
+    p.area ? p.area + ' m²' : null,
+    p.puestos ? plural(p.puestos, 'puesto', 'puestos') : null,
+  ].filter(Boolean);
+  const extras = (p) => [p.planta ? 'Planta eléctrica' : null, p.pozo ? 'Pozo de agua' : null].filter(Boolean);
+  function pictureHtml(p, sizes, eager) {
+    if (!p.img) return '<span class="card-ph">Fotografías en preparación</span>';
+    const [dir, base, ws, fmts] = p.img;
+    const set = (ext) => ws.map((w) => `../${dir}/${base}-${w}.${ext} ${w}w`).join(', ');
+    const src = fmts.filter((f) => f !== 'jpg').map((f) => `<source type="image/${f}" srcset="${set(f)}" sizes="${sizes}">`).join('');
+    return `<picture>${src}<img src="../${dir}/${base}-${ws[0]}.jpg" srcset="${set('jpg')}" sizes="${sizes}" alt="${esc(p.alt || '')}" width="1280" height="960" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></picture>`;
+  }
+
+  // Inmuebles que el visitante ya abrió en esta sesión (como un enlace visitado).
+  const SEEN_KEY = 'gg-vistos';
+  let seen = new Set();
+  try { seen = new Set(JSON.parse(sessionStorage.getItem(SEEN_KEY) || '[]')); } catch (e) {}
+  function markSeen(ref) {
+    seen.add(ref);
+    try { sessionStorage.setItem(SEEN_KEY, JSON.stringify([...seen])); } catch (e) {}
+  }
+
+  // ---------------------------------------------------------------- Estado (+ dirección)
+  const state = { op: 'venta', q: '', tipo: '', hab: 0, precio: '', orden: 'destacadas', bounds: null };
+  (function readURL() {
+    const u = new URLSearchParams(location.search);
+    if (u.get('op') === 'alquiler') state.op = 'alquiler';
+    state.q = u.get('q') || '';
+    state.tipo = u.get('tipo') || '';
+    state.hab = parseInt(u.get('hab'), 10) || 0;
+    state.precio = u.get('precio') || '';
+    state.orden = u.get('orden') || 'destacadas';
+  })();
+  function writeURL() {
+    const u = new URLSearchParams();
+    if (state.op !== 'venta') u.set('op', state.op);
+    if (state.q) u.set('q', state.q);
+    if (state.tipo) u.set('tipo', state.tipo);
+    if (state.hab) u.set('hab', state.hab);
+    if (state.precio) u.set('precio', state.precio);
+    if (state.orden !== 'destacadas') u.set('orden', state.orden);
+    const qs = u.toString();
+    history.replaceState(history.state, '', location.pathname + (qs ? '?' + qs : ''));
+  }
+
+  function inRange(p, token) {
+    if (!token) return true;
+    if (p.precio == null) return false;
+    const [a, b] = token.split('-');
+    return p.precio >= (a ? +a : 0) && p.precio <= (b ? +b : Infinity);
+  }
+  // `skip`: un filtro que se ignora (para el estado vacío: «si quitas X verías N»).
+  function matches(p, skip) {
+    if (p.op !== state.op) return false;
+    if (skip !== 'q' && state.q) {
+      const hay = norm(`${p.zona} ${p.calle} ${p.ref} ${TIPO_SING[p.tipo]}`);
+      if (!norm(state.q).split(/\s+/).every((w) => hay.includes(w))) return false;
+    }
+    if (skip !== 'tipo' && state.tipo && p.tipo !== state.tipo) return false;
+    if (skip !== 'hab' && state.hab && !((p.hab || 0) >= state.hab)) return false;
+    if (skip !== 'precio' && !inRange(p, state.precio)) return false;
+    return true;
+  }
+  const inBounds = (p, b = state.bounds) => !b || b.contains([p.lat, p.lng]);
+
+  // ---------------------------------------------------------------- Tarjetas (una vez)
+  const grid = $('#grid');
+  const cards = {};
+  DATA.forEach((p, i) => {
+    const a = document.createElement('a');
+    a.className = 'card';
+    a.href = slug(p);
+    a.dataset.ref = p.ref;
+    const ex = extras(p);
+    a.innerHTML =
+      `<div class="card-media">${pictureHtml(p, '(min-width: 1080px) 28vw, (min-width: 640px) 46vw, 92vw', i < 2)}</div>` +
+      `<div class="card-body">` +
+        `<div class="card-top"><h2 class="card-zone">${esc(p.zona)}</h2><p class="card-price">${precioHtml(p)}</p></div>` +
+        `<p class="card-sub">${TIPO_SING[p.tipo]} · ${esc(p.calle)}<span class="card-seen"></span></p>` +
+        `<p class="card-specs">${specs(p).map((s) => `<span>${s}</span>`).join('')}</p>` +
+        (ex.length ? `<p class="card-extra">${ex.map((s) => `<span>${s}</span>`).join('')}</p>` : '') +
+      `</div>`;
+    a.addEventListener('mouseenter', () => link(p.ref, true));
+    a.addEventListener('mouseleave', () => link(p.ref, false));
+    a.addEventListener('focus', () => link(p.ref, true));
+    a.addEventListener('blur', () => link(p.ref, false));
+    a.addEventListener('click', () => markSeen(p.ref));
+    cards[p.ref] = a;
+    grid.appendChild(a);
+  });
+  function paintSeen() {
+    DATA.forEach((p) => { $('.card-seen', cards[p.ref]).textContent = seen.has(p.ref) ? ' · Visto' : ''; });
+  }
+
+  // ---------------------------------------------------------------- Selectores
+  const fTipo = $('#f-tipo'), fHab = $('#f-hab'), fPrecio = $('#f-precio'), fOrden = $('#f-orden');
+  function fillPrecio() {
+    fPrecio.innerHTML = PRECIOS[state.op].map(([v, t]) => `<option value="${v}"${v ? '' : ' data-any="Cualquier precio"'}>${t}</option>`).join('');
+    fPrecio.value = state.precio;
+    if (fPrecio.value !== state.precio) state.precio = '';
+  }
+  fillPrecio();
+  // Valores de la dirección que no existen en los selectores se descartan (nada queda «a medias»).
+  fTipo.value = state.tipo; if (fTipo.value !== state.tipo) state.tipo = '';
+  fHab.value = state.hab ? String(state.hab) : ''; if (fHab.value !== (state.hab ? String(state.hab) : '')) state.hab = 0;
+  fOrden.value = state.orden; if (fOrden.value !== state.orden) { state.orden = 'destacadas'; fOrden.value = 'destacadas'; }
+
+  const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const enhanced = new Map();
+  // Desplegable propio para ratón (alineado, con teclado). En táctil se queda el nativo.
+  function enhance(select, opts = {}) {
+    const wrap = document.createElement('div');
+    wrap.className = 'dd' + (opts.end ? ' dd--end' : '');
+    select.parentNode.insertBefore(wrap, select);
+    wrap.appendChild(select);
+    select.classList.add('dd-native');
+    select.tabIndex = -1;
+    select.setAttribute('aria-hidden', 'true');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'dd-btn' + (opts.bare ? ' dd-btn--bare' : '');
+    btn.setAttribute('aria-haspopup', 'listbox');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-label', select.getAttribute('aria-label'));
+    btn.innerHTML = '<span class="dd-label"></span><span class="dd-chev" aria-hidden="true"><svg width="10" height="6" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+    const menu = document.createElement('ul');
+    menu.className = 'dd-menu';
+    menu.setAttribute('role', 'listbox');
+    menu.hidden = true;
+    wrap.append(btn, menu);
+    let open = false, hi = -1, hideT = 0;
+    function build() {
+      menu.innerHTML = '';
+      Array.from(select.options).forEach((o, idx) => {
+        const li = document.createElement('li');
+        li.className = 'dd-opt';
+        li.setAttribute('role', 'option');
+        li.textContent = (o.value === "" && o.dataset.any) || o.textContent;
+        li.addEventListener('click', () => choose(idx));
+        li.addEventListener('mousemove', () => highlight(idx));
+        menu.appendChild(li);
+      });
+      sync();
+    }
+    function sync() {
+      $('.dd-label', btn).textContent = select.options[select.selectedIndex]?.textContent || '';
+      btn.classList.toggle('is-set', !opts.bare && select.value !== '');
+      Array.from(menu.children).forEach((li, i) => li.setAttribute('aria-selected', String(i === select.selectedIndex)));
+    }
+    function highlight(i) {
+      const items = menu.children;
+      if (items[hi]) items[hi].classList.remove('is-hi');
+      hi = Math.max(0, Math.min(i, items.length - 1));
+      if (items[hi]) items[hi].classList.add('is-hi');
+    }
+    function onDoc(e) { if (!wrap.contains(e.target)) setOpen(false); }
+    function setOpen(v) {
+      if (v === open) return;
+      open = v;
+      btn.setAttribute('aria-expanded', String(v));
+      clearTimeout(hideT);
+      if (v) {
+        enhanced.forEach((o, s) => { if (s !== select) o.close(); });
+        menu.hidden = false;
+        requestAnimationFrame(() => menu.classList.add('is-open'));
+        highlight(select.selectedIndex);
+        document.addEventListener('pointerdown', onDoc, true);
+      } else {
+        menu.classList.remove('is-open');
+        document.removeEventListener('pointerdown', onDoc, true);
+        hideT = setTimeout(() => { if (!open) menu.hidden = true; }, 160);
+      }
+    }
+    function choose(idx) {
+      select.selectedIndex = idx;
+      sync();
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      setOpen(false);
+      btn.focus();
+    }
+    btn.addEventListener('click', () => setOpen(!open));
+    btn.addEventListener('keydown', (e) => {
+      const k = e.key;
+      if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); if (!open) setOpen(true); else highlight(hi + (k === 'ArrowDown' ? 1 : -1)); }
+      else if (k === 'Home' && open) { e.preventDefault(); highlight(0); }
+      else if (k === 'End' && open) { e.preventDefault(); highlight(menu.children.length - 1); }
+      else if (k === 'Enter' || k === ' ') { e.preventDefault(); if (open) choose(hi); else setOpen(true); }
+      else if (k === 'Escape' && open) { e.preventDefault(); setOpen(false); }
+      else if (k === 'Tab' && open) setOpen(false);
+    });
+    build();
+    enhanced.set(select, { build, sync, close: () => setOpen(false) });
+  }
+  function syncSelects() {
+    [fTipo, fHab, fPrecio].forEach((s) => s.classList.toggle('is-set', s.value !== ''));
+    enhanced.forEach((o) => o.sync());
+  }
+  if (fine) {
+    enhance(fTipo); enhance(fHab); enhance(fPrecio); enhance(fOrden, { bare: true, end: true });
+  }
+
+  fTipo.addEventListener('change', () => { state.tipo = fTipo.value; render(); });
+  fHab.addEventListener('change', () => { state.hab = parseInt(fHab.value, 10) || 0; render(); });
+  fPrecio.addEventListener('change', () => { state.precio = fPrecio.value; render(); });
+  fOrden.addEventListener('change', () => { state.orden = fOrden.value; render({ keepMap: true }); });
+
+  // ---------------------------------------------------------------- Operación (Comprar / Alquilar)
+  const seg = $('#seg'), h1op = $('#h1-op');
+  function setOp(op, first) {
+    state.op = op;
+    seg.dataset.op = op;
+    seg.querySelectorAll('.seg-btn').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.op === op)));
+    const word = op === 'venta' ? 'venta' : 'alquiler';
+    if (h1op.textContent !== word) {
+      h1op.textContent = word;
+      if (!first && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        h1op.animate([{ opacity: 0, transform: 'translateY(.18em)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.23,1,.32,1)' });
+      }
+    }
+    if (!first) {
+      state.precio = '';
+      state.bounds = null;
+      fillPrecio();
+      enhanced.get(fPrecio)?.build();
+      render();
+    }
+  }
+  seg.addEventListener('click', (e) => {
+    const b = e.target.closest('.seg-btn');
+    if (b && b.dataset.op !== state.op) setOp(b.dataset.op);
+  });
+  setOp(state.op, true);
+
+  // ---------------------------------------------------------------- Buscador con sugerencias
+  const q = $('#q'), qClear = $('#q-clear'), sugg = $('#sugg');
+  q.value = state.q;
+  let sItems = [], sHi = -1;
+  function zonesFor(text) {
+    const counts = new Map();
+    DATA.forEach((p) => { if (p.op === state.op) counts.set(p.zona, (counts.get(p.zona) || 0) + 1); });
+    const t = norm(text);
+    return [...counts].filter(([z]) => !t || norm(z).includes(t))
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es')).slice(0, 7);
+  }
+  function hlMatch(z, t) {
+    if (!t) return esc(z);
+    const i = norm(z).indexOf(norm(t));
+    if (i < 0) return esc(z);
+    return esc(z.slice(0, i)) + '<mark>' + esc(z.slice(i, i + t.length)) + '</mark>' + esc(z.slice(i + t.length));
+  }
+  function openSugg() {
+    const t = q.value.trim();
+    sItems = zonesFor(t);
+    if (!sItems.length || (sItems.length === 1 && norm(sItems[0][0]) === norm(t))) { closeSugg(); return; }
+    sHi = -1;
+    sugg.innerHTML = `<li class="sugg-head" role="presentation">${t ? 'Urbanizaciones' : (state.op === 'venta' ? 'Urbanizaciones con inmuebles en venta' : 'Urbanizaciones con inmuebles en alquiler')}</li>` +
+      sItems.map(([z, n], i) => `<li class="sugg-opt" role="option" id="sg-${i}" data-i="${i}"><span>${hlMatch(z, t)}</span><small>${plural(n, 'inmueble', 'inmuebles')}</small></li>`).join('');
+    if (sugg.hidden) {
+      sugg.hidden = false;
+      sugg.classList.add('is-entering');
+      requestAnimationFrame(() => sugg.classList.remove('is-entering'));
+    }
+    q.setAttribute('aria-expanded', 'true');
+  }
+  function closeSugg() {
+    sugg.hidden = true;
+    q.setAttribute('aria-expanded', 'false');
+    q.removeAttribute('aria-activedescendant');
+  }
+  function hiSugg(i) {
+    const opts = sugg.querySelectorAll('.sugg-opt');
+    opts.forEach((o) => o.classList.remove('is-hi'));
+    sHi = (i + opts.length) % opts.length;
+    opts[sHi].classList.add('is-hi');
+    q.setAttribute('aria-activedescendant', opts[sHi].id);
+  }
+  function pickSugg(i) {
+    q.value = sItems[i][0];
+    state.q = q.value;
+    closeSugg();
+    qClear.hidden = false;
+    render();
+  }
+  let qT = 0;
+  q.addEventListener('input', () => {
+    qClear.hidden = !q.value;
+    openSugg();
+    clearTimeout(qT);
+    qT = setTimeout(() => { state.q = q.value.trim(); render(); }, 140);
+  });
+  q.addEventListener('focus', openSugg);
+  q.addEventListener('blur', () => setTimeout(closeSugg, 120));
+  q.addEventListener('keydown', (e) => {
+    const open = !sugg.hidden;
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) openSugg(); else hiSugg(sHi + 1); }
+    else if (e.key === 'ArrowUp' && open) { e.preventDefault(); hiSugg(sHi - 1); }
+    else if (e.key === 'Enter') { if (open && sHi >= 0) { e.preventDefault(); pickSugg(sHi); } else { closeSugg(); state.q = q.value.trim(); render(); } }
+    else if (e.key === 'Escape') { if (open) closeSugg(); else if (q.value) { q.value = ''; qClear.hidden = true; state.q = ''; render(); } }
+  });
+  sugg.addEventListener('pointerdown', (e) => {
+    const o = e.target.closest('.sugg-opt');
+    if (o) { e.preventDefault(); pickSugg(+o.dataset.i); }
+  });
+  qClear.hidden = !q.value;
+  qClear.addEventListener('click', () => { q.value = ''; qClear.hidden = true; state.q = ''; render(); q.focus(); });
+
+  // ---------------------------------------------------------------- Mapa
+  let map = null, layer = null, firstPins = true, userMove = false;
+  const markerByRef = {};      // ref → marker (pin propio o grupo que lo contiene)
+  let selRef = null, curPopup = null;
+  const mapEl = $('#map');
+  const wide = matchMedia('(min-width: 1080px)');
+
+  function ensureMap() {
+    if (map || !window.L) return;
+    map = L.map(mapEl, {
+      zoomControl: false, minZoom: 11, maxZoom: 18, zoomSnap: .25, wheelPxPerZoomLevel: 110,
+      maxBounds: L.latLngBounds([10.35, -67.10], [10.60, -66.66]), maxBoundsViscosity: .9,
+    });
+    map.attributionControl.setPrefix(false);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(map);
+    layer = L.layerGroup().addTo(map);
+    // Solo los gestos del usuario filtran la lista (no el encuadre automático ni la ventana del pin).
+    const intent = () => { userMove = true; };
+    map.on('dragstart', intent);
+    mapEl.addEventListener('wheel', intent, { passive: true });
+    mapEl.addEventListener('dblclick', intent);
+    mapEl.addEventListener('keydown', (e) => { if (/^(Arrow|\+|-|=)/.test(e.key)) intent(); });
+    mapEl.addEventListener('touchstart', (e) => { if (e.touches.length > 1) intent(); }, { passive: true });
+    map.on('moveend', () => {
+      if (!userMove) return;
+      userMove = false;
+      state.bounds = map.getBounds();
+      render({ fromMap: true });
+    });
+    map.on('zoomend', drawPins);
+    map.on('click', () => { closeSheet(); });
+    // Solo al cerrar la ventana vigente (abrir otra cierra la anterior y no debe deseleccionar).
+    map.on('popupclose', (e) => { if (e.popup === curPopup) { curPopup = null; select(null); } });
+    const first = DATA.filter((p) => matches(p));
+    if (first.length) fitTo(first, false);
+    else map.setView([10.488, -66.85], 13, { animate: false });   // sin resultados: Caracas este
+    drawPins();
+  }
+
+  function fitTo(list, animate = true) {
+    if (!map || !list.length) return;
+    if (list.length === 1) map.setView([list[0].lat, list[0].lng], 15, { animate });
+    else map.fitBounds(L.latLngBounds(list.map((p) => [p.lat, p.lng])), { padding: wide.matches ? [70, 70] : [44, 44], maxZoom: 15, animate });
+  }
+
+  function drawPins() {
+    if (!map) return;
+    layer.clearLayers();
+    for (const k in markerByRef) delete markerByRef[k];
+    const pts = DATA.filter((p) => matches(p)).map((p) => ({ p, pt: map.latLngToLayerPoint([p.lat, p.lng]) }));
+    pts.sort((a, b) => (b.p.precio || 0) - (a.p.precio || 0));
+    // Siempre una etiqueta de precio por inmueble (sin agrupar). Si la etiqueta encima de su punto
+    // pisaría otra ya colocada, va debajo del punto (con la punta hacia arriba): las dos se leen y
+    // se pueden pulsar, y cada una sigue señalando su sitio exacto.
+    const placed = [];
+    const hits = (r) => placed.some((q) => r.l < q.r && r.r > q.l && r.t < q.b && r.b > q.t);
+    // Orden de preferencia: encima, debajo, a la derecha, a la izquierda del punto.
+    pts.forEach((a) => {
+      const w = precioCorto(a.p).length * 7.4 + 22, x = a.pt.x, y = a.pt.y;
+      const spots = [
+        ['', { l: x - w / 2, r: x + w / 2, t: y - 35, b: y - 5 }],
+        ['is-below', { l: x - w / 2, r: x + w / 2, t: y + 5, b: y + 35 }],
+        ['is-right', { l: x + 5, r: x + 9 + w, t: y - 14, b: y + 14 }],
+        ['is-left', { l: x - 9 - w, r: x - 5, t: y - 14, b: y + 14 }],
+      ];
+      const pick = spots.find(([, r]) => !hits(r)) || spots[0];
+      a.spot = pick[0];
+      placed.push(pick[1]);
+    });
+    const first = firstPins;
+    pts.forEach((a, gi) => {
+      const p = a.p;
+      const cls = 'gp' + (a.spot ? ' ' + a.spot : '') + (selRef === p.ref ? ' is-sel' : '');
+      const m = L.marker([p.lat, p.lng], {
+        icon: L.divIcon({ className: cls, html: `<span class="gp-tag${seen.has(p.ref) ? ' is-seen' : ''}">${precioCorto(p)}</span>`, iconSize: null }),
+        riseOnHover: true, keyboard: true,
+      });
+      m._ggZ = 0;
+      m.on('mouseover', () => link(p.ref, true));
+      m.on('mouseout', () => { if (selRef !== p.ref) link(p.ref, false); });
+      m.on('click', () => select(p.ref));
+      m.on('add', () => {
+        const el = m.getElement();
+        el.setAttribute('role', 'button');
+        el.setAttribute('aria-label', `${p.zona}, ${precioTxt(p)}`);
+        // Primera vez: aparecen escalonadas (40 ms entre una y otra, máx. 0,5 s en total).
+        if (first) { el.classList.add('is-in'); el.style.setProperty('--d', Math.min(gi * .04, .5).toFixed(3) + 's'); }
+      });
+      m.addTo(layer);
+      markerByRef[p.ref] = m;
+    });
+    firstPins = false;
+  }
+
+  // Tarjeta ↔ pin.
+  function link(ref, on) {
+    cards[ref]?.classList.toggle('is-linked', on);
+    const m = markerByRef[ref];
+    const el = m && m.getElement && m.getElement();
+    if (el) { el.classList.toggle('is-active', on); m.setZIndexOffset(on ? 1000 : m._ggZ); }
+  }
+
+  function miniHtml(p, cls = '') {
+    const dir = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
+    return `<a class="mini ${cls}" href="${slug(p)}" data-ref="${p.ref}">` +
+      `<span class="mini-media">${pictureHtml(p, '248px')}</span>` +
+      `<span class="mini-body"><span class="mini-zone">${esc(p.zona)}</span><span class="mini-price">${precioHtml(p)}</span>` +
+      `<span class="mini-specs">${specs(p).slice(0, 3).join(' · ')}</span></span></a>` +
+      (cls ? '' : `<span class="mini-acts"><a href="${slug(p)}" data-ref="${p.ref}">Ver inmueble</a><a href="${dir}" target="_blank" rel="noopener">Cómo llegar</a></span>`);
+  }
+  function select(ref) {
+    if (selRef && selRef !== ref) {
+      const prev = markerByRef[selRef];
+      prev?.getElement()?.classList.remove('is-sel');
+      link(selRef, false);
+    }
+    selRef = ref;
+    if (!ref) return;
+    userMove = false;
+    const p = DATA.find((x) => x.ref === ref);
+    markerByRef[ref]?.getElement()?.classList.add('is-sel');
+    link(ref, true);
+    if (wide.matches) {
+      curPopup = L.popup({ closeButton: false, offset: [0, -40], className: 'gpop', minWidth: 248, maxWidth: 248, autoPanPadding: [30, 30] })
+        .setLatLng([p.lat, p.lng]).setContent(miniHtml(p));
+      curPopup.openOn(map);
+    } else {
+      openSheet(p);
+    }
+  }
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('.mini[data-ref], .mini-acts a[data-ref]');
+    if (a) markSeen(a.dataset.ref);
+  });
+
+  // Tarjeta inferior (móvil).
+  const sheet = $('#msheet');
+  function openSheet(p) {
+    sheet.href = slug(p);
+    sheet.innerHTML = `<span class="mini-media">${pictureHtml(p, '112px')}</span>` +
+      `<span class="mini-body"><span class="mini-zone">${esc(p.zona)}</span><span class="mini-price">${precioHtml(p)}</span><span class="mini-specs">${specs(p).join(' · ')}</span></span>`;
+    sheet.dataset.ref = p.ref;
+    sheet.removeAttribute('aria-hidden');
+    sheet.tabIndex = 0;
+    sheet.classList.add('is-on');
+  }
+  function closeSheet() {
+    if (!sheet.classList.contains('is-on')) return;
+    sheet.classList.remove('is-on');
+    sheet.setAttribute('aria-hidden', 'true');
+    sheet.tabIndex = -1;
+    select(null);
+  }
+  sheet.addEventListener('click', () => markSeen(sheet.dataset.ref));
+
+  // Controles del mapa.
+
+  // Mapa a pantalla completa en móvil/tableta. Atrás del teléfono lo cierra.
+  const body = document.body, mtoggle = $('#mtoggle'), mtoggleT = $('#mtoggle-t');
+  function openMap() {
+    ensureMap();
+    body.classList.add('map-open');
+    mtoggleT.textContent = 'Ver lista';
+    history.pushState({ ggmap: 1 }, '');
+    requestAnimationFrame(() => { map.invalidateSize(); });
+  }
+  function closeMap(fromPop) {
+    if (!body.classList.contains('map-open')) return;
+    if (!fromPop && history.state && history.state.ggmap) { history.back(); return; }
+    body.classList.remove('map-open');
+    mtoggleT.textContent = 'Ver mapa';
+    closeSheet();
+  }
+  mtoggle.addEventListener('click', () => (body.classList.contains('map-open') ? closeMap() : openMap()));
+  addEventListener('popstate', () => closeMap(true));
+  wide.addEventListener('change', () => {
+    if (wide.matches) { closeMap(true); ensureMap(); setTimeout(() => map && map.invalidateSize(), 60); }
+  });
+
+  // ---------------------------------------------------------------- Pintado de resultados
+  const sum = $('#sum'), chips = $('#chips'), empty = $('#empty');
+  const X = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
+  const optText = (sel, v) => Array.from(sel.options).find((o) => o.value === String(v))?.textContent || v;
+
+  function activeFilters() {
+    const f = [];
+    if (state.q) f.push(['q', `«${state.q}»`]);
+    if (state.tipo) f.push(['tipo', optText(fTipo, state.tipo)]);
+    if (state.hab) f.push(['hab', `${state.hab}+ habitaciones`]);
+    if (state.precio) f.push(['precio', optText(fPrecio, state.precio)]);
+    return f;
+  }
+  function clearFilter(k) {
+    if (k === 'q') { state.q = ''; q.value = ''; qClear.hidden = true; }
+    if (k === 'tipo') { state.tipo = ''; fTipo.value = ''; }
+    if (k === 'hab') { state.hab = 0; fHab.value = ''; }
+    if (k === 'precio') { state.precio = ''; fPrecio.value = ''; }
+    if (k === 'bounds') { state.bounds = null; }
+  }
+  chips.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-clear]');
+    if (!b) return;
+    const k = b.dataset.clear;
+    if (k === 'all') ['q', 'tipo', 'hab', 'precio', 'bounds'].forEach(clearFilter);
+    else clearFilter(k);
+    render();
+  });
+  empty.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-clear]');
+    if (b) { clearFilter(b.dataset.clear); render(); }
+  });
+  sum.addEventListener('click', (e) => {
+    if (e.target.closest('[data-allmap]')) { state.bounds = null; render(); }
+  });
+
+  function waLink() {
+    const t = state.tipo ? TIPO_SING[state.tipo].toLowerCase() : 'un inmueble';
+    let msg = `Hola, busco ${t} en ${state.op === 'venta' ? 'venta' : 'alquiler'} en ${state.q || 'Caracas'}`;
+    if (state.hab) msg += `, de ${state.hab} habitaciones o más`;
+    if (state.precio) msg += `, ${optText(fPrecio, state.precio).toLowerCase()}`;
+    return `${WA}?text=${encodeURIComponent(msg + '.')}`;
+  }
+
+  function render(opts = {}) {
+    const base = DATA.filter((p) => matches(p));
+    const shown = base.filter((p) => inBounds(p));
+    const cmp = {
+      'destacadas': (a, b) => a.i - b.i,
+      'precio-asc': (a, b) => (a.precio ?? Infinity) - (b.precio ?? Infinity),
+      'precio-desc': (a, b) => (b.precio ?? -1) - (a.precio ?? -1),
+      'area-desc': (a, b) => (b.area || 0) - (a.area || 0),
+    }[state.orden];
+    shown.sort(cmp);
+    const vis = new Set(shown.map((p) => p.ref));
+    DATA.forEach((p) => { cards[p.ref].hidden = !vis.has(p.ref); });
+    shown.forEach((p) => grid.appendChild(cards[p.ref]));
+    paintSeen();
+
+    // Resumen: cuántos, de qué y entre qué precios.
+    const n = shown.length;
+    const opTxt = state.op === 'venta' ? 'en venta' : 'en alquiler';
+    if (!n) sum.innerHTML = '';
+    else {
+      // Solo el número (pedido del cliente). Si el mapa está filtrando, el enlace para volver a todo.
+      let txt = `<b>${plural(n, 'inmueble', 'inmuebles')}</b>`;
+      if (state.bounds) txt += ` <span class="sum-sep" aria-hidden="true">·</span> <button type="button" class="linkbtn" data-allmap>Ver toda Caracas</button>`;
+      sum.innerHTML = txt;
+    }
+
+    const f = activeFilters();
+    chips.innerHTML = f.map(([k, t]) => `<button type="button" class="chip" data-clear="${k}" aria-label="Quitar filtro ${esc(t)}">${esc(t)}${X}</button>`).join('') +
+      (f.length > 1 ? '<button type="button" class="linkbtn" data-clear="all">Quitar todos</button>' : '');
+
+    // Estado vacío: qué filtro quitar y cuántos verías.
+    empty.hidden = n > 0;
+    if (!n) {
+      const tries = [];
+      if (state.bounds) tries.push(['bounds', 'Ver toda Caracas', base.length]);
+      ['q', 'tipo', 'hab', 'precio'].forEach((k) => {
+        const lbl = f.find((x) => x[0] === k);
+        if (lbl) tries.push([k, `Quitar «${lbl[1].replace(/[«»]/g, '')}»`, DATA.filter((p) => matches(p, k) && inBounds(p)).length]);
+      });
+      const sug = tries.filter((t) => t[2] > 0).sort((a, b) => b[2] - a[2]).slice(0, 3);
+      empty.innerHTML = `<p class="empty-t">Ningún inmueble ${opTxt} coincide con esta búsqueda.</p>` +
+        (sug.length ? `<div class="empty-sug">${sug.map(([k, t, c]) => `<button type="button" class="chip" data-clear="${k}">${esc(t)} <small>· verías ${c}</small></button>`).join('')}</div>` : '') +
+        `<p class="empty-wa">¿Buscas algo concreto? Escríbenos por <a href="${waLink()}" target="_blank" rel="noopener">WhatsApp</a> con lo que necesitas y lo buscamos contigo.</p>`;
+    }
+
+    syncSelects();
+    writeURL();
+    if (!opts.fromMap && !opts.keepMap) {
+      if (map) map.closePopup();
+      drawPins();
+      if (!state.bounds) fitTo(base);
+    } else if (opts.keepMap && map) {
+      drawPins();
+    }
+  }
+
+  // ---------------------------------------------------------------- Menú lateral
+  const drawer = $('#drawer');
+  document.querySelectorAll('[data-drawer-open]').forEach((b) => b.addEventListener('click', () => {
+    drawer.hidden = false;
+    requestAnimationFrame(() => drawer.classList.add('is-open'));
+    b.setAttribute('aria-expanded', 'true');
+  }));
+  drawer.querySelectorAll('[data-drawer-close]').forEach((b) => b.addEventListener('click', () => {
+    drawer.classList.remove('is-open');
+    document.querySelectorAll('[data-drawer-open]').forEach((x) => x.setAttribute('aria-expanded', 'false'));
+    setTimeout(() => { drawer.hidden = true; }, 260);
+  }));
+
+  // ---------------------------------------------------------------- WhatsApp y Ver mapa junto al footer
+  const fab = $('.fab'), main = $('.pg');
+  let tick = false;
+  function bottomUI() {
+    tick = false;
+    const near = main.getBoundingClientRect().bottom <= innerHeight - 120;
+    fab.classList.toggle('is-visible', !near);
+    mtoggle.classList.toggle('is-hidden', near && !body.classList.contains('map-open'));
+  }
+  addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(bottomUI); } }, { passive: true });
+  addEventListener('resize', bottomUI, { passive: true });
+
+  // ---------------------------------------------------------------- Inicio
+  render({ keepMap: true });
+  if (wide.matches) ensureMap();
+  bottomUI();
+})();
+</script>
+</body>
+</html>
