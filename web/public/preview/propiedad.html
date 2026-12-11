@@ -32,13 +32,22 @@
     (contactForms.ts: nombre y correo obligatorios, WhatsApp y nota opcionales) adaptado a la
     ficha: el inmueble ya está elegido, así que el «¿Comprar o alquilar?» se convierte en
     «Visitarlo / Más información». Mismo lenguaje que «¿Qué necesitas?» de la home.
+    (2026-12-10) Lead clasificado: un solo botón con el logo de WhatsApp («Solicitar visita» o
+    «Pedir información» según el selector) que, con los datos válidos, abre WhatsApp con la ficha
+    del inmueble y los datos del cliente ya escritos. Titular en imperativo: «Compra este
+    apartamento» en venta, «Alquila este apartamento» en alquiler (el tipo sale del inmueble).
   · Computador: el formulario acompaña la lectura (columna pegada a la nav) hasta Ubicación.
     Móvil: va al final como banda oscura, y una barra inferior (precio + «Solicitar visita» +
     WhatsApp) aparece al dejar atrás la portada y se retira sobre el formulario y el footer.
   · Galería en la columna, con ritmo editorial (ancho completo, 7/5, 5/7) en vez de mosaico de
     portal; visor a pantalla completa con deslizamiento 1:1, teclado y Atrás del teléfono.
+    (2026-12-10) Con ratón, la galería es una ventana de alto fijo con su propia barra fina a la
+    derecha: la rueda la recorre solo si el puntero se movió dentro de ella; si la galería llega
+    bajo un puntero quieto mientras se baja la página, la página sigue bajando. En táctil, igual
+    que antes (sin scroll anidado).
   · Ubicación: mapa a color que no secuestra el scroll en el teléfono (un dedo mueve la página)
-    y dos salidas útiles: abrir en Google Maps y cómo llegar.
+    y dos salidas útiles: abrir en Google Maps y cómo llegar. Con ratón, la rueda acerca y aleja
+    (misma regla: solo tras mover el puntero dentro del mapa).
   · Compartir la ficha (el público mira en el móvil y decide en el PC): menú del sistema en el
     teléfono; en el computador copia el enlace.
   · Movimiento: un solo momento, el telón de la galería la primera vez que se ve. El resto es
@@ -414,6 +423,13 @@
     /* Dwell del anclaje: la barra permanece arriba durante este recorrido extra antes de
        despegarse. Es el "instante presente" que pediste entre apilado y paso completo. */
     .pd-specbar-pin { height: calc(var(--pd-spec-h) + clamp(200px, 32vh, 340px)); }
+    /* (2026-12-10) El dwell ya no deja un hueco en blanco: el margen negativo devuelve ese
+       recorrido al flujo, así «La propiedad» arranca justo bajo la barra y, mientras la barra
+       sigue anclada, el contenido pasa por debajo de ella (z-index 7). La barra y su anclaje no
+       cambian. La caja vacía del dwell no captura clics. */
+    /* Se devuelve todo el dwell menos un respiro (clamp 32-56 px) entre la barra y el titular. */
+    .pd-specbar-pin { margin-bottom: calc(clamp(32px, 3.2vw, 56px) - clamp(200px, 32vh, 340px)); pointer-events: none; }
+    .pd-specbar { pointer-events: auto; }
   }
   /* Número + etiqueta EN LÍNEA ("6 HABITACIONES"), alineados a la baseline: el número manda
      (tamaño/peso) y la etiqueta lo acompaña en versalitas. Sin divisiones y sin crecer → se
@@ -591,6 +607,33 @@
   @media (prefers-reduced-motion: reduce) {
     .js .fx-gal.is-armed .fx-veil { display: none; }
   }
+  /* Ventana con scroll propio (solo con ratón; la clase .is-sc la pone el script).
+     Sin el puntero movido dentro (.is-hot), overflow hidden: la rueda pasa a la página.
+     El padding/margen de 4px deja ver el anillo de foco de las fotos en los bordes. */
+  .fx-galw { position: relative; }
+  .fx-rail { display: none; }
+  .fx-galw.is-sc .fx-galsc {
+    height: clamp(440px, 68vh, 660px); padding: 4px; margin: -4px;
+    overflow-y: hidden; scrollbar-width: none;
+  }
+  .fx-galw.is-sc .fx-galsc::-webkit-scrollbar { display: none; }
+  .fx-galw.is-sc.is-hot .fx-galsc { overflow-y: auto; }
+  /* Barra: un filete de 1px en el margen derecho, fuera de las fotos; el tirador es un trazo de
+     3px que se afirma cuando la rueda recorre la galería y se ensancha bajo el puntero. Zona
+     de agarre de 14px. Se mueve con transform (compositor). */
+  .fx-galw.is-sc .fx-rail {
+    display: block; position: absolute; top: 0; bottom: 0; width: 14px;
+    right: calc(-.5 * var(--gx) - 7px); cursor: pointer; touch-action: none;
+  }
+  .fx-rail[hidden] { display: none !important; }
+  .fx-rail::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--line-2); }
+  .fx-rail i {
+    position: absolute; top: 0; left: 50%; width: 3px; margin-left: -1.5px; height: 40px;
+    background: var(--ink); opacity: .32;
+    transition: opacity .2s ease, scale .2s var(--ease-out);
+  }
+  .fx-galw.is-hot .fx-rail i { opacity: .7; }
+  .fx-rail:hover i, .fx-rail.is-drag i { opacity: .9; scale: 1.7 1; }
 
   /* ---- Ubicación ---- */
   .fx-addr { font-size: 1.0625rem; line-height: 1.5; color: var(--ink-2); margin-bottom: clamp(16px, 2vw, 24px) !important; }
@@ -628,8 +671,6 @@
     .fc-in { max-width: 640px; padding: clamp(48px, 9vw, 72px) var(--gx) calc(clamp(56px, 10vw, 80px) + env(safe-area-inset-bottom)); }
   }
   .fc-t { font-family: var(--serif); font-weight: 400; font-size: clamp(1.5rem, 1.2rem + .8vw, 1.85rem); line-height: 1.15; text-wrap: balance; }
-  .fc-meta { margin-top: 8px !important; font-size: .8125rem; line-height: 1.5; color: var(--mist); }
-  .fc-meta b { font-weight: 600; color: var(--cream); font-variant-numeric: tabular-nums; }
   .fc-form { margin-top: clamp(20px, 2.2vw, 26px); }
   .fc-form[hidden] { display: none; }
   .fc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
@@ -710,9 +751,35 @@
   /* ================================ SIMILARES ================================ */
   .fs { padding: clamp(24px, 3vw, 48px) var(--gx) clamp(64px, 7vw, 104px); background: #FFFFFF; }
   .fs .fx-head { border-top: 0; padding-top: 0; }
-  .fs-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(36px, 3vw, 44px) clamp(18px, 2vw, 30px); }
-  @media (min-width: 640px) { .fs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (min-width: 1080px) { .fs-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  /* Carrusel: una fila; 1 tarjeta y un asomo de la siguiente en el teléfono, 2 y 3 en anchos mayores.
+     La pista se mueve con transform (compositor). El padding/margen de 8px deja ver el foco. */
+  .fs-vp { overflow: hidden; padding: 8px; margin: -8px; touch-action: pan-y; }
+  .fs-track { --gap: clamp(18px, 2vw, 30px); display: flex; gap: var(--gap); }
+  .fs-track > .card { flex: 0 0 84%; min-width: 0; }
+  @media (min-width: 640px) { .fs-track > .card { flex-basis: calc((100% - var(--gap)) / 2); } }
+  @media (min-width: 1080px) { .fs-track > .card { flex-basis: calc((100% - 2 * var(--gap)) / 3); } }
+  .fs-track.is-anim { transition: transform .7s var(--ease-in-out); }
+  .fs-track.is-drag .card { pointer-events: none; }
+  /* Controles: la línea del tiempo a la izquierda, pausa y flechas a la derecha. Sin aros. */
+  .fs-ctl { display: flex; align-items: center; gap: 4px; margin-top: clamp(20px, 2vw, 28px); }
+  .fs-ctl[hidden] { display: none; }
+  /* El reloj del carrusel: una animación invisible (sin línea a la vista, decisión del usuario);
+     al terminar, avanza; pausarla congela el tiempo exacto. Empuja las flechas a la derecha. */
+  .fs-prog { position: relative; flex: 1; height: 1px; }
+  .fs-prog i { position: absolute; inset: 0; opacity: 0; transform: scaleX(0); transform-origin: left; }
+  .fs-ctl.is-run .fs-prog i { animation: fs-prog var(--fs-dwell, 3.5s) linear forwards; }
+  .fs-ctl.is-hold .fs-prog i { animation-play-state: paused; }
+  @keyframes fs-prog { to { transform: scaleX(1); } }
+  .fs-btn {
+    width: 44px; height: 44px; display: grid; place-items: center; padding: 0;
+    background: none; border: 0; color: var(--ink); opacity: .72; cursor: pointer;
+    transition: opacity .2s ease, color .2s ease, transform .16s var(--ease-out);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .fs-btn svg { width: 18px; height: 18px; }
+  .fs-btn:active { transform: scale(.92); }
+  @media (hover: hover) and (pointer: fine) { .fs-btn:hover { opacity: 1; color: var(--gold-ink); } }
+  @media (prefers-reduced-motion: reduce) { .fs-track.is-anim { transition: none; } }
   .card { display: block; color: inherit; text-decoration: none; outline-offset: 6px; }
   .card-media { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: var(--ph); }
   .card-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .8s var(--ease-ed); }
@@ -772,8 +839,14 @@
     transition: border-color .25s ease, background-color .25s ease, transform .16s var(--ease-out);
   }
   .lb-btn svg { width: 20px; height: 20px; }
+  /* Cerrar: solo la X, sin aro (decisión del usuario). Zona de toque de 48px intacta. */
+  .lb-top .lb-btn { border-color: transparent; transition: color .2s ease, transform .16s var(--ease-out); }
+  .lb-top .lb-btn svg { width: 24px; height: 24px; }
   .lb-btn:active { transform: scale(.94); }
-  @media (hover: hover) and (pointer: fine) { .lb-btn:hover { border-color: var(--gold-hi); background: rgba(246, 243, 236, .06); } }
+  @media (hover: hover) and (pointer: fine) {
+    .lb-btn:hover { border-color: var(--gold-hi); background: rgba(246, 243, 236, .06); }
+    .lb-top .lb-btn:hover { border-color: transparent; background: none; color: var(--gold-hi); }
+  }
   .lb-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: pan-y; }
   .lb-track { position: absolute; inset: 0; display: flex; will-change: transform; }
   .lb-track.is-anim { transition: transform .42s var(--ease-drawer); }
@@ -995,6 +1068,8 @@
                 <span class="fx-act-l">Ver las 6 fotos</span>
               </button>
             </div>
+            <div class="fx-galw" data-galw>
+            <div class="fx-galsc" data-galsc>
             <div class="fx-gal" data-gal>
               <button type="button" class="fx-ph fx-ph--a" data-lb-open="1" aria-label="Ampliar foto 2 de 6: Salón principal">
                 <picture>
@@ -1032,6 +1107,9 @@
                 <span class="fx-veil" aria-hidden="true" style="--d: 230ms"></span>
               </button>
             </div>
+            </div>
+            <div class="fx-rail" aria-hidden="true"><i></i></div>
+            </div>
           </section>
 
           <!-- UBICACIÓN -->
@@ -1058,8 +1136,8 @@
             <div class="fc-bg" aria-hidden="true"><img src="../destacados/sebucan-edificio-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" /></div>
             <div class="fc-prog" aria-hidden="true"><i></i></div>
             <div class="fc-in">
-              <h2 class="fc-t" id="fc-t">Comprar este apartamento</h2>
-              <p class="fc-meta"><b>US$ 870.000</b> · Ref. DEMO-01 · <span data-left>2 datos obligatorios</span></p>
+              <!-- Venta: «Compra este …»; alquiler: «Alquila este …» (lo fija el script con P.op). -->
+              <h2 class="fc-t" id="fc-t">Compra este apartamento</h2>
 
               <form class="fc-form" novalidate data-form>
                 <div class="fc-grid">
@@ -1090,20 +1168,19 @@
                     <div class="fc-box"><input id="fc-nota" name="nota" type="text" placeholder="Un día y una hora que te vengan bien" data-ph-visita="Un día y una hora que te vengan bien" data-ph-info="Lo que quieras saber del inmueble" /></div>
                   </div>
                 </div>
-                <button type="submit" class="fc-cta"><span data-cta>Solicitar la visita</span></button>
-                <a class="fc-or" data-wa target="_blank" rel="noopener" href="https://wa.me/584122398253">
+                <button type="submit" class="fc-cta">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.47 14.38c-.3-.15-1.73-.85-2-.95-.27-.1-.47-.15-.67.15-.2.3-.77.95-.95 1.15-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.76-1.66-2.06-.17-.3-.02-.46.13-.61.14-.14.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.6-.92-2.2-.24-.58-.49-.5-.67-.51l-.57-.01c-.2 0-.52.07-.8.37-.27.3-1.05 1.02-1.05 2.5 0 1.47 1.08 2.9 1.23 3.1.15.2 2.11 3.23 5.12 4.53.71.31 1.27.49 1.71.63.72.23 1.37.2 1.89.12.58-.09 1.73-.71 1.98-1.39.24-.68.24-1.26.17-1.39-.07-.12-.27-.2-.57-.35ZM12.04 21.5h-.01a9.47 9.47 0 0 1-4.82-1.32l-.35-.2-3.58.94.96-3.49-.23-.36a9.44 9.44 0 0 1-1.45-5.04c0-5.22 4.26-9.47 9.49-9.47 2.53 0 4.91.99 6.7 2.78a9.42 9.42 0 0 1 2.78 6.7c0 5.22-4.26 9.46-9.47 9.46Zm8.06-17.52A11.36 11.36 0 0 0 12.04.65C5.76.65.65 5.76.65 12.04c0 2 .52 3.95 1.52 5.68L.56 23.35l5.77-1.51a11.35 11.35 0 0 0 5.71 1.46h.01c6.28 0 11.39-5.11 11.39-11.39 0-3.04-1.19-5.9-3.34-8.05Z"/></svg>
-                  Escribir por WhatsApp
-                </a>
+                  <span data-cta>Solicitar visita</span>
+                </button>
               </form>
 
               <div class="fc-done" data-done hidden>
                 <span class="fc-tick" aria-hidden="true"></span>
-                <p class="fc-done-h" tabindex="-1" data-done-h>Gracias. Hemos recibido tu solicitud.</p>
-                <p class="fc-done-p">Te responde un consultor dedicado a tu búsqueda en menos de 2 horas.</p>
-                <a class="fc-or" data-wa target="_blank" rel="noopener" href="https://wa.me/584122398253">
+                <p class="fc-done-h" tabindex="-1" data-done-h>Tu mensaje ya está en WhatsApp.</p>
+                <p class="fc-done-p">Envíalo desde ahí y te responde un consultor dedicado a tu búsqueda en menos de 2 horas.</p>
+                <a class="fc-or" data-done-wa target="_blank" rel="noopener" href="https://wa.me/584122398253">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.47 14.38c-.3-.15-1.73-.85-2-.95-.27-.1-.47-.15-.67.15-.2.3-.77.95-.95 1.15-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.76-1.66-2.06-.17-.3-.02-.46.13-.61.14-.14.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.6-.92-2.2-.24-.58-.49-.5-.67-.51l-.57-.01c-.2 0-.52.07-.8.37-.27.3-1.05 1.02-1.05 2.5 0 1.47 1.08 2.9 1.23 3.1.15.2 2.11 3.23 5.12 4.53.71.31 1.27.49 1.71.63.72.23 1.37.2 1.89.12.58-.09 1.73-.71 1.98-1.39.24-.68.24-1.26.17-1.39-.07-.12-.27-.2-.57-.35ZM12.04 21.5h-.01a9.47 9.47 0 0 1-4.82-1.32l-.35-.2-3.58.94.96-3.49-.23-.36a9.44 9.44 0 0 1-1.45-5.04c0-5.22 4.26-9.47 9.49-9.47 2.53 0 4.91.99 6.7 2.78a9.42 9.42 0 0 1 2.78 6.7c0 5.22-4.26 9.46-9.47 9.46Zm8.06-17.52A11.36 11.36 0 0 0 12.04.65C5.76.65.65 5.76.65 12.04c0 2 .52 3.95 1.52 5.68L.56 23.35l5.77-1.51a11.35 11.35 0 0 0 5.71 1.46h.01c6.28 0 11.39-5.11 11.39-11.39 0-3.04-1.19-5.9-3.34-8.05Z"/></svg>
-                  Seguir por WhatsApp
+                  Abrir WhatsApp de nuevo
                 </a>
               </div>
             </div>
@@ -1112,8 +1189,11 @@
       </div>
     </div>
 
-    <!-- SIMILARES (tarjeta del catálogo nuevo) -->
-    <section class="fs" aria-labelledby="h-sim">
+    <!-- SIMILARES (tarjeta del catálogo nuevo) en carrusel que pasa solo: avanza una tarjeta cada
+         3,5 s, se detiene con el ratón encima, con el foco dentro, fuera de pantalla o con la
+         pestaña oculta; con movimiento reducido no arranca solo (quedan las flechas).
+         En táctil se desliza con el dedo. Las copias del bucle las crea el script (inert). -->
+    <section class="fs" aria-labelledby="h-sim" aria-roledescription="carrusel" data-car>
       <div class="fx-head">
         <h2 class="fx-h2" id="h-sim">Propiedades similares</h2>
         <a class="fx-act" href="/propiedades">
@@ -1121,11 +1201,12 @@
           <svg viewBox="0 0 18 12" fill="none" aria-hidden="true"><path d="M1 6h15M11 1l5 5-5 5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </a>
       </div>
-      <div class="fs-grid">
+      <div class="fs-vp" data-car-vp>
+      <div class="fs-track" data-car-track aria-live="off">
         <a class="card" href="#">
           <div class="card-media"><picture>
-            <source type="image/avif" srcset="../destacados/altamira-terraza-640.avif 640w, ../destacados/altamira-terraza-1280.avif 1280w" sizes="(min-width: 1080px) 31vw, (min-width: 640px) 46vw, 92vw" />
-            <img src="../destacados/altamira-terraza-640.jpg" srcset="../destacados/altamira-terraza-640.jpg 640w, ../destacados/altamira-terraza-1280.jpg 1280w" sizes="(min-width: 1080px) 31vw, (min-width: 640px) 46vw, 92vw" alt="Terraza con vista al Ávila en Altamira" width="1280" height="960" loading="lazy" decoding="async" />
+            <source type="image/avif" srcset="../destacados/altamira-terraza-640.avif 640w, ../destacados/altamira-terraza-1280.avif 1280w" sizes="(min-width: 1080px) 31vw, (min-width: 640px) 46vw, 84vw" />
+            <img src="../destacados/altamira-terraza-640.jpg" srcset="../destacados/altamira-terraza-640.jpg 640w, ../destacados/altamira-terraza-1280.jpg 1280w" sizes="(min-width: 1080px) 31vw, (min-width: 640px) 46vw, 84vw" alt="Terraza con vista al Ávila en Altamira" width="1280" height="960" loading="lazy" decoding="async" />
           </picture></div>
           <div class="card-body">
             <div class="card-top"><h3 class="card-zone">Altamira</h3><p class="card-price">US$&nbsp;2.850.000</p></div>
@@ -1136,8 +1217,8 @@
         </a>
         <a class="card" href="#">
           <div class="card-media"><picture>
-            <source type="image/avif" srcset="../complementario/edificio-torre-640.avif 640w, ../complementario/edificio-torre-1280.avif 1280w" sizes="(min-width: 1080px) 31vw, (min-width: 640px) 46vw, 92vw" />
-            <img src="../complementario/edificio-torre-640.jpg" srcset="../complementario/edificio-torre-640.jpg 640w, ../complementario/edificio-torre-1280.jpg 1280w" sizes="(min-width: 1080px) 31vw, (min-width: 640px) 46vw, 92vw" alt="Torre residencial en Chuao" width="1280" height="960" loading="lazy" decoding="async" />
+            <source type="image/avif" srcset="../complementario/edificio-torre-640.avif 640w, ../complementario/edificio-torre-1280.avif 1280w" sizes="(min-width: 1080px) 31vw, (min-width: 640px) 46vw, 84vw" />
+            <img src="../complementario/edificio-torre-640.jpg" srcset="../complementario/edificio-torre-640.jpg 640w, ../complementario/edificio-torre-1280.jpg 1280w" sizes="(min-width: 1080px) 31vw, (min-width: 640px) 46vw, 84vw" alt="Torre residencial en Chuao" width="1280" height="960" loading="lazy" decoding="async" />
           </picture></div>
           <div class="card-body">
             <div class="card-top"><h3 class="card-zone">Chuao</h3><p class="card-price">US$&nbsp;1.200.000</p></div>
@@ -1148,8 +1229,8 @@
         </a>
         <a class="card" href="#">
           <div class="card-media"><picture>
-            <source type="image/avif" srcset="../destacados/la-castellana-jardin-640.avif 640w, ../destacados/la-castellana-jardin-1280.avif 1280w" sizes="(min-width: 1080px) 31vw, (min-width: 640px) 46vw, 92vw" />
-            <img src="../destacados/la-castellana-jardin-640.jpg" srcset="../destacados/la-castellana-jardin-640.jpg 640w, ../destacados/la-castellana-jardin-1280.jpg 1280w" sizes="(min-width: 1080px) 31vw, (min-width: 640px) 46vw, 92vw" alt="Casa con jardín y piscina en La Castellana" width="1280" height="960" loading="lazy" decoding="async" />
+            <source type="image/avif" srcset="../destacados/la-castellana-jardin-640.avif 640w, ../destacados/la-castellana-jardin-1280.avif 1280w" sizes="(min-width: 1080px) 31vw, (min-width: 640px) 46vw, 84vw" />
+            <img src="../destacados/la-castellana-jardin-640.jpg" srcset="../destacados/la-castellana-jardin-640.jpg 640w, ../destacados/la-castellana-jardin-1280.jpg 1280w" sizes="(min-width: 1080px) 31vw, (min-width: 640px) 46vw, 84vw" alt="Casa con jardín y piscina en La Castellana" width="1280" height="960" loading="lazy" decoding="async" />
           </picture></div>
           <div class="card-body">
             <div class="card-top"><h3 class="card-zone">La Castellana</h3><p class="card-price">US$&nbsp;1.450.000</p></div>
@@ -1158,6 +1239,36 @@
             <p class="card-extra"><span>Planta eléctrica</span><span>Pozo de agua</span></p>
           </div>
         </a>
+        <a class="card" href="#">
+          <div class="card-media"><picture>
+            <source type="image/avif" srcset="../complementario/salon-interior-640.avif 640w, ../complementario/salon-interior-1280.avif 1280w" sizes="(min-width: 1080px) 31vw, (min-width: 640px) 46vw, 84vw" />
+            <img src="../complementario/salon-interior-640.jpg" srcset="../complementario/salon-interior-640.jpg 640w, ../complementario/salon-interior-1280.jpg 1280w" sizes="(min-width: 1080px) 31vw, (min-width: 640px) 46vw, 84vw" alt="Salón de una casa en Country Club" width="1280" height="960" loading="lazy" decoding="async" />
+          </picture></div>
+          <div class="card-body">
+            <div class="card-top"><h3 class="card-zone">Country Club</h3><p class="card-price">US$&nbsp;4.200.000</p></div>
+            <p class="card-sub">Casa · Av. del Club</p>
+            <p class="card-specs"><span>6 hab</span><span>7 baños</span><span>920 m²</span><span>4 puestos</span></p>
+            <p class="card-extra"><span>Planta eléctrica</span><span>Pozo de agua</span></p>
+          </div>
+        </a>
+        <a class="card" href="#">
+          <div class="card-media"><picture>
+            <source type="image/avif" srcset="../destacados/los-palos-grandes-interior-640.avif 640w, ../destacados/los-palos-grandes-interior-1280.avif 1280w" sizes="(min-width: 1080px) 31vw, (min-width: 640px) 46vw, 84vw" />
+            <img src="../destacados/los-palos-grandes-interior-640.jpg" srcset="../destacados/los-palos-grandes-interior-640.jpg 640w, ../destacados/los-palos-grandes-interior-1280.jpg 1280w" sizes="(min-width: 1080px) 31vw, (min-width: 640px) 46vw, 84vw" alt="Sala de una casa en La Trinidad" width="1280" height="960" loading="lazy" decoding="async" />
+          </picture></div>
+          <div class="card-body">
+            <div class="card-top"><h3 class="card-zone">La Trinidad</h3><p class="card-price">US$&nbsp;1.850.000</p></div>
+            <p class="card-sub">Casa · Calle El Vigía</p>
+            <p class="card-specs"><span>5 hab</span><span>5 baños</span><span>480 m²</span><span>3 puestos</span></p>
+            <p class="card-extra"><span>Pozo de agua</span></p>
+          </div>
+        </a>
+      </div>
+      </div>
+      <div class="fs-ctl" data-car-ctl hidden>
+        <span class="fs-prog" aria-hidden="true"><i data-car-prog></i></span>
+        <button type="button" class="fs-btn" data-car-prev aria-label="Propiedad anterior"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3 5 8l5 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button type="button" class="fs-btn" data-car-next aria-label="Propiedad siguiente"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
     </section>
   </div>
@@ -1236,7 +1347,11 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
   // Datos del inmueble (en Astro salen de propiedades.sample.ts).
-  const P = { ref: 'DEMO-01', titulo: 'Apartamento de alta gama en Sebucán', zona: 'Sebucán', lat: 10.4958, lng: -66.8378 };
+  const P = {
+    ref: 'DEMO-01', titulo: 'Apartamento de alta gama en Sebucán', zona: 'Sebucán', lat: 10.4958, lng: -66.8378,
+    op: 'venta', tipo: 'apartamento', precio: 'US$ 870.000', lugar: 'Sebucán, Caracas',
+    cifras: '5 habitaciones · 4 baños · 3 estacionamientos · 450 m²',
+  };
   const WA = '584122398253';
   const FOTOS = [
     { src: '../destacados/sebucan-edificio-1920.jpg', th: '../destacados/sebucan-edificio-640.jpg', t: 'Fachada y jardín del conjunto' },
@@ -1320,6 +1435,65 @@
       }, { rootMargin: '0px 0px -18% 0px' });
       io.observe(gal);
     }
+  }
+
+  // ------------------------------------------------ Galería: ventana con scroll propio (ratón)
+  // «Caliente» solo cuando el puntero se MUEVE dentro: si la galería llega bajo un puntero quieto
+  // mientras se baja la página, la rueda sigue moviendo la página (nadie queda atrapado).
+  const fine = matchMedia('(hover: hover) and (pointer: fine)');
+  function realMove(e) { return e.pointerType === 'mouse' && (e.movementX !== 0 || e.movementY !== 0); }
+  const galw = $('[data-galw]');
+  if (galw) {
+    const sc = $('[data-galsc]', galw), rail = $('.fx-rail', galw), th = $('i', rail);
+    let thH = 40, room = 0, raf = 0, drag = null;
+    const pos = () => {
+      raf = 0;
+      const span = sc.scrollHeight - sc.clientHeight;
+      th.style.transform = `translate3d(0, ${(span > 0 ? sc.scrollTop / span : 0) * room}px, 0)`;
+    };
+    const measure = () => {
+      if (!galw.classList.contains('is-sc')) return;
+      const ch = sc.clientHeight, sh = sc.scrollHeight, rh = rail.clientHeight;
+      rail.hidden = sh <= ch + 1;
+      thH = Math.max(32, Math.round(rh * ch / sh));
+      room = rh - thH;
+      th.style.height = thH + 'px';
+      pos();
+    };
+    const mode = () => {
+      galw.classList.toggle('is-sc', fine.matches);
+      if (!fine.matches) { galw.classList.remove('is-hot'); sc.scrollTop = 0; }
+      measure();
+    };
+    fine.addEventListener('change', mode);
+    mode();
+    if ('ResizeObserver' in window) new ResizeObserver(measure).observe(sc);
+    sc.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(pos); }, { passive: true });
+    galw.addEventListener('pointermove', (e) => { if (realMove(e)) galw.classList.add('is-hot'); });
+    galw.addEventListener('pointerleave', () => { if (!drag) galw.classList.remove('is-hot'); });
+    // Arrastrar el tirador; un clic en el filete lleva el tirador hasta ahí y sigue arrastrando.
+    const toScroll = (y) => {
+      const span = sc.scrollHeight - sc.clientHeight;
+      sc.scrollTop = Math.max(0, Math.min(1, (y - drag.top - drag.grab) / Math.max(1, room))) * span;
+    };
+    rail.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const r = rail.getBoundingClientRect(), t = th.getBoundingClientRect();
+      const onThumb = e.clientY >= t.top && e.clientY <= t.bottom;
+      drag = { top: r.top, grab: onThumb ? e.clientY - t.top : thH / 2, id: e.pointerId };
+      rail.setPointerCapture(e.pointerId);
+      rail.classList.add('is-drag');
+      if (!onThumb) toScroll(e.clientY);
+    });
+    rail.addEventListener('pointermove', (e) => { if (drag && e.pointerId === drag.id) toScroll(e.clientY); });
+    const endRail = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      drag = null; rail.classList.remove('is-drag');
+      if (!galw.matches(':hover')) galw.classList.remove('is-hot');
+    };
+    rail.addEventListener('pointerup', endRail);
+    rail.addEventListener('pointercancel', endRail);
   }
 
   // ------------------------------------------------ Visor
@@ -1417,16 +1591,18 @@
   stage.addEventListener('pointerup', endDrag);
   stage.addEventListener('pointercancel', endDrag);
 
-  // ------------------------------------------------ Formulario
+  // ------------------------------------------------ Formulario → WhatsApp con el lead clasificado
   const form = $('[data-form]'), card = $('#contacto');
-  const seg = $('.fc-seg', form), prog = $('.fc-prog i'), left = $('[data-left]'), ctaL = $('[data-cta]');
+  const seg = $('.fc-seg', form), prog = $('.fc-prog i'), ctaL = $('[data-cta]');
   const nota = $('#fc-nota');
   let intent = 'visita';
+  // Titular en imperativo según la operación del inmueble.
+  $('#fc-t').textContent = `${P.op === 'alquiler' ? 'Alquila' : 'Compra'} este ${P.tipo}`;
   $$('.fc-seg-btn', seg).forEach((b, i) => b.addEventListener('click', () => {
     intent = b.dataset.intent;
     seg.dataset.i = String(i);
     $$('.fc-seg-btn', seg).forEach((x) => x.setAttribute('aria-checked', String(x === b)));
-    ctaL.textContent = intent === 'visita' ? 'Solicitar la visita' : 'Pedir información';
+    ctaL.textContent = intent === 'visita' ? 'Solicitar visita' : 'Pedir información';
     nota.placeholder = nota.dataset[intent === 'visita' ? 'phVisita' : 'phInfo'];
     setWa(intent);
   }));
@@ -1437,8 +1613,6 @@
   function progress() {
     const done = reqs.filter((r) => r.ok(r.el.value)).length;
     prog.style.transform = `scaleX(${done / reqs.length})`;
-    const n = reqs.length - done;
-    left.textContent = n === 0 ? 'Listo para enviar' : `${n} ${n === 1 ? 'dato obligatorio' : 'datos obligatorios'}`;
   }
   function check(r, show) {
     const ok = r.ok(r.el.value);
@@ -1454,22 +1628,41 @@
     r.el.addEventListener('input', () => { progress(); check(r, false); });
     r.el.addEventListener('blur', () => { if (r.el.value) check(r, true); });
   });
+  // El mensaje: qué quiere, la ficha del inmueble y los datos del cliente, listo para enviar.
+  function leadHref() {
+    const v = (id) => $(id).value.trim();
+    const wa = v('#fc-wa'), nt = v('#fc-nota');
+    const lines = [
+      `Hola, Grupo Glam. ${intent === 'visita' ? 'Quiero visitar este inmueble:' : 'Quiero más información sobre este inmueble:'}`,
+      '',
+      `*${P.titulo}*`,
+      `Ref. ${P.ref} · ${P.precio} · ${P.lugar}`,
+      P.cifras,
+      location.href.split('#')[0],
+      '',
+      '*Mis datos*',
+      `Nombre: ${v('#fc-nombre')}`,
+      `Correo: ${v('#fc-email')}`,
+    ];
+    if (wa) lines.push(`WhatsApp: ${wa}`);
+    if (nt) lines.push(`${intent === 'visita' ? 'Cuándo me viene bien' : 'Lo que quiero saber'}: ${nt}`);
+    return `https://wa.me/${WA}?text=${encodeURIComponent(lines.join('\n'))}`;
+  }
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const bad = reqs.filter((r) => !check(r, true));
     if (bad.length) { bad[0].el.focus(); return; }
-    const btn = $('.fc-cta', form);
-    btn.setAttribute('aria-busy', 'true');
-    // Vista previa: no se envía a ningún sitio (en el sitio real, el mismo envío que «¿Qué necesitas?»).
-    setTimeout(() => {
-      const nombre = $('#fc-nombre').value.trim().split(/\s+/)[0];
-      form.hidden = true;
-      $('.fc-meta').hidden = true;
-      const done = $('[data-done]');
-      $('[data-done-h]').textContent = `Gracias, ${nombre}. Hemos recibido tu solicitud.`;
-      done.hidden = false;
-      $('[data-done-h]').focus({ preventScroll: true });
-    }, 450);
+    const href = leadHref();
+    // Se abre dentro del mismo gesto (si no, el navegador lo bloquea). Bloqueado igualmente: misma pestaña.
+    // En el sitio real, aquí también se registra el lead (el envío de «¿Qué necesitas?»).
+    const w = window.open(href, '_blank');
+    if (w) w.opener = null; else { location.href = href; return; }
+    const nombre = $('#fc-nombre').value.trim().split(/\s+/)[0];
+    form.hidden = true;
+    $('[data-done-wa]').href = href;
+    $('[data-done-h]').textContent = `Listo, ${nombre}. Tu mensaje ya está en WhatsApp.`;
+    $('[data-done]').hidden = false;
+    $('[data-done-h]').focus({ preventScroll: true });
   });
   progress();
 
@@ -1484,19 +1677,153 @@
     new IntersectionObserver(([e]) => { vis.foot = e.isIntersecting; mbarSet(); }).observe(foot);
   }
 
+  // ------------------------------------------------ Similares: carrusel que pasa solo
+  // Pista triplicada [copias | reales | copias]: el índice vive en el bloque del medio y, al
+  // terminar cada paso, se recoloca sin animación (bucle sin costuras). El tiempo lo marca la
+  // animación de la línea dorada: al terminar, avanza; pausarla congela el reloj exacto.
+  const car = $('[data-car]');
+  if (car) {
+    const vp = $('[data-car-vp]', car), track = $('[data-car-track]', car), ctl = $('[data-car-ctl]', car);
+    const prog = $('[data-car-prog]', car);
+    const real = Array.from(track.children), n = real.length;
+    const mk = () => real.map((c) => { const k = c.cloneNode(true); k.inert = true; k.setAttribute('aria-hidden', 'true'); return k; });
+    let all = [], i = n, step = 0, visible = 1, armed = false, busy = false, drag = null, moved = false;
+    const hold = { hover: false, focus: false, off: true, tab: document.hidden, drag: false, user: reduce.matches };
+
+    const place = (anim, dx = 0) => {
+      track.classList.toggle('is-anim', anim && !reduce.matches);
+      track.style.transform = `translate3d(${(-i * step + dx).toFixed(2)}px, 0, 0)`;
+    };
+    const normalize = () => {
+      if (i < n) i += n; else if (i >= 2 * n) i -= n;
+      place(false);
+    };
+    const measure = () => {
+      step = all[1].getBoundingClientRect().left - all[0].getBoundingClientRect().left;   // con decimales: sin deriva
+      visible = Math.max(1, Math.floor((vp.clientWidth + 1) / step + 0.02));
+      place(false);
+      const on = n > visible;
+      ctl.hidden = !on;
+      if (on !== armed) { armed = on; restart(); }
+    };
+    const go = (to) => {
+      if (!armed) return;
+      // Pulsaciones seguidas a mitad de un paso: se pasa al bloque del medio sin salto visible.
+      if (i < n || i >= 2 * n) {
+        const x = new DOMMatrixReadOnly(getComputedStyle(track).transform).m41;
+        const sh = i < n ? n : -n;
+        i += sh; to += sh;
+        track.classList.remove('is-anim');
+        track.style.transform = `translate3d(${(x - sh * step).toFixed(2)}px, 0, 0)`;
+        void track.offsetWidth;
+      }
+      i = to; busy = !reduce.matches;
+      place(true);
+      if (!busy) normalize();
+      restart();
+    };
+    track.addEventListener('transitionend', (e) => {
+      if (e.target !== track || e.propertyName !== 'transform') return;
+      busy = false; normalize();
+    });
+
+    // Reloj
+    function sync() {
+      const held = Object.values(hold).some(Boolean);
+      ctl.classList.toggle('is-hold', held);
+      track.setAttribute('aria-live', hold.user ? 'polite' : 'off');
+    }
+    function restart() {
+      ctl.classList.remove('is-run');
+      if (!armed || hold.user) { sync(); return; }
+      void prog.offsetWidth;                 // reinicia la animación de la línea
+      ctl.classList.add('is-run');
+      sync();
+    }
+    prog.addEventListener('animationend', () => go(i + 1));
+
+    $('[data-car-prev]', car).addEventListener('click', () => go(i - 1));
+    $('[data-car-next]', car).addEventListener('click', () => go(i + 1));
+
+    // Pausas: ratón encima, foco dentro, fuera de pantalla, pestaña oculta.
+    car.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { hold.hover = true; sync(); } });
+    car.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { hold.hover = false; sync(); } });
+    car.addEventListener('focusin', (e) => {
+      hold.focus = true; sync();
+      const k = all.indexOf(e.target.closest('.card'));
+      if (k >= 0 && (k < i || k > i + visible - 1)) go(k);   // una tarjeta con foco siempre a la vista
+    });
+    car.addEventListener('focusout', (e) => { if (!car.contains(e.relatedTarget)) { hold.focus = false; sync(); } });
+    document.addEventListener('visibilitychange', () => { hold.tab = document.hidden; sync(); });
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(([e]) => { hold.off = !e.isIntersecting; sync(); }, { threshold: 0.35 }).observe(vp);
+    } else hold.off = false;
+
+    // Dedo: la pista sigue 1:1; al soltar pasa si recorrió 18 % o si el gesto fue rápido.
+    vp.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' || !armed) return;
+      drag = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, on: false, dx: 0, base: 0 };
+    });
+    vp.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.on) {
+        if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) return;
+        drag.on = true; moved = true;
+        vp.setPointerCapture(e.pointerId);
+        // Se agarra donde está la pista ahora mismo (aunque esté a mitad de un paso).
+        const x = new DOMMatrixReadOnly(getComputedStyle(track).transform).m41;
+        i = Math.round(-x / step); busy = false;
+        drag.base = x + i * step;
+        if (i < n || i >= 2 * n) { const sh = i < n ? n : -n; i += sh; }
+        track.classList.add('is-drag');
+        hold.drag = true; sync();
+      }
+      drag.dx = dx;
+      place(false, drag.base + dx);
+    });
+    const endDrag = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const d = drag; drag = null;
+      if (!d.on) return;
+      track.classList.remove('is-drag');
+      hold.drag = false;
+      const total = d.base + d.dx, v = Math.abs(d.dx) / Math.max(1, performance.now() - d.t);
+      if (Math.abs(total) > step * 0.18 || v > 0.5) go(i + (total < 0 ? 1 : -1)); else go(i);
+      setTimeout(() => { moved = false; }, 0);
+    };
+    vp.addEventListener('pointerup', endDrag);
+    vp.addEventListener('pointercancel', endDrag);
+    vp.addEventListener('click', (e) => { if (moved) { e.preventDefault(); e.stopPropagation(); } }, true);
+
+    if (n > 1) {
+      track.prepend(...mk());
+      track.append(...mk());
+      all = Array.from(track.children);
+      measure();
+      if ('ResizeObserver' in window) new ResizeObserver(measure).observe(vp);
+      sync();
+    }
+  }
+
   // ------------------------------------------------ Mapa (se crea al acercarse; un dedo no lo arrastra)
   function initMap() {
     const L = window.L, el = $('#fx-map');
     if (!L || !el || el._done) return; el._done = true;
     const touch = matchMedia('(pointer: coarse)').matches;
-    const map = L.map(el, { zoomControl: false, attributionControl: false, scrollWheelZoom: false, dragging: !touch, tap: false });
+    // Rueda: cada muesca acerca o aleja ~¾ de nivel (zoomSnap .25), sin salir del barrio ni de la ciudad.
+    const map = L.map(el, {
+      zoomControl: false, attributionControl: false, scrollWheelZoom: false, dragging: !touch, tap: false,
+      minZoom: 11, maxZoom: 18, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 60, wheelDebounceTime: 30,
+    });
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { subdomains: 'abc', maxZoom: 19 }).addTo(map);
     L.marker([P.lat, P.lng], { icon: L.divIcon({ className: 'gg-pin', html: '<div class="gg-pin-inner"><span class="gg-pin-dot"></span></div>', iconSize: [1, 1] }) }).addTo(map);
     L.circle([P.lat, P.lng], { radius: 340, color: '#C9A46A', weight: 1, fillColor: '#C9A46A', fillOpacity: 0.10 }).addTo(map);
     map.setView([P.lat, P.lng], 15);
-    // Rueda: solo con el puntero quieto encima tras un clic (no secuestra el scroll de la página).
-    map.on('click', () => map.scrollWheelZoom.enable());
-    map.on('mouseout', () => map.scrollWheelZoom.disable());
+    // La rueda hace zoom en cuanto el puntero se mueve dentro del mapa (misma regla que la galería:
+    // si el mapa llega bajo un puntero quieto mientras se baja la página, la página sigue bajando).
+    el.addEventListener('pointermove', (e) => { if (realMove(e) && !map.scrollWheelZoom.enabled()) map.scrollWheelZoom.enable(); });
+    el.addEventListener('pointerleave', () => map.scrollWheelZoom.disable());
   }
   const mapEl = $('#fx-map');
   const startMap = () => { if (window.L) initMap(); else addEventListener('load', initMap, { once: true }); };
