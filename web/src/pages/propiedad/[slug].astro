@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import HeroNav from '../../components/HeroNav.astro';
+import NavFranja from '../../components/NavFranja.astro';
 import CatalogoPropiedadCard from '../../components/CatalogoPropiedadCard.astro';
 import { Image } from 'astro:assets';
 import mariaLuisaNolck from '../../assets/equipo/maria-luisa-nolck.jpg';
@@ -191,6 +192,7 @@ const similar = propiedadesDemo
 
     <!-- Lámina de contenido: sube y CUBRE el hero fijo (mismo efecto que la home). -->
     <div class="pd-scroll-over" data-navtone="light">
+      <NavFranja />
     <!-- Centinela de 1px: su recorrido mide cuánto se ha cubierto el hero (view-timeline --cover). -->
     <div class="pd-reveal-sentinel" aria-hidden="true"></div>
 
@@ -1245,6 +1247,8 @@ const similar = propiedadesDemo
   /* Banda oscura: mismo fondo que la sección "Contacta al equipo para comenzar" de la home
      (.cc-oscura, #100E17). El texto se recolorea a crema para el contraste. */
   .pd-feat-sec {
+    position: relative;
+    z-index: 41;   /* banda oscura: por encima de la franja negra de la nav (NavFranja, z 40) */
     background: #100E17;
     border-top: 1px solid rgba(232,228,219,.08);
     border-bottom: 1px solid rgba(232,228,219,.08);

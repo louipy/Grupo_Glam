@@ -1,0 +1,15 @@
+---
+// Franja negra de la nav (variantes hero y overlay de HeroNav). Va como PRIMER hijo de cada
+// lámina clara; la lámina debe estar posicionada (relative/sticky) para ser su caja.
+//
+// Por qué así (dic-2026): antes la lámina negra vivía en la nav fija y un script la recolocaba
+// en cada cuadro según el borde entre banda clara y oscura. El navegador desplaza la página en
+// otro hilo (compositor) y el script siempre llegaba un cuadro tarde o se adelantaba con su
+// predicción: cuadros con la nav en blanco, en negro sobre lo oscuro y el filete dorado suelto.
+// Ahora la franja es parte de la pintura de la lámina clara: sticky (top 0, alto de la nav), la
+// mueve el propio scroll en el mismo cuadro. Entra montada en el borde superior de la lámina
+// (recortada por su caja, nunca asoma sobre lo oscuro) y el borde inferior la empuja hacia arriba.
+// Lo que cubre la lámina (una banda oscura con z-index mayor) cubre también su franja.
+// Estilos globales en HeroNav.astro (.gg-navfranja).
+---
+<div class="gg-navfranja" aria-hidden="true"><i></i></div>

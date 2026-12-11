@@ -5,6 +5,7 @@ import OtrosServicios from './OtrosServicios.astro';
 import ContactoDirecto from './ContactoDirecto.astro';
 import PublicarVender from './PublicarVender.astro';
 import PublicarComparacion from './PublicarComparacion.astro';
+import NavFranja from './NavFranja.astro';
 // CONTENIDO COMPLEMENTARIO · sección bajo los inmuebles destacados.
 // Lámina clara: "Publicar ya no es vender" (PublicarVender.astro), la banda oscura de
 // propietarios (PublicarComparacion.astro) y Otros servicios; la banda oscura de Contacto
@@ -13,6 +14,7 @@ import PublicarComparacion from './PublicarComparacion.astro';
 <section class="cc-section bg-white">
   <!-- Lámina clara: se ancla por su base y la extensión oscura la cubre al subir. -->
   <div class="cc-clara bg-white pt-8 md:pt-12 overflow-x-clip">
+    <NavFranja />
   <!-- A · "Publicar ya no es vender" (rediseño 2026-12-08): problema → línea de tiempo →
        Regla de Oro, con la foto a sangre y profundidad. Vive en su propio componente. -->
   <PublicarVender />
@@ -111,7 +113,13 @@ import PublicarComparacion from './PublicarComparacion.astro';
      La lámina clara se ANCLA por su base (sticky; el top negativo real lo fija el script) y
      la banda oscura, opaca y con z-index superior, sube y la CUBRE en lugar de desplazarla
      (misma transición que hero → inmuebles destacados). Puro layout + JS mínimo. */
-  .cc-section { position: relative; z-index: 0; }
+  /* z-index 41: por encima de la franja negra de la nav de .scroll-over (NavFranja, z 40). La
+     parte clara de aquí dentro (.cc-clara) lleva su propia franja; las bandas oscuras de
+     .cc-clara (propietarios, otros servicios) suben por encima de ella (41) y .cc-oscura la
+     cubre entera junto con la lámina. */
+  .cc-section { position: relative; z-index: 41; }
+  .cc-clara > :global(.owners),
+  .cc-clara > :global(.svc) { position: relative; z-index: 41; }
   .cc-clara {
     position: sticky;
     top: 0;

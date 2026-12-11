@@ -7,6 +7,7 @@ import '@fontsource-variable/montserrat';
 import { Picture } from 'astro:assets';
 import WhatsAppFab from '../components/WhatsAppFab.astro';
 import HeroNav from '../components/HeroNav.astro';
+import NavFranja from '../components/NavFranja.astro';
 import Footer from '../components/Footer.astro';
 
 
@@ -321,6 +322,7 @@ const valueAlt = 'Salón luminoso de un apartamento de alta gama en Los Palos Gr
 
   <!-- Lámina de contenido: sube y CUBRE la foto fija (mismo efecto que el hero de la home). -->
   <div class="gg-scroll-over" data-navtone="light">
+    <NavFranja />
     <!-- Centinela de 1px: su recorrido mide cuánto se ha cubierto la foto (view-timeline --cover). -->
     <div class="gg-reveal-sentinel" aria-hidden="true"></div>
 

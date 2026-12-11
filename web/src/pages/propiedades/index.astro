@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import HeroNav from '../../components/HeroNav.astro';
+import NavFranja from '../../components/NavFranja.astro';
 import CatalogoCard, { type FotoSpec } from '../../components/CatalogoCard.astro';
 import { propiedadesDemo } from '../../data/propiedades.sample';
 
@@ -56,6 +57,7 @@ let eagerLeft = 2;
   <HeroNav variant="overlay" />
 
   <div class="cat-page" data-navtone="light">
+    <NavFranja />
     <div class="head">
       <h1 class="h1">Propiedades en <span class="h1-op" id="h1-op">venta</span></h1>
       <div class="seg" id="seg" data-op="venta" role="group" aria-label="Operación">
@@ -787,6 +789,7 @@ let eagerLeft = 2;
      ventana del mapa, desplegables, sugerencias, fichas), y el scope de Astro no le llegaría. -->
 <style is:global>
 .cat-page {
+    position: relative;   /* caja de la franja negra de la nav (NavFranja) */
     background: #FFFFFF;
     font-family: var(--sans);
     line-height: 1.6;

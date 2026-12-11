@@ -409,6 +409,7 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
   const cover = document.querySelector<HTMLElement>('.enter-cover');
   const runway = document.querySelector<HTMLElement>('.enter-runway');
   const sheet = document.querySelector<HTMLElement>('.scroll-over');
+  const sheetStrip = sheet?.querySelector<HTMLElement>(':scope > .gg-navfranja > i') ?? null;
   const coverOn = document.documentElement.classList.contains('js-cover') && sticky && cover && runway && sheet && hero;
 
   if (coverOn) {
@@ -636,7 +637,17 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
       // el hero se oscurece.
       const sv = target - gateO;
       heroOn = sv < sheetTop;                  // con la lámina cubriendo el hero, la cámara se para
-      put(sheet, 'transform', gateO > 0 ? `translate3d(0, ${gateO.toFixed(2)}px, 0)` : '');
+      // Retención al píxel entero: la franja de la nav la descuenta con su top de sticky, que la
+      // maquetación redondea; con un translate fraccionario quedaba medio píxel de desfase y la última
+      // fila de la franja asomaba clara mientras la lámina se deslizaba (medido en Opera GX).
+      const gO = Math.round(gateO);
+      put(sheet, 'transform', gO > 0 ? `translate3d(0, ${gO}px, 0)` : '');
+      // La franja negra de la nav (NavFranja, sticky dentro de la lámina) se movería con la
+      // retención: se descuenta en el mismo cuadro para que siga bajo la nav. Su recorte (la
+      // caja de la lámina) sí baja con ella: nunca asoma sobre el hero. Con su top de sticky, NO
+      // con transform: con un transform propio el compositor deja de recolocar el sticky al hacer
+      // scroll y la franja iba un cuadro tarde (medido con GPU: un cuadro en blanco por pasada).
+      put(sheetStrip, 'top', gO > 0 ? `${-gO}px` : '');
       const dk = ramp(sv, sheetTop - viewH, sheetTop - viewH + .85 * (viewH + 1));
       put(darken, 'opacity', (.5 * dk).toFixed(4));
 
@@ -684,8 +695,7 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
         }
       }
       render();
-      // La lámina negra de la nav (HeroNav) se calcula con la geometría YA escrita en este
-      // cuadro: si la lee antes que este render, va un cuadro tarde y deja ver el blanco.
+      // El color del logo de la nav (HeroNav) se decide con la geometría YA escrita en este cuadro.
       (window as any).ggNavPlate?.();
       const waiting = doneAt >= 0 && !open && target > sheetTop - viewH - GATE_PAD;
       if (s !== target || gateO > 0 || waiting || !camRest) raf = requestAnimationFrame(tick); else last = 0;
