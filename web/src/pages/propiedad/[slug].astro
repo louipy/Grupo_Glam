@@ -2,27 +2,31 @@
 import Base from '../../layouts/Base.astro';
 import HeroNav from '../../components/HeroNav.astro';
 import NavFranja from '../../components/NavFranja.astro';
-import CatalogoPropiedadCard from '../../components/CatalogoPropiedadCard.astro';
-import { Image } from 'astro:assets';
-import mariaLuisaNolck from '../../assets/equipo/maria-luisa-nolck.jpg';
+import CatalogoCard from '../../components/CatalogoCard.astro';
+import zonas from '../../data/zonas.json';
 import { propiedadesDemo, type PropiedadDemo } from '../../data/propiedades.sample';
+import { fotosCatalogo, slugFicha } from '../../data/fotosPropiedades';
 import { precioES } from '../../lib/formato';
 
-// Página de detalle de propiedad. Reproduce fielmente el diseño DESIGN/Propiedad.dc.html
-// (hero, barra de specs, descripción + tarjeta de contacto, galería, características + mapa,
-// propiedades similares) sobre la cabecera y el pie del sitio (Base → HeroNav + Footer).
-// El diseño es autocontenido con su propia paleta literal (dorado #C9A46A, tinta #14101C,
-// papel #FCFBF8/#F3F0E9); se conservan esos valores tal cual para copiarlo sin desviaciones.
+// FICHA DE PROPIEDAD (rediseño dic-2026). Prototipo de referencia, con todas las decisiones en
+// su comentario de cabecera: public/preview/propiedad.html.
+//   · CONGELADO: la portada (foto a pantalla completa, título, zona, botón Galería, precio) y la
+//     barra de cifras con su anclaje. Mismo marcado y mismo CSS de antes (estilos scoped, abajo).
+//   · De «La propiedad» hacia abajo: lectura en capas (frase de entrada → «Lo esencial» → dos
+//     párrafos), Características, Galería con ritmo editorial, Ubicación, formulario que abre
+//     WhatsApp con el lead clasificado (columna pegada a la nav en el computador; banda oscura al
+//     final y barra inferior en el teléfono) y Similares en carrusel con la tarjeta del catálogo.
+//   · Lo que el inmueble no tiene cargado no se pinta (nunca «—»).
 
 export function getStaticPaths() {
-  const slug = (p: PropiedadDemo) =>
-    `${p.operacion}-${p.tipo}-${p.zonaSlug}-${p.ref.toLowerCase()}`;
-  return propiedadesDemo.map((p) => ({ params: { slug: slug(p) }, props: { p } }));
+  return propiedadesDemo.map((p) => ({ params: { slug: slugFicha(p) }, props: { p } }));
 }
 
 interface Props { p: PropiedadDemo }
 const { p } = Astro.props;
+const root = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 
+// ---------------------------------------------------------------- Portada (congelada)
 // Fotos reales disponibles (mismas que la home / catálogo). El resto cae al degradado de marca.
 const fotos: Record<string, { img: string; alt: string }> = {
   'DEMO-01': { img: 'sebucan-edificio', alt: 'Edificio residencial de alta gama en Sebucán' },
@@ -32,19 +36,13 @@ const fotos: Record<string, { img: string; alt: string }> = {
 };
 const foto = fotos[p.ref];
 
-// Variantes por foto: 640/1280 nativas + 1920/2560 reescaladas en alta calidad (Lanczos +
-// realce) para que las pantallas grandes/retina no tengan que ampliar la imagen por su cuenta
-// (que es lo que restaba nitidez en el hero a pantalla completa). `Full` para usos grandes
-// (hero, foto grande de la galería); `Card` para las tarjetas pequeñas de similares.
-// Fotos que ya tienen máster de alta resolución (Upscayl) con variante -3840 generada.
-// Solo a estas se les añade el candidato 3840w al srcset; el resto corta en 2560 para no
-// pedir un archivo que no existe (evita 404 en pantallas 4K/retina).
+// Variantes por foto: 640/1280 nativas + 1920/2560 reescaladas; 3840 solo en las que tienen máster.
 const hiRes = new Set(['la-castellana-jardin', 'sebucan-edificio', 'altamira-terraza']);
 const srcsetFull = (img: string, ext: string) =>
   `/destacados/${img}-640.${ext} 640w, /destacados/${img}-1280.${ext} 1280w, /destacados/${img}-1920.${ext} 1920w, /destacados/${img}-2560.${ext} 2560w` +
   (hiRes.has(img) ? `, /destacados/${img}-3840.${ext} 3840w` : '');
 
-const wa = 'https://wa.me/584122398253';
+const WA = '584122398253';
 const city = 'Caracas';
 
 const tipoLabel: Record<string, string> = {
@@ -53,13 +51,12 @@ const tipoLabel: Record<string, string> = {
 };
 const tLabel = tipoLabel[p.tipo] ?? 'inmueble';
 
-// Precio (formato del sitio, §7.4) + kicker según operación.
 const price = precioES(p.precio, p.aConsultar);
 const priceKicker = p.aConsultar
   ? 'Consultar'
   : p.operacion === 'venta' ? 'Precio de venta' : 'Precio de alquiler';
 
-// Barra de specs (§6.2: null/0 → no se renderiza).
+// Barra de cifras (null/0 → no se pinta).
 const specs = [
   p.habitaciones ? { label: 'Habitaciones', value: String(p.habitaciones) } : null,
   p.banos ? { label: 'Baños', value: String(p.banos) } : null,
@@ -67,64 +64,82 @@ const specs = [
   p.area ? { label: 'Superficie', value: `${p.area} m²` } : null,
 ].filter(Boolean) as { label: string; value: string }[];
 
-// Descripción derivada de datos reales (no inventa amenidades).
-const partes = [
-  p.habitaciones ? `${p.habitaciones} habitaciones` : null,
-  p.banos ? `${p.banos} baños` : null,
-  p.puestos ? `${p.puestos} puestos de estacionamiento` : null,
-].filter(Boolean) as string[];
-const distrib = partes.length
-  ? `Distribuida en ${partes.join(', ')}${p.area ? ` y ${p.area} m² de superficie` : ''}, `
-  : '';
-const description = [
-  `Ubicada en ${p.zona}, una de las zonas más valoradas de Caracas, esta ${tLabel} combina una ubicación privilegiada con espacios amplios y luminosos, pensados para el confort y la vida contemporánea.`,
-  `${distrib}aprovecha la luz natural en cada ambiente y ofrece una distribución funcional a la altura de las mejores direcciones de la ciudad.`,
-  `Grupo Glam acompaña cada operación con asesoría integral —valoración, documentación y negociación bajo estándares internacionales— para proteger tu patrimonio en cada paso.`,
-];
-
-// Asesor (contenido demo, integrante real del equipo · foto en src/assets/equipo).
-const agent = {
-  name: 'María Luisa Nolck',
-  role: 'Asesora inmobiliaria senior',
-  phone: '+58 412 239 8253',
-  email: 'marialuisa@grupoglam.com',
-};
-
-// Galería: la foto principal ocupa el primer slot (grande); el resto son slots pendientes.
-const galleryPhs = [
-  'Sala principal con vista a la ciudad',
-  'Comedor / cocina abierta',
-  'Habitación principal',
-  'Baño principal en mármol',
-  'Terraza / balcón',
-];
-// Slides del visor (lightbox): refleja la galería 1:1. El primer slot es la foto real; el
-// resto son slots pendientes (mismo placeholder de marca). Cuando se carguen fotos reales,
-// el visor las sirve automáticamente. Todos comparten forma para evitar narrowing en el template.
-const gallerySlides = galleryPhs.map((caption, idx) =>
-  idx === 0 && foto
-    ? { kind: 'photo' as const, img: foto.img, alt: foto.alt, caption, tono: p.tono }
-    : { kind: 'pending' as const, img: '', alt: '', caption, tono: p.tono }
-);
-
-// Características (contenido demo representativo, coherente con el diseño).
-const unitFeatures = [
-  'Aire acondicionado', 'Completamente amueblado', 'Balcón / terraza', 'Cocina equipada',
-  'Vestidores', 'Baños en mármol', 'Ventanales piso-techo', 'Depósito privado',
-];
-const buildingFeatures = [
-  'Gimnasio', 'Piscina', 'Salón de eventos', 'Seguridad 24 horas',
-  'Planta eléctrica', 'Estacionamiento techado', 'Estacionamiento de visitantes', 'Lobby panorámico',
-];
-
+// ---------------------------------------------------------------- La propiedad
+const conPrecio = !p.aConsultar && p.precio !== null;
+const alMes = p.operacion === 'alquiler';
+const tipoCap = tLabel.charAt(0).toUpperCase() + tLabel.slice(1);
+const municipio = zonas.find((z) => z.slug === p.zonaSlug)?.municipio;
+const direccion = p.calle ? `${p.calle}, ${p.zona}` : p.zona;
+// Precio por m² solo en venta (en alquiler no es un dato con el que se decida).
+const precioM2 = conPrecio && !alMes && p.area
+  ? `US$ ${Math.round((p.precio as number) / p.area).toLocaleString('de-DE')}`
+  : null;
+const feat = p.caracteristicas;
 const showMap = p.lat != null && p.lng != null;
 
-// Propiedades similares (hasta 4, priorizando la misma operación). Se sirven con la MISMA
-// tarjeta del catálogo (CatalogoPropiedadCard) → idéntico diseño y comportamiento.
-const similar = propiedadesDemo
+// ---------------------------------------------------------------- Galería
+// Contenido de ejemplo: la foto del inmueble (si la hay) abre el visor y las demás son fotos del
+// sitio reutilizadas. Cuando haya fotos reales por inmueble, se sustituye esta lista.
+interface GalFoto { dir: string; base: string; ws: number[]; avif: boolean; lg: number; w: number; h: number; t: string }
+const D = 'destacados', C = 'complementario';
+const pool: GalFoto[] = [
+  { dir: C, base: 'salon-interior', ws: [640, 1280, 1600], avif: true, lg: 1600, w: 1600, h: 1000, t: 'Salón principal' },
+  { dir: D, base: 'los-palos-grandes-interior', ws: [640, 1280], avif: true, lg: 1920, w: 1280, h: 960, t: 'Sala con ventanales' },
+  { dir: C, base: 'salon-provisional', ws: [960, 1920], avif: false, lg: 1920, w: 960, h: 640, t: 'Estudio' },
+  { dir: D, base: 'altamira-terraza', ws: [640, 1280], avif: true, lg: 1920, w: 1280, h: 960, t: 'Vista desde el balcón' },
+  { dir: D, base: 'la-castellana-jardin', ws: [640, 1280], avif: true, lg: 1920, w: 1280, h: 960, t: 'Piscina del conjunto' },
+  { dir: C, base: 'edificio-torre', ws: [640, 1280], avif: true, lg: 1280, w: 1280, h: 960, t: 'Fachada del edificio' },
+];
+const grid = pool.filter((f) => f.base !== foto?.img).slice(0, 5);
+// Ritmo editorial: una a todo el ancho, luego 7/5 y 5/7 (en el teléfono: una entera y dos pares).
+const slots = [
+  { cls: 'fx-ph--a', sizes: '(min-width: 1100px) 60vw, 92vw', d: 0 },
+  { cls: 'fx-ph--b', sizes: '(min-width: 1100px) 35vw, 46vw', d: 90 },
+  { cls: 'fx-ph--c', sizes: '(min-width: 1100px) 25vw, 46vw', d: 150 },
+  { cls: 'fx-ph--d', sizes: '(min-width: 1100px) 25vw, 46vw', d: 195 },
+  { cls: 'fx-ph--e', sizes: '(min-width: 1100px) 35vw, 46vw', d: 230 },
+];
+const off = foto ? 1 : 0;                       // la foto de la portada es la 1 del visor
+const nFotos = grid.length + off;
+const set = (f: GalFoto, ext: string) => f.ws.map((w) => `${root}${f.dir}/${f.base}-${w}.${ext} ${w}w`).join(', ');
+const visor = [
+  ...(foto ? [{ src: `${root}destacados/${foto.img}-1920.jpg`, th: `${root}destacados/${foto.img}-640.jpg`, t: foto.alt }] : []),
+  ...grid.map((f) => ({ src: `${root}${f.dir}/${f.base}-${f.lg}.jpg`, th: `${root}${f.dir}/${f.base}-${f.ws[0]}.jpg`, t: f.t })),
+];
+
+// ---------------------------------------------------------------- Formulario
+const fem = p.tipo === 'casa' || p.tipo === 'oficina';
+const formTitle = `${alMes ? 'Alquila' : 'Compra'} ${fem ? 'esta' : 'este'} ${tLabel}`;
+const cifras = [
+  p.habitaciones ? `${p.habitaciones} habitaciones` : null,
+  p.banos ? `${p.banos} baños` : null,
+  p.puestos ? `${p.puestos} estacionamientos` : null,
+  p.area ? `${p.area} m²` : null,
+].filter(Boolean).join(' · ');
+
+// ---------------------------------------------------------------- Similares
+// Hasta 5, primero la misma operación y, dentro de ella, los que tienen foto (orden estable).
+const similares = propiedadesDemo
   .filter((x) => x.ref !== p.ref)
-  .sort((a, b) => Number(b.operacion === p.operacion) - Number(a.operacion === p.operacion))
-  .slice(0, 4);
+  .sort((a, b) =>
+    Number(b.operacion === p.operacion) - Number(a.operacion === p.operacion) ||
+    Number(!!fotosCatalogo[b.ref]) - Number(!!fotosCatalogo[a.ref]))
+  .slice(0, 5);
+
+// Datos para el script de la página.
+const FICHA = {
+  WA,
+  P: {
+    ref: p.ref, titulo: p.titulo, lat: p.lat ?? null, lng: p.lng ?? null,
+    precio: conPrecio ? `${price}${alMes ? ' al mes' : ''}` : price,
+    lugar: `${p.zona}, ${city}`, cifras,
+  },
+  FOTOS: visor,
+};
+const waBase = `https://wa.me/${WA}`;
+const ICO_WA = 'M17.47 14.38c-.3-.15-1.73-.85-2-.95-.27-.1-.47-.15-.67.15-.2.3-.77.95-.95 1.15-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.76-1.66-2.06-.17-.3-.02-.46.13-.61.14-.14.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.6-.92-2.2-.24-.58-.49-.5-.67-.51l-.57-.01c-.2 0-.52.07-.8.37-.27.3-1.05 1.02-1.05 2.5 0 1.47 1.08 2.9 1.23 3.1.15.2 2.11 3.23 5.12 4.53.71.31 1.27.49 1.71.63.72.23 1.37.2 1.89.12.58-.09 1.73-.71 1.98-1.39.24-.68.24-1.26.17-1.39-.07-.12-.27-.2-.57-.35ZM12.04 21.5h-.01a9.47 9.47 0 0 1-4.82-1.32l-.35-.2-3.58.94.96-3.49-.23-.36a9.44 9.44 0 0 1-1.45-5.04c0-5.22 4.26-9.47 9.49-9.47 2.53 0 4.91.99 6.7 2.78a9.42 9.42 0 0 1 2.78 6.7c0 5.22-4.26 9.46-9.47 9.46Zm8.06-17.52A11.36 11.36 0 0 0 12.04.65C5.76.65.65 5.76.65 12.04c0 2 .52 3.95 1.52 5.68L.56 23.35l5.77-1.51a11.35 11.35 0 0 0 5.71 1.46h.01c6.28 0 11.39-5.11 11.39-11.39 0-3.04-1.19-5.9-3.34-8.05Z';
+const ICO_EXPAND = 'M1.8 5.6V1.8h3.8M10.4 1.8h3.8v3.8M14.2 10.4v3.8h-3.8M5.6 14.2H1.8v-3.8';
+const ICO_CHECK = 'm3.2 8.4 3 3 6.6-6.8';
 ---
 <Base
   title={`${p.titulo} — ${p.zona}, ${city} | Grupo Glam Inmobiliaria`}
@@ -134,13 +149,9 @@ const similar = propiedadesDemo
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
   <div class="pd pd-reveal">
-    <!-- Navbar transparente sobre el hero (mismo estilo que la home, sin franja oscura).
-         'overlay' = color adaptativo por scroll y SIEMPRE visible (sin la cortina/timeline
-         de entrada de la home). 'minimal' = solo el logo; al cubrirlo la lámina de contenido
-         se transforma en hamburguesa que abre el drawer lateral con los enlaces. -->
     <HeroNav variant="overlay" />
 
-    <!-- HERO (sticky): se queda fijo mientras la lámina de contenido lo cubre al bajar. -->
+    <!-- ================= PORTADA (congelada) ================= -->
     <div class="pd-hero-sticky" data-navtone="dark">
     <section class="pd-hero">
       <div class="pd-hero-media">
@@ -190,15 +201,13 @@ const similar = propiedadesDemo
       <div class="pd-hero-darken" aria-hidden="true"></div>
     </div>
 
-    <!-- Lámina de contenido: sube y CUBRE el hero fijo (mismo efecto que la home). -->
+    <!-- Lámina de contenido: sube y CUBRE la portada fija (mismo efecto que la home). -->
     <div class="pd-scroll-over" data-navtone="light">
       <NavFranja />
     <!-- Centinela de 1px: su recorrido mide cuánto se ha cubierto el hero (view-timeline --cover). -->
     <div class="pd-reveal-sentinel" aria-hidden="true"></div>
 
-    <!-- SPEC BAR · al subir y cubrir el hero se ANCLA arriba un instante (dwell que da la
-         altura extra de .pd-specbar-pin) y luego se despega y pasa del todo. El script del
-         detalle sincroniza, en ese recorrido, la desaparición del logo y la entrada del nav. -->
+    <!-- Barra de cifras: al subir se ANCLA arriba un instante (dwell) y luego pasa del todo. -->
     {specs.length > 0 && (
       <div class="pd-specbar-pin">
         <div class="pd-specbar" id="pd-specbar">
@@ -213,323 +222,709 @@ const similar = propiedadesDemo
         </div>
       </div>
     )}
+    <!-- ================= FIN DE LO CONGELADO ================= -->
 
-    <!-- DESCRIPCIÓN (párrafo de la propiedad) + tarjeta del asesor a la derecha:
-         el recuadro del asesor es ahora el punto de contacto (WhatsApp / email). -->
-    <section class="pd-desc-sec">
-      <div class="pd-desc-grid">
-        <div class="pd-desc-body">
-          <span class="pd-eyebrow">La propiedad</span>
-          {description.map((para) => (
-            <p class="pd-desc-p">{para}</p>
-          ))}
-        </div>
+    <div class="fx">
+      <div class="fx-cols">
+        <div class="fx-main" id="contenido">
 
-        <aside class="pd-aside">
-          <!-- Cabecera del asesor sobre el morado de marca (#241A2E, el de las bandas oscuras
-               de la home): la foto real entra optimizada por Astro desde el máster de 2105px,
-               así al reducirla al avatar conserva nitidez en pantallas retina. -->
-          <div class="pd-agent">
-            <span class="pd-agent-photo-wrap">
-              <Image
-                src={mariaLuisaNolck}
-                alt={`${agent.name}, ${agent.role} de Grupo Glam`}
-                width={296}
-                height={296}
-                fit="cover"
-                position="top"
-                quality={90}
-                class="pd-agent-photo"
-                loading="lazy"
-              />
-            </span>
-            <span class="pd-agent-id">
-              <span class="pd-agent-k">Tu asesora</span>
-              <span class="pd-agent-name">{agent.name}</span>
-              <span class="pd-agent-role">{agent.role}</span>
-            </span>
-          </div>
-
-          <form class="pd-form" onsubmit="return false">
-            <span class="pd-form-title">Solicita más información</span>
-            <label class="pd-field">
-              <input type="text" placeholder=" " autocomplete="name" />
-              <span class="pd-field-label">Nombre completo</span>
-            </label>
-            <label class="pd-field">
-              <input type="email" placeholder=" " autocomplete="email" />
-              <span class="pd-field-label">Correo electrónico</span>
-            </label>
-            <label class="pd-field">
-              <input type="tel" placeholder=" " autocomplete="tel" />
-              <span class="pd-field-label">WhatsApp (opcional)</span>
-            </label>
-            <label class="pd-field pd-field--area">
-              <textarea rows="3" placeholder=" "></textarea>
-              <span class="pd-field-label">Tu mensaje (opcional)</span>
-            </label>
-            <button type="submit" class="pd-form-submit">Enviar solicitud</button>
-
-            <div class="pd-form-sep"><span>o contacto directo</span></div>
-
-            <a href={wa} target="_blank" rel="noopener" class="pd-form-wa">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.47 14.38c-.3-.15-1.73-.85-2-.95-.27-.1-.47-.15-.67.15-.2.3-.77.95-.95 1.15-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.76-1.66-2.06-.17-.3-.02-.46.13-.61.14-.14.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.6-.92-2.2-.24-.58-.49-.5-.67-.51l-.57-.01c-.2 0-.52.07-.8.37-.27.3-1.05 1.02-1.05 2.5 0 1.47 1.08 2.9 1.23 3.1.15.2 2.11 3.23 5.12 4.53.71.31 1.27.49 1.71.63.72.23 1.37.2 1.89.12.58-.09 1.73-.71 1.98-1.39.24-.68.24-1.26.17-1.39-.07-.12-.27-.2-.57-.35ZM12.04 21.5h-.01a9.47 9.47 0 0 1-4.82-1.32l-.35-.2-3.58.94.96-3.49-.23-.36a9.44 9.44 0 0 1-1.45-5.04c0-5.22 4.26-9.47 9.49-9.47 2.53 0 4.91.99 6.7 2.78a9.42 9.42 0 0 1 2.78 6.7c0 5.22-4.26 9.46-9.47 9.46Zm8.06-17.52A11.36 11.36 0 0 0 12.04.65C5.76.65.65 5.76.65 12.04c0 2 .52 3.95 1.52 5.68L.56 23.35l5.77-1.51a11.35 11.35 0 0 0 5.71 1.46h.01c6.28 0 11.39-5.11 11.39-11.39 0-3.04-1.19-5.9-3.34-8.05Z"/></svg>
-              Escribir por WhatsApp
-            </a>
-          </form>
-        </aside>
-      </div>
-    </section>
-
-    <!-- CARACTERÍSTICAS (propiedad + edificio, sin el mapa). data-navtone="dark": al pasar el
-         navbar sobre esta banda oscura, su logo + hamburguesa se animan a blanco (ver script). -->
-    <section class="pd-feat-sec" data-navtone="dark">
-      <div class="pd-feat-grid">
-        <div class="pd-feat-cols">
-          <div>
-            <h3 class="pd-feat-h">Características de la propiedad</h3>
-            <div class="pd-feat-list">
-              {unitFeatures.map((f) => (
-                <div class="pd-feat-item">
-                  <span class="pd-feat-dot"></span>
-                  <span class="pd-feat-txt">{f}</span>
-                </div>
-              ))}
+          <!-- LA PROPIEDAD: frase de entrada → ficha → dos párrafos -->
+          <section class="fx-blk" aria-labelledby="h-prop">
+            <div class="fx-head">
+              <h2 class="fx-h2" id="h-prop">La propiedad</h2>
+              <button type="button" class="fx-act" data-share>
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 10.2V1.8M4.8 4.8 8 1.6l3.2 3.2M3 7.4v6.4h10V7.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span class="fx-act-l" data-share-l>Compartir</span>
+              </button>
             </div>
-          </div>
-          <div>
-            <h3 class="pd-feat-h">Características del edificio</h3>
-            <div class="pd-feat-list">
-              {buildingFeatures.map((f) => (
-                <div class="pd-feat-item">
-                  <span class="pd-feat-dot"></span>
-                  <span class="pd-feat-txt">{f}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
 
-    <!-- UBICACIÓN / MAPA (sección propia a todo el ancho) -->
-    {showMap && (
-      <section class="pd-loc-sec">
-        <span class="pd-map-k">Ubicado en</span>
-        <h3 class="pd-map-h">{p.zona},<br />{city}</h3>
-        <div class="pd-map-frame">
-          <div id="gg-map"></div>
-        </div>
-      </section>
-    )}
+            {p.frase && <p class="fx-lead">{p.frase}</p>}
 
-    <!-- GALERÍA (abajo, como en la referencia) -->
-    <section id="galeria" class="pd-gal-sec">
-      <div class="pd-gal-head">
-        <h2 class="pd-h2">GALERÍA</h2>
-        <span class="pd-gal-count">{galleryPhs.length} imágenes</span>
-      </div>
-      <div class="pd-gal">
-        {galleryPhs.map((ph, idx) => (
-          <button type="button" class="pd-gal-cell" data-gal-open={idx} aria-label={`Ampliar imagen ${idx + 1} de ${galleryPhs.length}: ${ph}`}>
-            {idx === 0 && foto ? (
-              <picture>
-                <source type="image/avif" srcset={srcsetFull(foto.img, 'avif')} sizes="(min-width:980px) 50vw, 100vw" />
-                <source type="image/webp" srcset={srcsetFull(foto.img, 'webp')} sizes="(min-width:980px) 50vw, 100vw" />
-                <img
-                  class="pd-gal-img"
-                  src={`/destacados/${foto.img}-1280.jpg`}
-                  srcset={srcsetFull(foto.img, 'jpg')}
-                  sizes="(min-width:980px) 50vw, 100vw"
-                  width="1280"
-                  height="960"
-                  alt={foto.alt}
-                  loading="lazy"
-                  decoding="async"
-                />
-              </picture>
-            ) : (
-              <div class="pd-gal-ph pd-gal-img" style={`background:${p.tono}`}>
-                <span class="pd-pending">Imagen pendiente</span>
+            <p class="fx-facts-t" id="h-esencial">Lo esencial</p>
+            <dl class="fx-facts" aria-labelledby="h-esencial">
+              <div class="fx-fact">
+                <dt>{conPrecio ? priceKicker : 'Precio'}</dt>
+                <dd>{price}{conPrecio && alMes && <small> al mes</small>}</dd>
+              </div>
+              {precioM2 && <div class="fx-fact"><dt>Precio por m²</dt><dd>{precioM2}</dd></div>}
+              <div class="fx-fact"><dt>Tipo</dt><dd>{tipoCap}</dd></div>
+              <div class="fx-fact"><dt>Dirección</dt><dd>{direccion}</dd></div>
+              {p.piso && <div class="fx-fact"><dt>Piso</dt><dd>{p.piso}</dd></div>}
+              {p.condominio != null && (
+                <div class="fx-fact"><dt>Condominio</dt><dd>US$ {p.condominio.toLocaleString('de-DE')} <small>al mes</small></dd></div>
+              )}
+              {p.planta && (
+                <div class="fx-fact fx-fact--svc"><dt>Planta eléctrica</dt><dd><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d={ICO_CHECK} stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Sí</dd></div>
+              )}
+              {p.pozo && (
+                <div class="fx-fact fx-fact--svc"><dt>Pozo de agua</dt><dd><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d={ICO_CHECK} stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Sí</dd></div>
+              )}
+              <div class="fx-fact"><dt>Referencia</dt><dd>{p.ref}</dd></div>
+            </dl>
+
+            {p.descripcion && p.descripcion.length > 0 && (
+              <div class="fx-desc">
+                {p.descripcion.map((t) => <p>{t}</p>)}
               </div>
             )}
-            <span class="pd-gal-zoom" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.6"/><path d="M15.5 15.5L21 21M10.5 7.5v6M7.5 10.5h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-            </span>
-          </button>
-        ))}
-      </div>
-    </section>
+          </section>
 
-    <!-- VISOR (lightbox): al pulsar una imagen se abre a pantalla completa; flechas laterales
-         (y teclado ←/→) para navegar; Esc o clic en el fondo para cerrar. Solo opacity/transform. -->
-    <div class="pd-lb" id="pd-lb" hidden>
-      <button type="button" class="pd-lb-btn pd-lb-close" data-lb-close aria-label="Cerrar galería">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-      </button>
-      <button type="button" class="pd-lb-btn pd-lb-nav pd-lb-prev" data-lb-prev aria-label="Imagen anterior">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-      <div class="pd-lb-viewport" role="dialog" aria-modal="true" aria-label="Galería de imágenes">
-        {gallerySlides.map((s, idx) => (
-          <figure class="pd-lb-slide" data-lb-slide={idx} hidden>
-            {s.kind === 'photo' ? (
-              <picture>
-                <source type="image/avif" srcset={srcsetFull(s.img, 'avif')} sizes="100vw" />
-                <source type="image/webp" srcset={srcsetFull(s.img, 'webp')} sizes="100vw" />
-                <img class="pd-lb-img" src={`/destacados/${s.img}-1920.jpg`} srcset={srcsetFull(s.img, 'jpg')} sizes="100vw" alt={s.alt} decoding="async" />
-              </picture>
-            ) : (
-              <div class="pd-lb-ph" style={`background:${s.tono}`}><span class="pd-pending">Imagen pendiente</span></div>
-            )}
-            <figcaption class="pd-lb-cap">{s.caption}</figcaption>
-          </figure>
-        ))}
+          <!-- CARACTERÍSTICAS (planta y pozo ya están en la ficha y no se repiten) -->
+          {feat && (feat.inmueble.length > 0 || feat.edificio.length > 0) && (
+            <section class="fx-blk" aria-labelledby="h-feat">
+              <div class="fx-head"><h2 class="fx-h2" id="h-feat">Características</h2></div>
+              <div class="fx-feat">
+                {feat.inmueble.length > 0 && (
+                  <div>
+                    <h3 class="fx-feat-h">En {fem ? 'la' : 'el'} {tLabel}</h3>
+                    <ul class="fx-feat-l">{feat.inmueble.map((f) => <li>{f}</li>)}</ul>
+                  </div>
+                )}
+                {feat.edificio.length > 0 && (
+                  <div>
+                    <h3 class="fx-feat-h">En el edificio</h3>
+                    <ul class="fx-feat-l">{feat.edificio.map((f) => <li>{f}</li>)}</ul>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
+          <!-- GALERÍA -->
+          <section class="fx-blk fx-blk--gal" id="galeria" aria-labelledby="h-gal">
+            <div class="fx-head">
+              <h2 class="fx-h2" id="h-gal">Galería</h2>
+              <button type="button" class="fx-act" data-lb-open="0">
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d={ICO_EXPAND} stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span class="fx-act-l">Ver las {nFotos} fotos</span>
+              </button>
+            </div>
+            <div class="fx-galw" data-galw>
+            <div class="fx-galsc" data-galsc>
+            <div class="fx-gal" data-gal>
+              {grid.map((f, i) => (
+                <button type="button" class={`fx-ph ${slots[i].cls}`} data-lb-open={i + off} aria-label={`Ampliar foto ${i + off + 1} de ${nFotos}: ${f.t}`}>
+                  <picture>
+                    {f.avif && <source type="image/avif" srcset={set(f, 'avif')} sizes={slots[i].sizes} />}
+                    <img src={`${root}${f.dir}/${f.base}-${f.ws[1] ?? f.ws[0]}.jpg`} srcset={set(f, 'jpg')} sizes={slots[i].sizes} width={f.w} height={f.h} alt={f.t} loading="lazy" decoding="async" />
+                  </picture>
+                  {i === grid.length - 1 && (
+                    <span class="fx-more" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d={ICO_EXPAND} stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>{nFotos} fotos</span>
+                  )}
+                  <span class="fx-veil" aria-hidden="true" style={`--d: ${slots[i].d}ms`}></span>
+                </button>
+              ))}
+            </div>
+            </div>
+            <div class="fx-rail" aria-hidden="true"><i></i></div>
+            </div>
+          </section>
+
+          <!-- UBICACIÓN -->
+          {showMap && (
+            <section class="fx-blk" aria-labelledby="h-loc">
+              <div class="fx-head"><h2 class="fx-h2" id="h-loc">Ubicación</h2></div>
+              <p class="fx-addr"><b>{direccion}</b>{municipio ? ` · Municipio ${municipio}, ${city}` : ` · ${city}`}</p>
+              <div class="fx-map"><div id="fx-map" role="img" aria-label={`Mapa de ${p.zona} con la ubicación del inmueble`}></div></div>
+              <div class="fx-map-acts">
+                <a class="fx-act" href={`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`} target="_blank" rel="noopener">
+                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.6c-2.5 0-4.5 2-4.5 4.5C3.5 9.4 8 14.4 8 14.4s4.5-5 4.5-8.3C12.5 3.6 10.5 1.6 8 1.6Z" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="6.1" r="1.7" stroke="currentColor" stroke-width="1.3"/></svg>
+                  <span class="fx-act-l">Abrir en Google Maps</span>
+                </a>
+                <a class="fx-act" href={`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`} target="_blank" rel="noopener">
+                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 8.2 14 2.4 8.4 14 7.2 9.2 2 8.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+                  <span class="fx-act-l">Cómo llegar</span>
+                </a>
+              </div>
+            </section>
+          )}
+        </div>
+
+        <!-- FORMULARIO (columna fija en el computador; banda oscura al final en el teléfono) -->
+        <aside class="fx-side" aria-labelledby="fc-t" data-navtone="dark">
+          <div class="fc" id="contacto">
+            {foto && <div class="fc-bg" aria-hidden="true"><img src={`/destacados/${foto.img}-640.jpg`} alt="" width="640" height="480" loading="lazy" decoding="async" /></div>}
+            <div class="fc-prog" aria-hidden="true"><i></i></div>
+            <div class="fc-in">
+              <h2 class="fc-t" id="fc-t">{formTitle}</h2>
+
+              <form class="fc-form" novalidate data-form>
+                <div class="fc-grid">
+                  <div class="fc-f">
+                    <span class="fc-lab" id="fc-q">¿Qué prefieres?</span>
+                    <div class="fc-seg" role="radiogroup" aria-labelledby="fc-q" data-i="0">
+                      <span class="fc-seg-ind" aria-hidden="true"></span>
+                      <button type="button" class="fc-seg-btn" role="radio" aria-checked="true" data-intent="visita">Visitarlo</button>
+                      <button type="button" class="fc-seg-btn" role="radio" aria-checked="false" data-intent="info">Más información</button>
+                    </div>
+                  </div>
+                  <div class="fc-f" data-f="nombre">
+                    <label for="fc-nombre">Nombre completo <span class="fc-req" aria-hidden="true">*</span></label>
+                    <div class="fc-box"><input id="fc-nombre" name="nombre" type="text" autocomplete="name" required aria-describedby="fc-nombre-e" /></div>
+                    <span class="fc-err" id="fc-nombre-e" aria-live="polite"></span>
+                  </div>
+                  <div class="fc-f fc-f--half" data-f="email">
+                    <label for="fc-email">Correo <span class="fc-req" aria-hidden="true">*</span></label>
+                    <div class="fc-box"><input id="fc-email" name="email" type="email" inputmode="email" autocomplete="email" required aria-describedby="fc-email-e" /></div>
+                    <span class="fc-err" id="fc-email-e" aria-live="polite"></span>
+                  </div>
+                  <div class="fc-f fc-f--half">
+                    <label for="fc-wa">WhatsApp <span class="fc-opt">(opcional)</span></label>
+                    <div class="fc-box"><input id="fc-wa" name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" /></div>
+                  </div>
+                  <div class="fc-f">
+                    <label for="fc-nota">Nota <span class="fc-opt">(opcional)</span></label>
+                    <div class="fc-box"><input id="fc-nota" name="nota" type="text" placeholder="Un día y una hora que te vengan bien" data-ph-visita="Un día y una hora que te vengan bien" data-ph-info="Lo que quieras saber del inmueble" /></div>
+                  </div>
+                </div>
+                <button type="submit" class="fc-cta">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d={ICO_WA}/></svg>
+                  <span data-cta>Solicitar visita</span>
+                </button>
+              </form>
+
+              <div class="fc-done" data-done hidden>
+                <span class="fc-tick" aria-hidden="true"></span>
+                <p class="fc-done-h" tabindex="-1" data-done-h>Tu mensaje ya está en WhatsApp.</p>
+                <p class="fc-done-p">Envíalo desde ahí y te responde un consultor dedicado a tu búsqueda en menos de 2 horas.</p>
+                <a class="fc-or" data-done-wa target="_blank" rel="noopener" href={waBase}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d={ICO_WA}/></svg>
+                  Abrir WhatsApp de nuevo
+                </a>
+              </div>
+            </div>
+          </div>
+        </aside>
       </div>
-      <button type="button" class="pd-lb-btn pd-lb-nav pd-lb-next" data-lb-next aria-label="Imagen siguiente">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-      <span class="pd-lb-counter" data-lb-counter aria-hidden="true"></span>
     </div>
 
-    <!-- SIMILAR -->
-    {similar.length > 0 && (
-      <section class="pd-sim-sec">
-        <div class="pd-sim-head">
-          <h2 class="pd-h2">Propiedades similares</h2>
-          <a href="/propiedades" class="pd-sim-back">Volver al catálogo<span class="pd-sim-back-ico"><svg width="16" height="10" viewBox="0 0 18 12" fill="none"><path d="M1 6h15M11 1l5 5-5 5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></a>
+    <!-- SIMILARES (tarjeta del catálogo) en carrusel que pasa solo: avanza una tarjeta cada 3,5 s;
+         se detiene con el ratón encima, con el foco dentro, fuera de pantalla o con la pestaña
+         oculta; con movimiento reducido no arranca solo (quedan las flechas). En táctil se
+         desliza con el dedo. Las copias del bucle las crea el script (inert). -->
+    {similares.length > 0 && (
+      <section class="fs" aria-labelledby="h-sim" aria-roledescription="carrusel" data-car>
+        <div class="fx-head">
+          <h2 class="fx-h2" id="h-sim">Propiedades similares</h2>
+          <a class="fx-act" href={`${root}propiedades`}>
+            <span class="fx-act-l">Volver al catálogo</span>
+            <svg viewBox="0 0 18 12" fill="none" aria-hidden="true"><path d="M1 6h15M11 1l5 5-5 5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
         </div>
-        <div class="pd-sim-grid">
-          {similar.map((sp, idx) => (
-            <CatalogoPropiedadCard p={sp} img={fotos[sp.ref]?.img} alt={fotos[sp.ref]?.alt} i={idx} />
-          ))}
+        <div class="fs-vp" data-car-vp>
+          <div class="fs-track" data-car-track aria-live="off">
+            {similares.map((sp) => (
+              <CatalogoCard p={sp} foto={fotosCatalogo[sp.ref]} href={`${root}propiedad/${slugFicha(sp)}`} root={root} />
+            ))}
+          </div>
+        </div>
+        <div class="fs-ctl" data-car-ctl hidden>
+          <span class="fs-prog" aria-hidden="true"><i data-car-prog></i></span>
+          <button type="button" class="fs-btn" data-car-prev aria-label="Propiedad anterior"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3 5 8l5 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button type="button" class="fs-btn" data-car-next aria-label="Propiedad siguiente"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
       </section>
     )}
+    <!-- Fin del contenido: cuando entra en pantalla, empieza a destaparse el footer. -->
+    <div class="fx-fin" data-fin aria-hidden="true"></div>
+    </div>
+
+    <!-- Barra inferior (teléfono y tableta): aparece al dejar atrás la portada; se retira sobre el
+         formulario y el footer. -->
+    <div class="mbar" data-mbar>
+      <div class="mbar-id">
+        <span class="mbar-p">{price}{conPrecio && alMes && ' / mes'}</span>
+        <span class="mbar-s">Ref. {p.ref}</span>
+      </div>
+      <a class="mbar-go" href="#contacto">Solicitar visita</a>
+      <a class="mbar-wa" data-wa target="_blank" rel="noopener" href={waBase} aria-label="Escribir por WhatsApp">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d={ICO_WA}/></svg>
+      </a>
+    </div>
+
+    <!-- Visor a pantalla completa (las fotos las monta el script al abrirlo por primera vez) -->
+    <div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Fotos del inmueble">
+      <div class="lb-top">
+        <p class="lb-cap" aria-live="polite"><b data-lb-n></b><span data-lb-t></span></p>
+        <button type="button" class="lb-btn" data-lb-close aria-label="Cerrar las fotos">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="lb-stage" data-lb-stage>
+        <div class="lb-track" data-lb-track></div>
+        <button type="button" class="lb-btn lb-nav lb-prev" data-lb-prev aria-label="Foto anterior"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button type="button" class="lb-btn lb-nav lb-next" data-lb-next aria-label="Foto siguiente"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <div class="lb-thumbs" data-lb-thumbs></div>
     </div>
   </div>
 
-  <script>
-    // Coreografía del navbar minimal del detalle, sincronizada con la barra de specs:
-    //   · logo blanco (sobre la foto) → se desvanece cuando la barra llega arriba y lo cubre.
-    //   · tras pasar la barra del todo → entran hamburguesa + logo negro (acompañan el resto).
-    // Medimos el rect de #pd-specbar; rAF-throttled (mismo patrón que el resto del sitio). El
-    // anclaje (dwell) y el apilado son puro CSS (sticky + scroll-over); esto solo sincroniza.
-    (function () {
-      const nav = document.querySelector('.heronav--minimal');
-      const bar = document.getElementById('pd-specbar');
-      if (!nav || !bar) return;
-      let ticking = false;
-      const apply = () => {
-        ticking = false;
-        const r = bar.getBoundingClientRect();
-        // El logo desaparece cuando la barra ya está arriba (cubre la zona del logo).
-        nav.classList.toggle('pd-logo-off', r.top <= 60);
-        // El nav entra cuando la barra pasó del todo por encima del borde superior.
-        nav.classList.toggle('pd-nav-on', r.bottom <= 0);
+  {showMap && <script is:inline src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>}
+  <script is:inline define:vars={{ FICHA }}>
+  (function () {
+    const $ = (s, r = document) => r.querySelector(s);
+    const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const { P, WA, FOTOS } = FICHA;
+    const url = () => location.href.split('#')[0];
 
-        // Contraste adaptativo del estado final: ¿qué banda ([data-navtone]) queda bajo el
-        // navbar? Muestreamos el centro del navbar a 3 alturas; elementFromPoint respeta el
-        // apilamiento del scroll-over y devuelve la banda visible. Si ALGÚN punto cae sobre una
-        // banda clara se trata como claro (conservador en las transiciones); solo cuando TODO el
-        // navbar entra en la banda oscura pasa a blanco. Logo + hamburguesa → blanco/negro.
-        const nb = (nav.querySelector('.heronav-inner') || nav).getBoundingClientRect();
-        const x = Math.round(window.innerWidth / 2);
-        const ys = [Math.round(nb.top + 4), Math.round((nb.top + nb.bottom) / 2), Math.round(nb.bottom - 4)];
-        let anyLight = false;
-        for (const y of ys) {
-          const el = document.elementFromPoint(x, y);
-          const band = el ? el.closest('[data-navtone]') : null;
-          if (band && band.getAttribute('data-navtone') === 'light') { anyLight = true; break; }
+    // ------------------------------------------------ WhatsApp con el mensaje ya escrito
+    function waHref(intent) {
+      const que = intent === 'visita' ? 'me gustaría visitar' : 'me interesa';
+      const msg = `Hola, ${que} el ${P.titulo.charAt(0).toLowerCase() + P.titulo.slice(1)} (Ref. ${P.ref}). ${url()}`;
+      return `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`;
+    }
+    function setWa(intent) { $$('[data-wa]').forEach((a) => { a.href = waHref(intent); }); }
+    setWa('visita');
+
+    // ------------------------------------------------ Compartir (menú del sistema en táctil; copia el enlace en PC)
+    const shareBtn = $('[data-share]'), shareL = $('[data-share-l]');
+    if (shareBtn) {
+      shareBtn.addEventListener('click', async () => {
+        const data = { title: P.titulo, text: `${P.titulo} · Grupo Glam`, url: url() };
+        if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+          try { await navigator.share(data); } catch (e) { /* cancelado */ }
+          return;
         }
-        nav.classList.toggle('pd-on-dark', !anyLight);
-      };
-      const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(apply); } };
-      addEventListener('scroll', onScroll, { passive: true });
-      addEventListener('resize', onScroll, { passive: true });
-      addEventListener('load', apply);
-      apply();
-    })();
-  </script>
-
-  <script>
-    // Visor de la galería (lightbox): abre la imagen pulsada a pantalla completa, navega con
-    // las flechas laterales o el teclado (←/→), y cierra con Esc / clic en el fondo / botón ✕.
-    // Devuelve el foco a la celda de origen al cerrar. Sin librerías; solo opacity/transform.
-    (function () {
-      const lb = document.getElementById('pd-lb');
-      if (!lb) return;
-      const slides = Array.from(lb.querySelectorAll('[data-lb-slide]'));
-      const counter = lb.querySelector('[data-lb-counter]');
-      const openers = Array.from(document.querySelectorAll('[data-gal-open]'));
-      if (!slides.length) return;
-      let current = 0;
-      let lastFocus = null;
-      let hideTimer = 0;
-
-      const show = (i) => {
-        current = (i + slides.length) % slides.length;
-        slides.forEach((s, idx) => { s.hidden = idx !== current; });
-        if (counter) counter.textContent = (current + 1) + ' / ' + slides.length;
-      };
-      const open = (i) => {
-        lastFocus = document.activeElement;
-        clearTimeout(hideTimer);
-        show(i);
-        lb.hidden = false;
-        document.documentElement.style.overflow = 'hidden';
-        requestAnimationFrame(() => lb.classList.add('is-open'));
-        lb.querySelector('[data-lb-close]').focus();
-      };
-      const close = () => {
-        lb.classList.remove('is-open');
-        document.documentElement.style.overflow = '';
-        hideTimer = window.setTimeout(() => { lb.hidden = true; }, 300);
-        if (lastFocus && lastFocus.focus) lastFocus.focus();
-      };
-
-      openers.forEach((btn) => btn.addEventListener('click', () => open(Number(btn.dataset.galOpen))));
-      lb.querySelector('[data-lb-prev]').addEventListener('click', () => show(current - 1));
-      lb.querySelector('[data-lb-next]').addEventListener('click', () => show(current + 1));
-      lb.querySelector('[data-lb-close]').addEventListener('click', close);
-      lb.addEventListener('click', (e) => { if (e.target === lb) close(); });
-      document.addEventListener('keydown', (e) => {
-        if (lb.hidden) return;
-        if (e.key === 'Escape') close();
-        else if (e.key === 'ArrowLeft') show(current - 1);
-        else if (e.key === 'ArrowRight') show(current + 1);
+        try { await navigator.clipboard.writeText(data.url); }
+        catch (e) {                        // sin permiso del portapapeles: copia clásica
+          const ta = document.createElement('textarea');
+          ta.value = data.url; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0;top:0';
+          document.body.appendChild(ta); ta.select();
+          const ok = document.execCommand('copy'); ta.remove();
+          if (!ok) return;
+        }
+        const w = shareL.offsetWidth;
+        shareL.textContent = 'Enlace copiado';
+        shareL.style.minWidth = w + 'px';
+        clearTimeout(shareBtn._t);
+        shareBtn._t = setTimeout(() => { shareL.textContent = 'Compartir'; }, 2200);
       });
-    })();
-  </script>
+    }
 
-  {showMap && (
-    <script is:inline src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script is:inline define:vars={{ lat: p.lat, lng: p.lng }}>
-      (function () {
-        function init() {
-          var L = window.L;
-          var el = document.getElementById('gg-map');
-          if (!L || !el) return;
-          // Sin controles de zoom: el usuario hace zoom con la rueda al tener el cursor encima.
-          var map = L.map(el, { scrollWheelZoom: true, zoomControl: false, attributionControl: false });
-          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { subdomains: 'abc', maxZoom: 19 }).addTo(map);
-          // Marcador tipo gota (tinta + núcleo dorado), igual que el catálogo. La punta apunta a la coordenada.
-          var icon = L.divIcon({ className: 'gg-pin', html: '<div class="gg-pin-inner"><span class="gg-pin-dot"></span></div>', iconSize: [1, 1] });
-          L.marker([lat, lng], { icon: icon }).addTo(map);
-          L.circle([lat, lng], { radius: 340, color: '#C9A46A', weight: 1, fillColor: '#C9A46A', fillOpacity: 0.10 }).addTo(map);
-          map.setView([lat, lng], 15);
-          [120, 400, 900].forEach(function (t) { setTimeout(function () { map.invalidateSize(); }, t); });
+    // ------------------------------------------------ Galería: telón la primera vez que entra
+    const gal = $('[data-gal]');
+    if (gal && 'IntersectionObserver' in window && !reduce.matches) {
+      if (gal.getBoundingClientRect().top > innerHeight) {   // nunca tapar lo que ya se ve
+        gal.classList.add('is-armed');
+        const io = new IntersectionObserver((es) => {
+          if (es.some((e) => e.isIntersecting)) {
+            io.disconnect();
+            requestAnimationFrame(() => gal.classList.add('is-on'));
+            setTimeout(() => gal.classList.remove('is-armed', 'is-on'), 1600);
+          }
+        }, { rootMargin: '0px 0px -18% 0px' });
+        io.observe(gal);
+      }
+    }
+
+    // ------------------------------------------------ Galería: ventana con scroll propio (ratón)
+    // «Caliente» solo cuando el puntero se MUEVE dentro: si la galería llega bajo un puntero quieto
+    // mientras se baja la página, la rueda sigue moviendo la página (nadie queda atrapado).
+    const fine = matchMedia('(hover: hover) and (pointer: fine)');
+    const realMove = (e) => e.pointerType === 'mouse' && (e.movementX !== 0 || e.movementY !== 0);
+    const galw = $('[data-galw]');
+    if (galw) {
+      const sc = $('[data-galsc]', galw), rail = $('.fx-rail', galw), th = $('i', rail);
+      let thH = 40, room = 0, raf = 0, drag = null;
+      const pos = () => {
+        raf = 0;
+        const span = sc.scrollHeight - sc.clientHeight;
+        th.style.transform = `translate3d(0, ${(span > 0 ? sc.scrollTop / span : 0) * room}px, 0)`;
+      };
+      const measure = () => {
+        if (!galw.classList.contains('is-sc')) return;
+        const ch = sc.clientHeight, sh = sc.scrollHeight, rh = rail.clientHeight;
+        rail.hidden = sh <= ch + 1;
+        thH = Math.max(32, Math.round(rh * ch / sh));
+        room = rh - thH;
+        th.style.height = thH + 'px';
+        pos();
+      };
+      const mode = () => {
+        galw.classList.toggle('is-sc', fine.matches);
+        if (!fine.matches) { galw.classList.remove('is-hot'); sc.scrollTop = 0; }
+        measure();
+      };
+      fine.addEventListener('change', mode);
+      mode();
+      if ('ResizeObserver' in window) new ResizeObserver(measure).observe(sc);
+      sc.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(pos); }, { passive: true });
+      galw.addEventListener('pointermove', (e) => { if (realMove(e)) galw.classList.add('is-hot'); });
+      galw.addEventListener('pointerleave', () => { if (!drag) galw.classList.remove('is-hot'); });
+      // Arrastrar el tirador; un clic en el filete lleva el tirador hasta ahí y sigue arrastrando.
+      const toScroll = (y) => {
+        const span = sc.scrollHeight - sc.clientHeight;
+        sc.scrollTop = Math.max(0, Math.min(1, (y - drag.top - drag.grab) / Math.max(1, room))) * span;
+      };
+      rail.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        const r = rail.getBoundingClientRect(), t = th.getBoundingClientRect();
+        const onThumb = e.clientY >= t.top && e.clientY <= t.bottom;
+        drag = { top: r.top, grab: onThumb ? e.clientY - t.top : thH / 2, id: e.pointerId };
+        rail.setPointerCapture(e.pointerId);
+        rail.classList.add('is-drag');
+        if (!onThumb) toScroll(e.clientY);
+      });
+      rail.addEventListener('pointermove', (e) => { if (drag && e.pointerId === drag.id) toScroll(e.clientY); });
+      const endRail = (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        drag = null; rail.classList.remove('is-drag');
+        if (!galw.matches(':hover')) galw.classList.remove('is-hot');
+      };
+      rail.addEventListener('pointerup', endRail);
+      rail.addEventListener('pointercancel', endRail);
+    }
+
+    // ------------------------------------------------ Visor
+    const lb = $('#lb'), track = $('[data-lb-track]'), stage = $('[data-lb-stage]'), thumbs = $('[data-lb-thumbs]');
+    const nEl = $('[data-lb-n]'), tEl = $('[data-lb-t]');
+    let cur = 0, lastFocus = null, built = false, viaHistory = false;
+    function build() {
+      if (built) return; built = true;
+      FOTOS.forEach((f, i) => {
+        const s = document.createElement('div');
+        s.className = 'lb-slide';
+        const img = document.createElement('img');
+        img.alt = f.t; img.decoding = 'async'; if (i > 1) img.loading = 'lazy'; img.src = f.src;
+        s.appendChild(img);
+        track.appendChild(s);
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'lb-th'; b.setAttribute('aria-label', `Foto ${i + 1}: ${f.t}`);
+        const ti = document.createElement('img');
+        ti.alt = ''; ti.loading = 'lazy'; ti.src = f.th;
+        b.appendChild(ti);
+        b.addEventListener('click', () => go(i, true));
+        thumbs.appendChild(b);
+      });
+    }
+    function place(anim, dx = 0) {
+      track.classList.toggle('is-anim', anim);
+      track.style.transform = `translate3d(calc(${-cur * 100}% + ${dx}px), 0, 0)`;
+    }
+    function go(i, anim) {
+      cur = Math.max(0, Math.min(FOTOS.length - 1, i));
+      place(anim);
+      nEl.textContent = `${cur + 1} / ${FOTOS.length}`;
+      tEl.textContent = FOTOS[cur].t;
+      $$('.lb-th', thumbs).forEach((b, k) => b.setAttribute('aria-current', String(k === cur)));
+      const t = thumbs.children[cur];
+      if (t) t.scrollIntoView({ block: 'nearest', inline: 'center' });
+    }
+    function openLb(i) {
+      build();
+      lastFocus = document.activeElement;
+      lb.hidden = false;
+      document.documentElement.style.overflow = 'hidden';
+      go(i, false);
+      requestAnimationFrame(() => requestAnimationFrame(() => lb.classList.add('is-open')));
+      $('[data-lb-close]', lb).focus();
+      history.pushState({ lb: 1 }, '');
+      viaHistory = true;
+    }
+    function closeLb(fromPop) {
+      if (lb.hidden) return;
+      lb.classList.remove('is-open');
+      document.documentElement.style.overflow = '';
+      setTimeout(() => { lb.hidden = true; }, 200);
+      if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+      if (!fromPop && viaHistory) { viaHistory = false; history.back(); }
+    }
+    addEventListener('popstate', () => { if (!lb.hidden) { viaHistory = false; closeLb(true); } });
+    $$('[data-lb-open]').forEach((b) => b.addEventListener('click', () => openLb(+b.dataset.lbOpen)));
+    $('[data-lb-close]', lb).addEventListener('click', () => closeLb(false));
+    $('[data-lb-prev]', lb).addEventListener('click', () => go(cur - 1, true));
+    $('[data-lb-next]', lb).addEventListener('click', () => go(cur + 1, true));
+    document.addEventListener('keydown', (e) => {
+      if (lb.hidden) return;
+      if (e.key === 'Escape') closeLb(false);
+      else if (e.key === 'ArrowLeft') go(cur - 1, true);
+      else if (e.key === 'ArrowRight') go(cur + 1, true);
+      else if (e.key === 'Tab') {               // foco atrapado dentro del visor
+        const f = $$('button', lb).filter((x) => x.offsetParent !== null);
+        const i = f.indexOf(document.activeElement);
+        if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+      }
+    });
+    // Deslizar 1:1 con el dedo; al soltar pasa si recorrió 18 % o si el gesto fue rápido. Resistencia en los extremos.
+    let sw = null;
+    stage.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' || e.target.closest('button')) return;
+      sw = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, on: false };
+    });
+    stage.addEventListener('pointermove', (e) => {
+      if (!sw || e.pointerId !== sw.id) return;
+      const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+      if (!sw.on) {
+        if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) return;
+        sw.on = true; stage.setPointerCapture(e.pointerId);
+      }
+      const edge = (cur === 0 && dx > 0) || (cur === FOTOS.length - 1 && dx < 0);
+      place(false, edge ? dx * 0.35 : dx);
+      sw.dx = dx;
+    });
+    const endSwipe = (e) => {
+      if (!sw || e.pointerId !== sw.id) return;
+      const d = sw; sw = null;
+      if (!d.on) return;
+      const w = stage.clientWidth, v = Math.abs(d.dx || 0) / Math.max(1, performance.now() - d.t);
+      if (Math.abs(d.dx) > w * 0.18 || v > 0.5) go(cur + (d.dx < 0 ? 1 : -1), true);
+      else place(true);
+    };
+    stage.addEventListener('pointerup', endSwipe);
+    stage.addEventListener('pointercancel', endSwipe);
+
+    // ------------------------------------------------ Formulario → WhatsApp con el lead clasificado
+    const form = $('[data-form]'), card = $('#contacto');
+    const seg = $('.fc-seg', form), prog = $('.fc-prog i'), ctaL = $('[data-cta]');
+    const nota = $('#fc-nota');
+    let intent = 'visita';
+    $$('.fc-seg-btn', seg).forEach((b, i) => b.addEventListener('click', () => {
+      intent = b.dataset.intent;
+      seg.dataset.i = String(i);
+      $$('.fc-seg-btn', seg).forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+      ctaL.textContent = intent === 'visita' ? 'Solicitar visita' : 'Pedir información';
+      nota.placeholder = nota.dataset[intent === 'visita' ? 'phVisita' : 'phInfo'];
+      setWa(intent);
+    }));
+    const reqs = [
+      { f: 'nombre', el: $('#fc-nombre'), ok: (v) => v.trim().length >= 2, msg: 'Escribe tu nombre.' },
+      { f: 'email', el: $('#fc-email'), ok: (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()), msg: 'Revisa el correo: falta algo (ej. nombre@correo.com).' },
+    ];
+    function progress() {
+      const done = reqs.filter((r) => r.ok(r.el.value)).length;
+      prog.style.transform = `scaleX(${done / reqs.length})`;
+    }
+    function check(r, show) {
+      const ok = r.ok(r.el.value);
+      const box = $(`[data-f="${r.f}"]`, form);
+      if (show || box.classList.contains('is-bad')) {
+        box.classList.toggle('is-bad', !ok);
+        $(`#${r.el.id}-e`).textContent = ok ? '' : r.msg;
+        r.el.setAttribute('aria-invalid', String(!ok));
+      }
+      return ok;
+    }
+    reqs.forEach((r) => {
+      r.el.addEventListener('input', () => { progress(); check(r, false); });
+      r.el.addEventListener('blur', () => { if (r.el.value) check(r, true); });
+    });
+    // El mensaje: qué quiere, la ficha del inmueble y los datos del cliente, listo para enviar.
+    function leadHref() {
+      const v = (id) => $(id).value.trim();
+      const wa = v('#fc-wa'), nt = v('#fc-nota');
+      const lines = [
+        `Hola, Grupo Glam. ${intent === 'visita' ? 'Quiero visitar este inmueble:' : 'Quiero más información sobre este inmueble:'}`,
+        '',
+        `*${P.titulo}*`,
+        `Ref. ${P.ref} · ${P.precio} · ${P.lugar}`,
+        P.cifras,
+        url(),
+        '',
+        '*Mis datos*',
+        `Nombre: ${v('#fc-nombre')}`,
+        `Correo: ${v('#fc-email')}`,
+      ].filter((l, i) => l || i === 1 || i === 6);
+      if (wa) lines.push(`WhatsApp: ${wa}`);
+      if (nt) lines.push(`${intent === 'visita' ? 'Cuándo me viene bien' : 'Lo que quiero saber'}: ${nt}`);
+      return `https://wa.me/${WA}?text=${encodeURIComponent(lines.join('\n'))}`;
+    }
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const bad = reqs.filter((r) => !check(r, true));
+      if (bad.length) { bad[0].el.focus(); return; }
+      const href = leadHref();
+      // Se abre dentro del mismo gesto (si no, el navegador lo bloquea). Bloqueado igualmente: misma pestaña.
+      // Pendiente: registrar también el lead (el envío real de los formularios del sitio).
+      const w = window.open(href, '_blank');
+      if (w) w.opener = null; else { location.href = href; return; }
+      const nombre = $('#fc-nombre').value.trim().split(/\s+/)[0];
+      form.hidden = true;
+      $('[data-done-wa]').href = href;
+      $('[data-done-h]').textContent = `Listo, ${nombre}. Tu mensaje ya está en WhatsApp.`;
+      $('[data-done]').hidden = false;
+      $('[data-done-h]').focus({ preventScroll: true });
+    });
+    progress();
+
+    // ------------------------------------------------ Barra inferior (teléfono y tableta)
+    // El footer es sticky (siempre «en pantalla», detrás de la lámina): se vigila el final del
+    // contenido, que es donde empieza a destaparse.
+    const mbar = $('[data-mbar]');
+    const spec = $('#pd-specbar') || $('.pd-hero-sticky'), fin = $('[data-fin]');
+    const vis = { past: false, form: false, foot: false };
+    const mbarSet = () => mbar.classList.toggle('is-on', vis.past && !vis.form && !vis.foot);
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(([e]) => { vis.past = !e.isIntersecting && e.boundingClientRect.top < 0; mbarSet(); }).observe(spec);
+      new IntersectionObserver(([e]) => { vis.form = e.isIntersecting; mbarSet(); }, { rootMargin: '0px 0px -25% 0px' }).observe(card);
+      new IntersectionObserver(([e]) => { vis.foot = e.isIntersecting || e.boundingClientRect.top < 0; mbarSet(); }).observe(fin);
+    }
+
+    // ------------------------------------------------ Similares: carrusel que pasa solo
+    // Pista triplicada [copias | reales | copias]: el índice vive en el bloque del medio y, al
+    // terminar cada paso, se recoloca sin animación (bucle sin costuras). El tiempo lo marca una
+    // animación invisible: al terminar, avanza; pausarla congela el reloj exacto.
+    const car = $('[data-car]');
+    if (car) {
+      const vp = $('[data-car-vp]', car), track = $('[data-car-track]', car), ctl = $('[data-car-ctl]', car);
+      const prog = $('[data-car-prog]', car);
+      const real = Array.from(track.children), n = real.length;
+      const mk = () => real.map((c) => { const k = c.cloneNode(true); k.inert = true; k.setAttribute('aria-hidden', 'true'); return k; });
+      let all = [], i = n, step = 0, visible = 1, armed = false, drag = null, moved = false;
+      const hold = { hover: false, focus: false, off: true, tab: document.hidden, drag: false, user: reduce.matches };
+
+      const place = (anim, dx = 0) => {
+        track.classList.toggle('is-anim', anim && !reduce.matches);
+        track.style.transform = `translate3d(${(-i * step + dx).toFixed(2)}px, 0, 0)`;
+      };
+      const normalize = () => {
+        if (i < n) i += n; else if (i >= 2 * n) i -= n;
+        place(false);
+      };
+      const measure = () => {
+        step = all[1].getBoundingClientRect().left - all[0].getBoundingClientRect().left;   // con decimales: sin deriva
+        visible = Math.max(1, Math.floor((vp.clientWidth + 1) / step + 0.02));
+        place(false);
+        const on = n > visible;
+        ctl.hidden = !on;
+        if (on !== armed) { armed = on; restart(); }
+      };
+      const go = (to) => {
+        if (!armed) return;
+        // Pulsaciones seguidas a mitad de un paso: se pasa al bloque del medio sin salto visible.
+        if (i < n || i >= 2 * n) {
+          const x = new DOMMatrixReadOnly(getComputedStyle(track).transform).m41;
+          const sh = i < n ? n : -n;
+          i += sh; to += sh;
+          track.classList.remove('is-anim');
+          track.style.transform = `translate3d(${(x - sh * step).toFixed(2)}px, 0, 0)`;
+          void track.offsetWidth;
         }
-        if (window.L) init(); else window.addEventListener('load', init);
-      })();
-    </script>
-  )}
+        i = to;
+        place(true);
+        if (reduce.matches) normalize();
+        restart();
+      };
+      track.addEventListener('transitionend', (e) => {
+        if (e.target !== track || e.propertyName !== 'transform') return;
+        normalize();
+      });
+
+      // Reloj
+      function sync() {
+        const held = Object.values(hold).some(Boolean);
+        ctl.classList.toggle('is-hold', held);
+        track.setAttribute('aria-live', hold.user ? 'polite' : 'off');
+      }
+      function restart() {
+        ctl.classList.remove('is-run');
+        if (!armed || hold.user) { sync(); return; }
+        void prog.offsetWidth;                 // reinicia la animación del reloj
+        ctl.classList.add('is-run');
+        sync();
+      }
+      prog.addEventListener('animationend', () => go(i + 1));
+
+      $('[data-car-prev]', car).addEventListener('click', () => go(i - 1));
+      $('[data-car-next]', car).addEventListener('click', () => go(i + 1));
+
+      // Pausas: ratón encima, foco dentro, fuera de pantalla, pestaña oculta.
+      car.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { hold.hover = true; sync(); } });
+      car.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { hold.hover = false; sync(); } });
+      car.addEventListener('focusin', (e) => {
+        hold.focus = true; sync();
+        const k = all.indexOf(e.target.closest('.card'));
+        if (k >= 0 && (k < i || k > i + visible - 1)) go(k);   // una tarjeta con foco siempre a la vista
+      });
+      car.addEventListener('focusout', (e) => { if (!car.contains(e.relatedTarget)) { hold.focus = false; sync(); } });
+      document.addEventListener('visibilitychange', () => { hold.tab = document.hidden; sync(); });
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(([e]) => { hold.off = !e.isIntersecting; sync(); }, { threshold: 0.35 }).observe(vp);
+      } else hold.off = false;
+
+      // Dedo: la pista sigue 1:1; al soltar pasa si recorrió 18 % o si el gesto fue rápido.
+      vp.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' || !armed) return;
+        drag = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, on: false, dx: 0, base: 0 };
+      });
+      vp.addEventListener('pointermove', (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (!drag.on) {
+          if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) return;
+          drag.on = true; moved = true;
+          vp.setPointerCapture(e.pointerId);
+          // Se agarra donde está la pista ahora mismo (aunque esté a mitad de un paso).
+          const x = new DOMMatrixReadOnly(getComputedStyle(track).transform).m41;
+          i = Math.round(-x / step);
+          drag.base = x + i * step;
+          if (i < n || i >= 2 * n) { const sh = i < n ? n : -n; i += sh; }
+          track.classList.add('is-drag');
+          hold.drag = true; sync();
+        }
+        drag.dx = dx;
+        place(false, drag.base + dx);
+      });
+      const endDrag = (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const d = drag; drag = null;
+        if (!d.on) return;
+        track.classList.remove('is-drag');
+        hold.drag = false;
+        const total = d.base + d.dx, v = Math.abs(d.dx) / Math.max(1, performance.now() - d.t);
+        if (Math.abs(total) > step * 0.18 || v > 0.5) go(i + (total < 0 ? 1 : -1)); else go(i);
+        setTimeout(() => { moved = false; }, 0);
+      };
+      vp.addEventListener('pointerup', endDrag);
+      vp.addEventListener('pointercancel', endDrag);
+      vp.addEventListener('click', (e) => { if (moved) { e.preventDefault(); e.stopPropagation(); } }, true);
+
+      if (n > 1) {
+        track.prepend(...mk());
+        track.append(...mk());
+        all = Array.from(track.children);
+        measure();
+        if ('ResizeObserver' in window) new ResizeObserver(measure).observe(vp);
+        sync();
+      }
+    }
+
+    // ------------------------------------------------ Mapa (se crea al acercarse; un dedo no lo arrastra)
+    const mapEl = $('#fx-map');
+    if (mapEl && P.lat != null) {
+      const initMap = () => {
+        const L = window.L;
+        if (!L || mapEl._done) return; mapEl._done = true;
+        const touch = matchMedia('(pointer: coarse)').matches;
+        // Rueda: cada muesca acerca o aleja ~¾ de nivel (zoomSnap .25), sin salir del barrio ni de la ciudad.
+        const map = L.map(mapEl, {
+          zoomControl: false, attributionControl: false, scrollWheelZoom: false, dragging: !touch, tap: false,
+          minZoom: 11, maxZoom: 18, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 60, wheelDebounceTime: 30,
+        });
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { subdomains: 'abc', maxZoom: 19 }).addTo(map);
+        L.marker([P.lat, P.lng], { icon: L.divIcon({ className: 'gg-pin', html: '<div class="gg-pin-inner"><span class="gg-pin-dot"></span></div>', iconSize: [1, 1] }) }).addTo(map);
+        L.circle([P.lat, P.lng], { radius: 340, color: '#C9A46A', weight: 1, fillColor: '#C9A46A', fillOpacity: 0.10 }).addTo(map);
+        map.setView([P.lat, P.lng], 15);
+        // La rueda acerca en cuanto el puntero se mueve dentro del mapa (misma regla que la galería).
+        mapEl.addEventListener('pointermove', (e) => { if (realMove(e) && !map.scrollWheelZoom.enabled()) map.scrollWheelZoom.enable(); });
+        mapEl.addEventListener('pointerleave', () => map.scrollWheelZoom.disable());
+      };
+      const startMap = () => { if (window.L) initMap(); else addEventListener('load', initMap, { once: true }); };
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver((es) => { if (es[0].isIntersecting) { io.disconnect(); startMap(); } }, { rootMargin: '600px 0px' });
+        io.observe(mapEl);
+      } else startMap();
+    }
+  })();
+  </script>
 </Base>
 
 <style>
-  /* La página usa la paleta literal del diseño (no los tokens @theme del sitio) para
-     reproducirlo con exactitud: dorado #C9A46A / #B98F55, tinta #14101C / #100E17,
-     papel #FCFBF8 / #F3F0E9 / #F6F3EC. Tipografía Montserrat (la del sitio). */
+  /* PORTADA + BARRA DE CIFRAS: CONGELADAS. Mismo CSS de antes (no tocar sin medir sus cajas
+     antes y después: _trabajo_video/herramientas/probe.mjs). Paleta literal del diseño: dorado
+     #C9A46A / #B98F55, tinta #14101C / #100E17, papel #FCFBF8 / #F3F0E9 / #F6F3EC. */
   .pd {
     font-family: 'Montserrat Variable', 'Montserrat', system-ui, sans-serif;
     color: #14101C;
@@ -558,7 +953,9 @@ const similar = propiedadesDemo
   .pd-scroll-over {
     position: relative;
     z-index: 1;
-    background: #FCFBF8;
+    /* (2026-12-11) La lámina pasa de #FCFBF8 a blanco #FFF, el de Propiedades y las secciones
+       claras de la home. */
+    background: #FFFFFF;
     /* Sombra superior tenue y tintada: sensación de lámina que se posa sobre la foto. */
     box-shadow: 0 -34px 60px -24px color-mix(in srgb, #14101C 60%, transparent);
   }
@@ -749,8 +1146,7 @@ const similar = propiedadesDemo
   }
   /* Igual que la fila de logos de "Aliados comerciales": a todo el ancho (full-bleed),
      aprovechando los laterales. Las cifras se reparten con space-between y el mismo padding
-     lateral clamp(16px, 2.4vw, 44px). No se altera el tamaño de la web ni del texto: solo se
-     distribuyen horizontalmente usando el espacio de los lados. */
+     lateral clamp(16px, 2.4vw, 44px). */
   .pd-specbar-inner {
     display: flex;
     flex-wrap: wrap;
@@ -766,10 +1162,15 @@ const similar = propiedadesDemo
     /* Dwell del anclaje: la barra permanece arriba durante este recorrido extra antes de
        despegarse. Es el "instante presente" que pediste entre apilado y paso completo. */
     .pd-specbar-pin { height: calc(var(--pd-spec-h) + clamp(200px, 32vh, 340px)); }
+    /* (2026-12-10) El dwell ya no deja un hueco en blanco: el margen negativo devuelve ese
+       recorrido al flujo (menos un respiro de 32-56 px), así «La propiedad» arranca justo bajo
+       la barra y, mientras la barra sigue anclada, el contenido pasa por debajo de ella
+       (z-index 7). La barra y su anclaje no cambian. La caja vacía del dwell no captura clics. */
+    .pd-specbar-pin { margin-bottom: calc(clamp(32px, 3.2vw, 56px) - clamp(200px, 32vh, 340px)); pointer-events: none; }
+    .pd-specbar { pointer-events: auto; }
   }
   /* Número + etiqueta EN LÍNEA ("6 HABITACIONES"), alineados a la baseline: el número manda
-     (tamaño/peso) y la etiqueta lo acompaña en versalitas. Sin divisiones y sin crecer → se
-     reparten con space-between usando los laterales. */
+     (tamaño/peso) y la etiqueta lo acompaña en versalitas. */
   .pd-spec {
     flex: 0 0 auto;
     display: flex;
@@ -793,638 +1194,474 @@ const similar = propiedadesDemo
     color: #9A948B;
   }
 
-  /* ---- DESCRIPTION ---- */
-  .pd-desc-sec {
-    max-width: 1600px;
-    margin: 0 auto;
-    /* Top reducido: sube "La propiedad" en el eje Y, pegándolo más a la barra de specs.
-       El padding inferior se conserva para no comprimir la separación con Características. */
-    padding: clamp(18px, 2.4vw, 38px) clamp(20px, 5vw, 54px) clamp(44px, 5.5vw, 84px);
-  }
-  /* Párrafo a la izquierda + tarjeta del asesor a la derecha (el nuevo punto de contacto). */
-  .pd-desc-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: clamp(28px, 4vw, 56px);
-    align-items: start;
-  }
-  @media (min-width: 900px) {
-    .pd-desc-grid { grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); }
-  }
-  /* Medida de lectura cómoda (≈74 caracteres) dentro de su columna. */
-  .pd-desc-body { max-width: 74ch; }
-  /* "La propiedad": antes era un eyebrow diminuto en versalitas; ahora es un título de
-     sección propiamente dicho (más grande, en tinta, peso ligero editorial como el resto
-     de titulares de la página). */
-  .pd-eyebrow {
-    display: block;
-    font-weight: 300;
-    font-size: clamp(1.9rem, 3.4vw, 2.9rem);
-    line-height: 1.04;
-    letter-spacing: .01em;
-    text-transform: uppercase;
-    color: #14101C;
-    margin-bottom: clamp(18px, 2vw, 28px);
-  }
-  .pd-desc-p {
-    margin: 0 0 1.15em;
-    font-weight: 300;
-    font-size: clamp(1rem, 1.15vw, 1.14rem);
-    line-height: 1.78;
-    letter-spacing: .008em;
-    color: #4A4650;
-    text-wrap: pretty;
-  }
-
-  /* ---- TARJETA DE CONTACTO (asesor + formulario) ----
-     Morado de marca (#241A2E, el de las bandas oscuras de la home) en cabecera y botones;
-     el resto conserva la paleta crema/oro/tinta de la página. Easing fuerte y tiempos cortos
-     (<220ms) en hover/foco para que se sienta fluida sin latencia. */
-  .pd-aside {
-    --morado: #241A2E;
-    --morado-top: #2E2240;      /* cara superior del degradado / hover */
-    --morado-deep: #1B1526;     /* base del degradado */
-    --ease: cubic-bezier(.23, 1, .32, 1);
-    position: sticky;
-    top: 104px;
-    border: 1px solid rgba(20,16,28,.1);
-    border-radius: 3px;
-    background: #fff;
-    overflow: hidden;
-    box-shadow: 0 24px 48px -32px rgba(20,16,28,.5);
-  }
-
-  /* Cabecera del asesor: franja morada con foto + nombre en crema. */
-  .pd-agent {
-    display: flex;
-    gap: 16px;
-    align-items: center;
-    padding: clamp(20px, 1.9vw, 26px);
-    background: radial-gradient(135% 130% at 18% 10%, var(--morado-top) 0%, var(--morado) 52%, var(--morado-deep) 100%);
-  }
-  /* Aro dorado alrededor de la foto (padding de 2px sobre un degradado de oro). */
-  .pd-agent-photo-wrap {
-    flex: 0 0 auto;
-    width: 74px;
-    height: 74px;
-    border-radius: 50%;
-    padding: 2px;
-    background: linear-gradient(145deg, #E6D3B0 0%, #C9A46A 48%, #B98F55 100%);
-    box-shadow: 0 8px 20px -10px rgba(11,10,17,.8);
-  }
-  .pd-agent-photo {
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    object-fit: cover;
-    object-position: center 20%;   /* encuadra el rostro (parte alta del retrato) */
-    display: block;
-  }
-  .pd-agent-id { display: flex; flex-direction: column; min-width: 0; }
-  .pd-agent-k {
-    font-weight: 600;
-    font-size: 10px;
-    letter-spacing: .2em;
-    text-transform: uppercase;
-    color: rgba(246,243,236,.58);
-  }
-  .pd-agent-name {
-    margin-top: 5px;
-    font-weight: 500;
-    font-size: 1.28rem;
-    letter-spacing: .01em;
-    line-height: 1.12;
-    color: #F6F3EC;
-  }
-  .pd-agent-role {
-    margin-top: 3px;
-    font-weight: 400;
-    font-size: 12.5px;
-    letter-spacing: .03em;
-    color: rgba(246,243,236,.7);
-  }
-
-  /* Cuerpo del formulario (blanco). */
-  .pd-form {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: clamp(20px, 1.9vw, 26px);
-    background: #fff;
-  }
-  .pd-form-title {
-    font-weight: 500;
-    font-size: 1.05rem;
-    letter-spacing: .01em;
-    color: #14101C;
-    margin-bottom: 4px;
-  }
-
-  /* Campos con etiqueta flotante (sin placeholder-as-label): la etiqueta vive dentro del
-     campo y sube al enfocar o cuando hay texto. El input lleva placeholder=" " para activar
-     :placeholder-shown sin mostrar texto fantasma. */
-  .pd-field { position: relative; }
-  .pd-field input,
-  .pd-field textarea {
-    width: 100%;
-    border: 1px solid rgba(20,16,28,.16);
-    border-radius: 2px;
-    background: #fff;
-    font-family: inherit;
-    font-size: 13.5px;
-    letter-spacing: .02em;
-    color: #14101C;
-    padding: 21px 14px 7px;
-    transition: border-color .2s ease, box-shadow .2s ease;
-  }
-  .pd-field textarea { resize: vertical; min-height: 92px; padding-top: 23px; }
-  .pd-field input:focus,
-  .pd-field textarea:focus {
-    outline: 0;
-    border-color: #C9A46A;
-    box-shadow: 0 0 0 3px rgba(201,164,106,.14);
-  }
-  .pd-field-label {
-    position: absolute;
-    left: 14px;
-    top: 14px;
-    font-size: 13.5px;
-    letter-spacing: .02em;
-    color: #9A948B;
-    pointer-events: none;
-    transform-origin: left top;
-    transition: transform .18s var(--ease), color .18s ease;
-  }
-  .pd-field input:focus + .pd-field-label,
-  .pd-field input:not(:placeholder-shown) + .pd-field-label,
-  .pd-field textarea:focus + .pd-field-label,
-  .pd-field textarea:not(:placeholder-shown) + .pd-field-label {
-    transform: translateY(-8px) scale(.8);
-    color: #B98F55;
-  }
-
-  /* Botón primario morado (con relieve sutil). */
-  .pd-form-submit {
-    margin-top: 4px;
-    width: 100%;
-    color: #F6F3EC;
-    border: 0;
-    border-radius: 2px;
-    padding: 15px;
-    font-family: inherit;
-    font-weight: 600;
-    font-size: 12px;
-    letter-spacing: .16em;
-    text-transform: uppercase;
-    cursor: pointer;
-    background: linear-gradient(180deg, var(--morado-top) 0%, var(--morado) 100%);
-    transition: transform .16s var(--ease), box-shadow .22s ease, background .22s ease;
-  }
-  .pd-form-submit:hover {
-    background: linear-gradient(180deg, #38294C 0%, #2A1F38 100%);
-    box-shadow: 0 12px 26px -14px rgba(36,26,46,.8);
-    transform: translateY(-1px);
-  }
-  .pd-form-submit:active { transform: translateY(0) scale(.99); }
-  .pd-form-submit:focus-visible { outline: 2px solid #C9A46A; outline-offset: 2px; }
-
-  /* Separador "o contacto directo". */
-  .pd-form-sep {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin: 4px 0;
-    color: #9A948B;
-  }
-  .pd-form-sep::before,
-  .pd-form-sep::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: rgba(20,16,28,.1);
-  }
-  .pd-form-sep span {
-    font-size: 10px;
-    letter-spacing: .16em;
-    text-transform: uppercase;
-  }
-
-  /* WhatsApp: botón contorneado en morado (canal directo). */
-  .pd-form-wa {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 9px;
-    width: 100%;
-    color: var(--morado);
-    text-decoration: none;
-    background: #fff;
-    border: 1px solid rgba(36,26,46,.38);
-    border-radius: 2px;
-    padding: 14px;
-    font-weight: 600;
-    font-size: 12px;
-    letter-spacing: .14em;
-    text-transform: uppercase;
-    transition: transform .16s var(--ease), background .22s ease, border-color .22s ease;
-  }
-  .pd-form-wa svg { flex: 0 0 auto; }
-  .pd-form-wa:hover {
-    background: color-mix(in srgb, var(--morado) 7%, #fff);
-    border-color: var(--morado);
-    transform: translateY(-1px);
-  }
-  .pd-form-wa:active { transform: translateY(0) scale(.99); }
-  .pd-form-wa:focus-visible { outline: 2px solid #C9A46A; outline-offset: 2px; }
-
-  /* Movimiento reducido: sin desplazamientos de hover en los botones. */
-  @media (prefers-reduced-motion: reduce) {
-    .pd-form-submit, .pd-form-wa { transition: background .22s ease, border-color .22s ease; }
-    .pd-form-submit:hover, .pd-form-wa:hover { transform: none; }
-    .pd-field-label { transition: color .18s ease; }
-  }
-
-  /* ---- GALLERY ---- */
-  .pd-gal-sec {
-    max-width: 1600px;
-    margin: 0 auto;
-    padding: 0 clamp(20px, 5vw, 54px) clamp(44px, 5.5vw, 84px);
-  }
-  .pd-gal-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 14px;
-    margin-bottom: clamp(22px, 2.6vw, 34px);
-  }
-  /* Mismo registro que el título "Inmuebles destacados" de la home (.destacados-title):
-     Playfair Display (serif display), peso 300, versales. Se usa en "GALERÍA" y
-     "Propiedades similares". */
-  .pd-h2 {
-    margin: 0;
-    font-family: 'Playfair Display Variable', 'Playfair Display', Georgia, serif;
-    font-weight: 300;
-    font-size: clamp(1.6rem, 3.1vw, 2.6rem);
-    line-height: 1;
-    letter-spacing: .01em;
-    text-transform: uppercase;
-    color: #14101C;
-  }
-  .pd-gal-count {
-    font-weight: 500;
-    font-size: 11px;
-    letter-spacing: .16em;
-    text-transform: uppercase;
-    color: #9A948B;
-  }
-  .pd-gal {
-    display: grid;
-    grid-template-columns: 1fr;
-    grid-auto-rows: clamp(160px, 40vw, 240px);
-    gap: clamp(10px, 1vw, 16px);
-  }
-  @media (min-width: 560px) {
-    .pd-gal { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .pd-gal-cell:first-child { grid-column: 1 / -1; }
-  }
-  @media (min-width: 980px) {
-    .pd-gal {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      grid-auto-rows: clamp(150px, 15vw, 220px);
-    }
-    .pd-gal-cell:first-child { grid-column: 1 / 3; grid-row: 1 / 3; }
-  }
-  .pd-gal-cell {
-    position: relative;
-    background: #EEEAE1;
-    overflow: hidden;
-    /* Reset de <button>: la celda es ahora un disparador del visor. */
-    border: 0;
-    margin: 0;
-    padding: 0;
-    width: 100%;
-    font: inherit;
-    color: inherit;
-    cursor: zoom-in;
-    display: block;
-  }
-  .pd-gal-cell:focus-visible { outline: 2px solid #C9A46A; outline-offset: 3px; }
-  /* Badge de lupa: señala que la imagen se puede ampliar (aparece al pasar / enfocar). */
-  .pd-gal-zoom {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    z-index: 2;
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    color: #F6F3EC;
-    background: color-mix(in srgb, #100E17 55%, transparent);
-    backdrop-filter: blur(4px);
-    opacity: 0;
-    transform: translateY(-4px);
-    transition: opacity .25s cubic-bezier(.23,1,.32,1), transform .25s cubic-bezier(.23,1,.32,1);
-  }
-  .pd-gal-cell:hover .pd-gal-zoom,
-  .pd-gal-cell:focus-visible .pd-gal-zoom { opacity: 1; transform: translateY(0); }
-  .pd-gal-cell picture { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
-  .pd-gal-img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-    transition: transform 1s cubic-bezier(.2,0,0,1);
-  }
-  .pd-gal-ph { display: grid; place-items: start center; }
-  .pd-pending {
-    margin-top: 16px;
-    font-size: 10px;
-    font-weight: 500;
-    letter-spacing: .18em;
-    text-transform: uppercase;
-    color: rgba(246,243,236,.32);
-  }
-  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-    .pd-gal-cell:hover .pd-gal-img { transform: scale(1.05); }
-  }
-
-  /* ---- VISOR / LIGHTBOX ---- */
-  .pd-lb {
-    position: fixed;
-    inset: 0;
-    z-index: 120;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: clamp(8px, 2vw, 24px);
-    padding: clamp(16px, 4vw, 54px);
-    background: rgba(11,10,17,.93);
-    opacity: 0;
-    transition: opacity .28s cubic-bezier(.23,1,.32,1);
-  }
-  .pd-lb.is-open { opacity: 1; }
-  .pd-lb[hidden] { display: none; }
-
-  .pd-lb-viewport { position: relative; height: 100%; display: grid; place-items: center; min-width: 0; }
-  .pd-lb-slide {
-    grid-area: 1 / 1;
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: clamp(12px, 1.6vw, 18px);
-    max-width: 100%;
-    max-height: 100%;
-  }
-  .pd-lb-slide[hidden] { display: none; }
-  .pd-lb-slide picture { display: block; line-height: 0; }
-  .pd-lb-img {
-    max-width: 100%;
-    max-height: 80vh;
-    object-fit: contain;
-    display: block;
-    border-radius: 2px;
-    box-shadow: 0 50px 90px -34px rgba(0,0,0,.75);
-  }
-  .pd-lb-ph {
-    width: min(82vw, 940px);
-    aspect-ratio: 4 / 3;
-    max-height: 80vh;
-    display: grid;
-    place-items: center;
-    border-radius: 2px;
-  }
-  .pd-lb-cap {
-    font-weight: 500;
-    font-size: 11px;
-    letter-spacing: .18em;
-    text-transform: uppercase;
-    color: rgba(246,243,236,.72);
-    text-align: center;
-  }
-
-  /* Botones del visor (cerrar + flechas): círculos crema que se doran al hover. */
-  .pd-lb-btn {
-    flex: 0 0 auto;
-    display: grid;
-    place-items: center;
-    width: clamp(44px, 5vw, 56px);
-    height: clamp(44px, 5vw, 56px);
-    border-radius: 50%;
-    border: 1px solid rgba(246,243,236,.3);
-    background: rgba(246,243,236,.08);
-    color: #F6F3EC;
-    cursor: pointer;
-    transition: background .25s ease, color .25s ease, border-color .25s ease, transform .16s cubic-bezier(.23,1,.32,1);
-  }
-  .pd-lb-btn:hover { background: #C9A46A; color: #100E17; border-color: #C9A46A; }
-  .pd-lb-btn:active { transform: scale(.92); }
-  .pd-lb-btn:focus-visible { outline: 2px solid #C9A46A; outline-offset: 3px; }
-  .pd-lb-prev { justify-self: start; }
-  .pd-lb-next { justify-self: end; }
-  .pd-lb-close { position: absolute; top: clamp(12px, 3vw, 28px); right: clamp(12px, 3vw, 28px); z-index: 2; }
-  .pd-lb-counter {
-    position: absolute;
-    bottom: clamp(14px, 3vw, 28px);
-    left: 50%;
-    transform: translateX(-50%);
-    color: rgba(246,243,236,.8);
-    font-size: 12px;
-    letter-spacing: .18em;
-    font-variant-numeric: tabular-nums;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .pd-gal-zoom { transition: opacity .2s ease; transform: none; }
-    .pd-lb-btn:active { transform: none; }
-  }
-
-  /* ---- FEATURES + MAP ---- */
-  /* Banda oscura: mismo fondo que la sección "Contacta al equipo para comenzar" de la home
-     (.cc-oscura, #100E17). El texto se recolorea a crema para el contraste. */
-  .pd-feat-sec {
-    position: relative;
-    z-index: 41;   /* banda oscura: por encima de la franja negra de la nav (NavFranja, z 40) */
-    background: #100E17;
-    border-top: 1px solid rgba(232,228,219,.08);
-    border-bottom: 1px solid rgba(232,228,219,.08);
-  }
-  .pd-feat-grid {
-    max-width: 1600px;
-    margin: 0 auto;
-    padding: clamp(44px, 5.5vw, 84px) clamp(20px, 5vw, 54px);
-  }
-  /* Los dos bloques de características, lado a lado en desktop (el mapa ya no vive aquí). */
-  .pd-feat-cols {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: clamp(30px, 3.4vw, 44px);
-  }
-  @media (min-width: 768px) {
-    .pd-feat-cols { grid-template-columns: 1fr 1fr; gap: clamp(40px, 5vw, 80px); }
-  }
-  /* Títulos de característica: misma tipografía y color (bronce #B98F55, versales), un punto
-     más grandes para ganar legibilidad. */
-  .pd-feat-h {
-    margin: 0 0 clamp(16px, 1.8vw, 24px);
-    font-weight: 600;
-    font-size: clamp(14px, 1.3vw, 17px);
-    letter-spacing: .2em;
-    text-transform: uppercase;
-    color: #B98F55;
-  }
-  .pd-feat-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 14px 24px;
-  }
-  .pd-feat-item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding-bottom: 11px;
-    border-bottom: 1px solid rgba(232,228,219,.14);
-  }
-  .pd-feat-dot {
-    width: 5px;
-    height: 5px;
-    background: #C9A46A;
-    border-radius: 50%;
-    flex: 0 0 auto;
-  }
-  .pd-feat-txt {
-    font-weight: 400;
-    font-size: 15px;
-    letter-spacing: .01em;
-    color: rgba(246,243,236,.84);
-  }
-  /* ---- UBICACIÓN / MAPA (sección propia a todo el ancho) ---- */
-  .pd-loc-sec {
-    max-width: 1600px;
-    margin: 0 auto;
-    padding: clamp(44px, 5.5vw, 84px) clamp(20px, 5vw, 54px);
-  }
-  .pd-map-k {
-    display: block;
-    font-weight: 300;
-    font-size: clamp(1rem, 1.3vw, 1.2rem);
-    letter-spacing: .02em;
-    color: #6E6A63;
-  }
-  /* "Sebucán, Caracas": misma tipografía que los enlaces del menú lateral (drawer) →
-     Fraunces (var(--font-display)), versales, letter-spacing -.01em, pero EN NEGRITA. */
-  .pd-map-h {
-    margin: 6px 0 clamp(18px, 2vw, 26px);
-    font-family: var(--font-display);
-    font-weight: 700;
-    font-size: clamp(1.8rem, 3.2vw, 2.6rem);
-    line-height: 1.05;
-    letter-spacing: -.01em;
-    text-transform: uppercase;
-    color: #14101C;
-  }
-  .pd-map-frame {
-    position: relative;
-    /* Aísla los z-index internos de Leaflet (tiles/marcadores/controles, hasta ~1000) en su
-       propio contexto de apilamiento; si no, atraviesan el visor (lightbox) y lo tapan. */
-    isolation: isolate;
-    height: clamp(360px, 50vh, 560px);
-    border: 1px solid rgba(20,16,28,.1);
-    border-radius: 2px;
-    overflow: hidden;
-    background: #E9E6DF;
-  }
-  #gg-map { position: absolute; inset: 0; }
-
-  /* ---- SIMILAR ---- */
-  /* Mismos márgenes que la sección "Inmuebles destacados" de la home
-     (max-w-[1920px] mx-auto px-5 md:px-6 pt-20 md:pt-32 pb-12 md:pb-20). */
-  .pd-sim-sec {
-    max-width: 1920px;
-    margin: 0 auto;
-    padding: 80px 20px 48px;
-  }
-  @media (min-width: 768px) {
-    .pd-sim-sec { padding: 128px 24px 80px; }
-  }
-  .pd-sim-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 16px;
-    margin-bottom: clamp(24px, 2.8vw, 38px);
-  }
-  .pd-sim-back {
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    color: #14101C;
-    text-decoration: none;
-    font-weight: 600;
-    font-size: 12px;
-    letter-spacing: .12em;
-    text-transform: uppercase;
-    transition: color .3s ease;
-  }
-  .pd-sim-back:hover { color: #B98F55; }
-  .pd-sim-back-ico { color: #C9A46A; display: inline-flex; }
-  .pd-sim-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: clamp(18px, 2vw, 30px);
-  }
-  @media (min-width: 640px) {
-    .pd-sim-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (min-width: 1080px) {
-    .pd-sim-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  }
-  /* Las tarjetas de "Propiedades similares" usan el componente del catálogo
-     (CatalogoPropiedadCard), que trae su propio diseño y comportamiento scoped. */
-
   @media (prefers-reduced-motion: reduce) {
     .pd-hero-media { animation: none; }
     .pd-hero-copy, .pd-hero-price { animation: none; }
   }
 </style>
 
-<!-- Estilos globales de Leaflet (el DOM del mapa lo genera JS → no puede ir en <style> scoped).
-     Tiles a color (realce suave de verdes) + pin de gota, igual que el catálogo. -->
+<!-- CUERPO DE LA FICHA. Global (con el prefijo .pd) porque parte del DOM lo crea el script (visor,
+     copias del carrusel, mapa) o viene de otro componente (CatalogoCard). Reglas del compositor:
+     fotos con radio 0 (zoom y telón dentro de su marco sin máscara de esquinas), sin filter
+     animado, entradas con fill-mode backwards, solo transform/opacity, y la barra de progreso del
+     formulario sin contenedor redondeado con overflow. -->
 <style is:global>
-  .pd-leaflet .leaflet-container,
-  .leaflet-container { font-family: 'Montserrat Variable', 'Montserrat', sans-serif; background: #E9E6DF; }
-  /* Mapa a color: realce suave para que los verdes de parques y del Ávila ganen presencia. */
-  .leaflet-tile-pane { filter: saturate(1.12) contrast(.99) brightness(1.02); }
+  .pd {
+    --ink: #14101C;
+    --ink-2: #3A3540;
+    --humo: #6B6E73;
+    --line: rgba(20, 16, 28, .12);
+    --line-2: rgba(20, 16, 28, .07);
+    --gold: #C9A46A;
+    --gold-hi: #DDB56C;
+    --gold-ink: #634A1C;
+    --avila: #2E4034;
+    --plate: #0B0A11;
+    --ph: #F1EEE8;
+    --cream: #F6F3EC;
+    --mist: #A39DA8;
+    --error: #F2A897;
+    --fill: rgba(246, 243, 236, .075);
+    --fill-hi: rgba(246, 243, 236, .11);
+    --ease-out: cubic-bezier(.23, 1, .32, 1);
+    --ease-in-out: cubic-bezier(.77, 0, .175, 1);
+    --ease-drawer: cubic-bezier(.32, .72, 0, 1);
+    --ease-ed: cubic-bezier(.2, 0, 0, 1);
+    --serif: 'Playfair Display Variable', 'Playfair Display', Georgia, serif;
+    --sans: 'Montserrat Variable', 'Montserrat', system-ui, sans-serif;
+    /* Margen de la portada y de la barra de cifras: el contenido arranca en la misma línea. */
+    --gx: clamp(16px, 2.4vw, 44px);
+  }
+  .pd :where(h1, h2, h3, p, dl, dd, ul, figure) { margin: 0; }
+  .pd :where(ul) { padding: 0; list-style: none; }
 
-  /* ---- Pin: marcador tipo gota (tinta + núcleo dorado), minimalista y legible. La punta
-     apunta a la coordenada → el wrapper la ancla (translate). ---- */
+  /* ================================ CUERPO ================================ */
+  .pd .fx { padding: clamp(18px, 2.4vw, 38px) var(--gx) clamp(72px, 8vw, 128px); color: var(--ink); }
+  .pd .fx-cols { display: grid; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 1100px) {
+    .pd .fx-cols {
+      grid-template-columns: minmax(0, 1fr) clamp(360px, 29vw, 440px);
+      column-gap: clamp(56px, 6.4vw, 128px);
+      align-items: start;
+    }
+  }
+  .pd .fx-main { min-width: 0; }
+  .pd .fx-blk + .fx-blk { margin-top: clamp(64px, 8vw, 120px); }
+  .pd .fx-blk--gal { scroll-margin-top: calc(var(--gg-nav-h) + 16px); }
+
+  /* Cabecera de bloque: titular y, a la derecha, su acción. Filete fino arriba: separa sin tarjetas. */
+  .pd .fx-head {
+    display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px;
+    padding-top: clamp(18px, 2vw, 26px);
+    border-top: 1px solid var(--line);
+    margin-bottom: clamp(22px, 2.6vw, 36px);
+  }
+  .pd .fx-blk:first-child .fx-head { border-top: 0; padding-top: 0; }
+  .pd .fx-h2 {
+    font-family: var(--serif); font-weight: 300;
+    font-size: clamp(1.75rem, 1.2rem + 1.9vw, 2.75rem);
+    line-height: 1; letter-spacing: .01em; text-transform: uppercase; color: var(--ink);
+  }
+  /* Acción de texto (Compartir, Ver las fotos, Google Maps): versalitas con subrayado que se dibuja. */
+  .pd .fx-act {
+    position: relative; display: inline-flex; align-items: center; gap: 10px;
+    min-height: 44px; padding: 0; background: none; border: 0; cursor: pointer;
+    font-family: var(--sans); font-weight: 600; font-size: .75rem; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--ink); text-decoration: none; white-space: nowrap;
+    transition: transform .16s var(--ease-out);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .pd .fx-act svg { width: 16px; height: 16px; flex: 0 0 auto; color: var(--gold); }
+  .pd .fx-act-l { position: relative; }
+  .pd .fx-act-l::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -5px; height: 1px; background: var(--gold);
+    transform: scaleX(0); transform-origin: right; transition: transform .45s var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .pd .fx-act:hover .fx-act-l::after { transform: scaleX(1); transform-origin: left; }
+  }
+  .pd .fx-act:active { transform: scale(.97); }
+
+  /* ---- La propiedad ---- */
+  .pd .fx-lead {
+    max-width: 30ch;
+    font-family: var(--serif); font-weight: 400;
+    font-size: clamp(1.4rem, 1.05rem + 1.15vw, 2.05rem);
+    line-height: 1.28; letter-spacing: -.005em; color: var(--ink);
+    text-wrap: balance;
+  }
+  /* «Lo esencial»: la ficha técnica. Pares rótulo / valor sobre filetes, sin cajas. */
+  .pd .fx-facts-t {
+    margin-top: clamp(32px, 4vw, 52px);
+    font-size: .8125rem; font-weight: 600; letter-spacing: .02em; color: var(--gold-ink);
+    display: flex; align-items: center; gap: 14px;
+  }
+  .pd .fx-head + .fx-facts-t { margin-top: 0; }
+  .pd .fx-facts-t::after { content: ""; flex: 1; height: 1px; background: var(--line-2); }
+  .pd .fx-facts {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(16px, 2.4vw, 40px);
+    margin-top: 6px;
+  }
+  @media (min-width: 720px) { .pd .fx-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .pd .fx-fact { padding: 14px 0 16px; border-bottom: 1px solid var(--line-2); min-width: 0; }
+  .pd .fx-fact dt { font-size: .8125rem; line-height: 1.3; color: var(--humo); }
+  .pd .fx-fact dd {
+    margin-top: 6px;
+    font-size: 1.0625rem; font-weight: 500; line-height: 1.35; color: var(--ink);
+    font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+  }
+  .pd .fx-fact dd small { font-size: .8125rem; font-weight: 400; color: var(--humo); }
+  /* Planta y pozo: lo que más se pregunta en Caracas, con su marca de verificado. */
+  .pd .fx-fact--svc dd { display: flex; align-items: center; gap: 8px; color: var(--avila); }
+  .pd .fx-fact--svc dd svg { width: 16px; height: 16px; flex: 0 0 auto; }
+
+  .pd .fx-desc { margin-top: clamp(32px, 4vw, 52px); max-width: 64ch; }
+  .pd .fx-desc p { font-size: 1.0625rem; line-height: 1.75; color: var(--ink-2); text-wrap: pretty; }
+  .pd .fx-desc p + p { margin-top: 1em; }
+
+  /* ---- Características ---- */
+  .pd .fx-feat { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(28px, 3.4vw, 40px); }
+  .pd .fx-feat-h { font-family: var(--sans); font-size: .8125rem; font-weight: 600; letter-spacing: .02em; color: var(--gold-ink); margin-bottom: 4px; }
+  .pd .fx-feat-l { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 40%), 1fr)); column-gap: clamp(16px, 2vw, 28px); }
+  @media (min-width: 720px) { .pd .fx-feat-l { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } }
+  .pd .fx-feat-l li {
+    padding: 12px 0; border-bottom: 1px solid var(--line-2);
+    font-size: .9375rem; line-height: 1.4; color: var(--ink-2);
+  }
+
+  /* ---- Galería ----
+     Ritmo editorial dentro de la columna: una a todo el ancho, luego 7/5 y 5/7. En el teléfono:
+     una entera y dos pares. Telón = velo blanco que sale hacia arriba dentro del marco (regla 8),
+     escalonado con retrasos que se acortan; solo la primera vez que la galería entra. */
+  .pd .fx-gal { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(8px, .9vw, 12px); }
+  .pd .fx-ph {
+    position: relative; display: block; overflow: hidden; margin: 0; padding: 0; border: 0;
+    background: var(--ph); cursor: zoom-in; -webkit-tap-highlight-color: transparent;
+  }
+  .pd .fx-ph picture, .pd .fx-ph img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .pd .fx-ph img { object-fit: cover; transition: transform .9s var(--ease-ed); }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .pd .fx-ph:hover img { transform: scale(1.03); }
+  }
+  .pd .fx-ph:focus-visible { outline-offset: 3px; }
+  .pd .fx-ph--a { grid-column: 1 / -1; aspect-ratio: 16 / 10; }
+  .pd .fx-ph--b { grid-column: span 6; aspect-ratio: 4 / 5; }
+  .pd .fx-ph--c { grid-column: span 6; aspect-ratio: 4 / 5; }
+  .pd .fx-ph--d { grid-column: span 6; aspect-ratio: 1 / 1; }
+  .pd .fx-ph--e { grid-column: span 6; aspect-ratio: 1 / 1; }
+  @media (min-width: 720px) {
+    .pd .fx-ph--a { aspect-ratio: 16 / 9; }
+    .pd .fx-ph--b { grid-column: span 7; aspect-ratio: 4 / 3; }
+    .pd .fx-ph--c { grid-column: span 5; aspect-ratio: auto; }
+    .pd .fx-ph--d { grid-column: span 5; aspect-ratio: auto; }
+    .pd .fx-ph--e { grid-column: span 7; aspect-ratio: 4 / 3; }
+  }
+  /* Última foto: cuántas hay, para abrir el visor. */
+  .pd .fx-more {
+    position: absolute; right: 0; bottom: 0; z-index: 2;
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 12px 16px; background: var(--plate); color: var(--cream);
+    font-family: var(--sans); font-weight: 600; font-size: .6875rem; letter-spacing: .14em; text-transform: uppercase;
+  }
+  .pd .fx-more svg { width: 14px; height: 14px; color: var(--gold-hi); }
+  .pd .fx-veil {
+    position: absolute; inset: -1px; z-index: 3; background: #FFFFFF; pointer-events: none;
+    transform: translateY(0); display: none;
+  }
+  .pd .fx-gal.is-armed .fx-veil { display: block; }
+  .pd .fx-gal.is-on .fx-veil {
+    transform: translateY(-101%);
+    transition: transform .95s var(--ease-in-out);
+    transition-delay: var(--d, 0ms);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pd .fx-gal.is-armed .fx-veil { display: none; }
+  }
+  /* Ventana con scroll propio (solo con ratón; la clase .is-sc la pone el script).
+     Sin el puntero movido dentro (.is-hot), overflow hidden: la rueda pasa a la página.
+     El padding/margen de 4px deja ver el anillo de foco de las fotos en los bordes. */
+  .pd .fx-galw { position: relative; }
+  .pd .fx-rail { display: none; }
+  .pd .fx-galw.is-sc .fx-galsc {
+    height: clamp(440px, 68vh, 660px); padding: 4px; margin: -4px;
+    overflow-y: hidden; scrollbar-width: none;
+  }
+  .pd .fx-galw.is-sc .fx-galsc::-webkit-scrollbar { display: none; }
+  .pd .fx-galw.is-sc.is-hot .fx-galsc { overflow-y: auto; }
+  /* Barra: un filete de 1px en el margen derecho, fuera de las fotos; el tirador es un trazo de
+     3px que se afirma cuando la rueda recorre la galería y se ensancha bajo el puntero. Zona
+     de agarre de 14px. Se mueve con transform (compositor). */
+  .pd .fx-galw.is-sc .fx-rail {
+    display: block; position: absolute; top: 0; bottom: 0; width: 14px;
+    right: calc(-.5 * var(--gx) - 7px); cursor: pointer; touch-action: none;
+  }
+  .pd .fx-rail[hidden] { display: none !important; }
+  .pd .fx-rail::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--line-2); }
+  .pd .fx-rail i {
+    position: absolute; top: 0; left: 50%; width: 3px; margin-left: -1.5px; height: 40px;
+    background: var(--ink); opacity: .32;
+    transition: opacity .2s ease, scale .2s var(--ease-out);
+  }
+  .pd .fx-galw.is-hot .fx-rail i { opacity: .7; }
+  .pd .fx-rail:hover i, .pd .fx-rail.is-drag i { opacity: .9; scale: 1.7 1; }
+
+  /* ---- Ubicación ---- */
+  .pd .fx-addr { font-size: 1.0625rem; line-height: 1.5; color: var(--ink-2); margin-bottom: clamp(16px, 2vw, 24px); }
+  .pd .fx-addr b { font-weight: 600; color: var(--ink); }
+  .pd .fx-map {
+    position: relative; isolation: isolate;
+    height: clamp(300px, 46vw, 480px); background: #E9E6DF;
+  }
+  .pd #fx-map { position: absolute; inset: 0; }
+  .pd .fx-map-acts { display: flex; flex-wrap: wrap; gap: 4px 32px; margin-top: 10px; }
+
+  /* ================================ FORMULARIO ================================
+     El de «Comprar o alquilar» (contactForms.ts) adaptado: tarjeta oscura con la foto del inmueble
+     apagada, igual que las de «¿Qué necesitas?». Sin radio (regla 7): la barra de progreso anima
+     transform y no puede vivir en un contenedor redondeado con overflow. */
+  .pd .fx-side { margin-top: clamp(72px, 9vw, 120px); }
+  @media (min-width: 1100px) {
+    .pd .fx-side { margin-top: 0; position: sticky; top: calc(var(--gg-nav-h) + 20px); }
+  }
+  /* Teléfono y tableta: banda oscura a sangre, al final del contenido. Sube por encima de la
+     franja negra de la nav (z-index 40) como las bandas oscuras de la home. */
+  @media (max-width: 1099px) {
+    .pd .fx-side {
+      position: relative; z-index: 41;
+      margin-inline: calc(-1 * var(--gx)); margin-bottom: calc(-1 * clamp(72px, 8vw, 128px));
+    }
+  }
+  .pd .fc { position: relative; isolation: isolate; background: #15121D; color: var(--cream); scroll-margin-top: var(--gg-nav-h); }
+  .pd .fc-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .pd .fc-bg img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .3; }
+  .pd .fc-bg::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(16, 14, 23, .5) 0%, rgba(16, 14, 23, .88) 30%, rgba(16, 14, 23, .96) 100%);
+  }
+  .pd .fc-prog { position: absolute; left: 0; right: 0; top: 0; height: 2px; overflow: hidden; background: rgba(246, 243, 236, .08); }
+  .pd .fc-prog i { position: absolute; inset: 0; background: var(--gold-hi); transform: scaleX(0); transform-origin: left; transition: transform .6s var(--ease-out); }
+  .pd .fc-in { padding: clamp(28px, 3vw, 36px) clamp(22px, 2.4vw, 32px) clamp(26px, 2.8vw, 34px); }
+  @media (max-width: 1099px) {
+    .pd .fc-in { max-width: 640px; padding: clamp(48px, 9vw, 72px) var(--gx) calc(clamp(56px, 10vw, 80px) + env(safe-area-inset-bottom)); }
+  }
+  .pd .fc-t { font-family: var(--serif); font-weight: 400; font-size: clamp(1.5rem, 1.2rem + .8vw, 1.85rem); line-height: 1.15; text-wrap: balance; color: var(--cream); }
+  .pd .fc-form { margin-top: clamp(20px, 2.2vw, 26px); }
+  .pd .fc-form[hidden] { display: none; }
+  .pd .fc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+  .pd .fc-f { display: flex; flex-direction: column; min-width: 0; grid-column: 1 / -1; }
+  .pd .fc-f--half { grid-column: span 1; }
+  @media (max-width: 400px) { .pd .fc-f--half { grid-column: 1 / -1; } }
+  .pd .fc-f > label, .pd .fc-lab { display: block; margin-bottom: 7px; font-size: .8125rem; font-weight: 500; line-height: 1.3; color: rgba(246, 243, 236, .86); }
+  .pd .fc-req { color: var(--gold-hi); }
+  .pd .fc-opt { font-weight: 400; color: var(--mist); }
+  .pd .fc-box {
+    position: relative; display: flex; align-items: center;
+    min-height: 48px; background: var(--fill);
+    box-shadow: inset 0 0 0 1px transparent;
+    transition: background-color .25s ease, box-shadow .25s ease;
+  }
+  @media (hover: hover) and (pointer: fine) { .pd .fc-box:hover { background: var(--fill-hi); } }
+  .pd .fc-box:focus-within { background: var(--fill-hi); box-shadow: inset 0 0 0 1px var(--gold-hi); }
+  .pd .fc-box input { flex: 1; min-width: 0; height: 48px; padding: 0 14px; background: transparent; border: 0; outline: none; font: inherit; font-size: 1rem; color: var(--cream); }
+  .pd .fc-box input::placeholder { color: rgba(246, 243, 236, .36); }
+  .pd .fc-box input:-webkit-autofill, .pd .fc-box input:-webkit-autofill:hover, .pd .fc-box input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--cream); caret-color: var(--cream); transition: background-color 100000s ease-in-out 0s;
+  }
+  .pd .fc-f.is-bad .fc-box { box-shadow: inset 0 0 0 1px var(--error); }
+  .pd .fc-err { font-size: .8125rem; line-height: 1.4; color: var(--error); }
+  .pd .fc-err:not(:empty) { margin-top: 7px; }
+
+  /* Selector de dos con indicador dorado que se desliza (el de «¿Qué necesitas?»). */
+  .pd .fc-seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; background: var(--fill); }
+  .pd .fc-seg-ind { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); background: var(--gold-hi); transition: transform .42s var(--ease-out); }
+  .pd .fc-seg[data-i="1"] .fc-seg-ind { transform: translateX(100%); }
+  .pd .fc-seg-btn {
+    position: relative; z-index: 1; min-height: 42px; padding: 0 12px; background: none; border: 0; cursor: pointer;
+    font: inherit; font-size: .9375rem; font-weight: 500; color: var(--mist); transition: color .3s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .pd .fc-seg-btn[aria-checked="true"] { color: #100E17; font-weight: 600; }
+  @media (hover: hover) and (pointer: fine) { .pd .fc-seg-btn[aria-checked="false"]:hover { color: var(--cream); } }
+
+  .pd .fc-cta {
+    display: inline-flex; align-items: center; justify-content: center; gap: .75em;
+    width: 100%; min-height: 54px; margin-top: 20px; padding: 0 1.4rem;
+    font: 600 .75rem/1 var(--sans); letter-spacing: .15em; text-transform: uppercase; white-space: nowrap;
+    color: #100E17; text-decoration: none; cursor: pointer;
+    background: linear-gradient(var(--cream), var(--cream)) no-repeat 0 0 / 0% 100%, var(--gold-hi);
+    background-origin: border-box; border: 1px solid transparent; border-radius: 0;
+    transition: background-size .44s var(--ease-out), transform .16s var(--ease-out);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .pd .fc-cta svg { width: 16px; height: 16px; flex: 0 0 auto; }
+  .pd .fc-cta:active { transform: scale(.97); }
+  .pd .fc-cta:focus-visible { background-size: 100% 100%, auto; }
+  @media (hover: hover) and (pointer: fine) { .pd .fc-cta:hover { background-size: 100% 100%, auto; transition-duration: .72s, .16s; } }
+  .pd .fc-or {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; min-height: 48px; margin-top: 10px;
+    border: 1px solid rgba(246, 243, 236, .22); color: var(--cream); text-decoration: none;
+    font-weight: 600; font-size: .75rem; letter-spacing: .14em; text-transform: uppercase;
+    transition: border-color .25s ease, background-color .25s ease, transform .16s var(--ease-out);
+  }
+  .pd .fc-or svg { width: 16px; height: 16px; color: var(--gold-hi); }
+  @media (hover: hover) and (pointer: fine) { .pd .fc-or:hover { border-color: var(--gold-hi); background: rgba(246, 243, 236, .04); } }
+  .pd .fc-or:active { transform: scale(.97); }
+
+  .pd .fc-done[hidden] { display: none; }
+  .pd .fc-done { padding-top: clamp(20px, 2.4vw, 28px); }
+  .pd .fc-tick { display: block; width: 56px; height: 2px; background: var(--gold-hi); transform-origin: left; animation: fc-draw .7s var(--ease-out) backwards; }
+  .pd .fc-done-h { margin-top: 20px; font-family: var(--serif); font-weight: 400; font-size: clamp(1.45rem, 1.2rem + .8vw, 1.8rem); line-height: 1.2; outline: none; animation: fc-rise .55s var(--ease-out) .12s backwards; }
+  .pd .fc-done-p { margin-top: 12px; color: var(--mist); font-size: .9375rem; animation: fc-rise .55s var(--ease-out) .18s backwards; }
+  .pd .fc-done .fc-or { margin-top: 22px; animation: fc-rise .55s var(--ease-out) .24s backwards; }
+  @keyframes fc-draw { from { transform: scaleX(0); } }
+  @keyframes fc-rise { from { opacity: 0; transform: translateY(10px); } }
+  @media (prefers-reduced-motion: reduce) {
+    .pd .fc-tick, .pd .fc-done-h, .pd .fc-done-p, .pd .fc-done .fc-or { animation: none; }
+    .pd .fc-seg-ind, .pd .fc-prog i { transition: none; }
+  }
+
+  /* ================================ SIMILARES ================================ */
+  .pd .fs { padding: clamp(24px, 3vw, 48px) var(--gx) clamp(64px, 7vw, 104px); background: #FFFFFF; }
+  .pd .fs .fx-head { border-top: 0; padding-top: 0; }
+  /* Carrusel: una fila; 1 tarjeta y un asomo de la siguiente en el teléfono, 2 y 3 en anchos mayores.
+     La pista se mueve con transform (compositor). El padding/margen de 8px deja ver el foco. */
+  .pd .fs-vp { overflow: hidden; padding: 8px; margin: -8px; touch-action: pan-y; }
+  .pd .fs-track { --gap: clamp(18px, 2vw, 30px); display: flex; gap: var(--gap); }
+  .pd .fs-track > .card { flex: 0 0 84%; min-width: 0; }
+  @media (min-width: 640px) { .pd .fs-track > .card { flex-basis: calc((100% - var(--gap)) / 2); } }
+  @media (min-width: 1080px) { .pd .fs-track > .card { flex-basis: calc((100% - 2 * var(--gap)) / 3); } }
+  .pd .fs-track.is-anim { transition: transform .7s var(--ease-in-out); }
+  .pd .fs-track.is-drag .card { pointer-events: none; }
+  /* Controles: el reloj invisible a la izquierda, flechas a la derecha. Sin aros. */
+  .pd .fs-ctl { display: flex; align-items: center; gap: 4px; margin-top: clamp(20px, 2vw, 28px); }
+  .pd .fs-ctl[hidden] { display: none; }
+  /* El reloj del carrusel: una animación invisible (sin línea a la vista, decisión del usuario);
+     al terminar, avanza; pausarla congela el tiempo exacto. Empuja las flechas a la derecha. */
+  .pd .fs-prog { position: relative; flex: 1; height: 1px; }
+  .pd .fs-prog i { position: absolute; inset: 0; opacity: 0; transform: scaleX(0); transform-origin: left; }
+  .pd .fs-ctl.is-run .fs-prog i { animation: fs-prog var(--fs-dwell, 3.5s) linear forwards; }
+  .pd .fs-ctl.is-hold .fs-prog i { animation-play-state: paused; }
+  @keyframes fs-prog { to { transform: scaleX(1); } }
+  .pd .fs-btn {
+    width: 44px; height: 44px; display: grid; place-items: center; padding: 0;
+    background: none; border: 0; color: var(--ink); opacity: .72; cursor: pointer;
+    transition: opacity .2s ease, color .2s ease, transform .16s var(--ease-out);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .pd .fs-btn svg { width: 18px; height: 18px; }
+  .pd .fs-btn:active { transform: scale(.92); }
+  @media (hover: hover) and (pointer: fine) { .pd .fs-btn:hover { opacity: 1; color: var(--gold-ink); } }
+  @media (prefers-reduced-motion: reduce) { .pd .fs-track.is-anim { transition: none; } }
+  /* Tarjeta del catálogo (CatalogoCard): mismos estilos que /propiedades, sin el filete del mapa. */
+  .pd .fs .card { display: block; color: inherit; text-decoration: none; outline-offset: 6px; }
+  .pd .fs .card-media { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: var(--ph); }
+  .pd .fs .card-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .8s var(--ease-ed); }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .pd .fs .card:hover .card-media img { transform: scale(1.03); }
+  }
+  .pd .fs .card-ph {
+    position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px;
+    font-size: 10.5px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: #8E8983;
+  }
+  .pd .fs .card-ph::before { content: ""; width: 28px; height: 1px; background: var(--gold); }
+  .pd .fs .card-body { padding-top: 15px; }
+  .pd .fs .card-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 18px; }
+  .pd .fs .card-zone { margin: 0; font: 400 clamp(1.22rem, 1rem + .55vw, 1.5rem)/1.18 var(--serif); color: var(--ink); text-wrap: balance; }
+  .pd .fs .card-price { margin: 0; font-weight: 500; font-size: 15px; line-height: 1.3; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pd .fs .card-price small { font-size: 12px; font-weight: 400; color: var(--humo); }
+  .pd .fs .card-sub { margin: 5px 0 0; font-size: 13px; line-height: 1.4; color: var(--humo); }
+  .pd .fs .card-specs { margin: 13px 0 0; padding-top: 11px; border-top: 1px solid var(--line-2); font-size: 13.5px; line-height: 1.45; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .pd .fs .card-specs span + span::before, .pd .fs .card-extra span + span::before { content: "·"; margin: 0 .55em; color: #B6B1A9; }
+  .pd .fs .card-extra { margin: 6px 0 0; font-size: 12.5px; font-weight: 500; line-height: 1.4; color: var(--avila); }
+  .pd .fx-fin { height: 1px; margin-top: -1px; }
+
+  /* ================================ BARRA INFERIOR (teléfono y tableta) ================================
+     Aparece al dejar atrás la portada; se retira sobre el formulario y el footer. */
+  .pd .mbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px var(--gx) calc(10px + env(safe-area-inset-bottom));
+    background: var(--plate); color: var(--cream);
+    border-top: 1px solid rgba(201, 164, 106, .2);
+    transform: translateY(105%); transition: transform .22s var(--ease-out);
+  }
+  .pd .mbar.is-on { transform: none; transition-duration: .36s; transition-timing-function: var(--ease-drawer); }
+  @media (min-width: 1100px) { .pd .mbar { display: none; } }
+  .pd .mbar-id { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .pd .mbar-p { font-weight: 600; font-size: 1rem; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pd .mbar-s { font-size: .75rem; line-height: 1.3; color: var(--mist); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pd .mbar-go {
+    flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 46px; padding: 0 16px;
+    background: var(--gold-hi); color: #100E17; text-decoration: none;
+    font-weight: 600; font-size: .6875rem; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap;
+    transition: transform .16s var(--ease-out);
+  }
+  .pd .mbar-wa {
+    flex: 0 0 auto; width: 46px; height: 46px; display: grid; place-items: center;
+    border: 1px solid rgba(246, 243, 236, .24); color: var(--cream);
+    transition: transform .16s var(--ease-out);
+  }
+  .pd .mbar-wa svg { width: 20px; height: 20px; }
+  .pd .mbar-go:active, .pd .mbar-wa:active { transform: scale(.96); }
+  @media (prefers-reduced-motion: reduce) {
+    .pd .mbar { transform: none; opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s .2s; }
+    .pd .mbar.is-on { opacity: 1; visibility: visible; transition: opacity .2s ease; }
+  }
+  /* En el teléfono la barra ya lleva WhatsApp: el botón flotante del sitio no se pinta encima. */
+  @media (max-width: 1099px) { .gg-fab { display: none !important; } }
+
+  /* ================================ VISOR ================================ */
+  .pd .lb { position: fixed; inset: 0; z-index: 120; display: flex; flex-direction: column; background: var(--plate); color: var(--cream); opacity: 0; transition: opacity .2s ease; }
+  .pd .lb[hidden] { display: none; }
+  .pd .lb.is-open { opacity: 1; transition-duration: .28s; }
+  .pd .lb-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px var(--gx); padding-top: calc(10px + env(safe-area-inset-top)); }
+  .pd .lb-cap { min-width: 0; font-size: .8125rem; line-height: 1.3; color: rgba(246, 243, 236, .78); }
+  .pd .lb-cap b { font-weight: 600; color: var(--cream); font-variant-numeric: tabular-nums; margin-right: 12px; }
+  .pd .lb-btn {
+    flex: 0 0 auto; width: 48px; height: 48px; display: grid; place-items: center;
+    background: none; border: 1px solid rgba(246, 243, 236, .22); border-radius: 999px; color: var(--cream); cursor: pointer;
+    transition: border-color .25s ease, background-color .25s ease, transform .16s var(--ease-out);
+  }
+  .pd .lb-btn svg { width: 20px; height: 20px; }
+  /* Cerrar: solo la X, sin aro (decisión del usuario). Zona de toque de 48px intacta. */
+  .pd .lb-top .lb-btn { border-color: transparent; transition: color .2s ease, transform .16s var(--ease-out); }
+  .pd .lb-top .lb-btn svg { width: 24px; height: 24px; }
+  .pd .lb-btn:active { transform: scale(.94); }
+  @media (hover: hover) and (pointer: fine) {
+    .pd .lb-btn:hover { border-color: var(--gold-hi); background: rgba(246, 243, 236, .06); }
+    .pd .lb-top .lb-btn:hover { border-color: transparent; background: none; color: var(--gold-hi); }
+  }
+  .pd .lb-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: pan-y; }
+  .pd .lb-track { position: absolute; inset: 0; display: flex; will-change: transform; }
+  .pd .lb-track.is-anim { transition: transform .42s var(--ease-drawer); }
+  .pd .lb-slide { flex: 0 0 100%; height: 100%; display: grid; place-items: center; padding: 8px var(--gx); }
+  .pd .lb-slide img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; user-select: none; -webkit-user-drag: none; transform: scale(.97); opacity: 0; transition: transform .32s var(--ease-out), opacity .32s var(--ease-out); }
+  .pd .lb.is-open .lb-slide img { transform: none; opacity: 1; }
+  .pd .lb-nav { position: absolute; top: 50%; z-index: 2; margin-top: -24px; }
+  .pd .lb-prev { left: var(--gx); }
+  .pd .lb-next { right: var(--gx); }
+  @media (hover: none), (max-width: 719px) { .pd .lb-nav { display: none; } }
+  .pd .lb-thumbs { display: flex; justify-content: center; gap: 8px; padding: 14px var(--gx) calc(16px + env(safe-area-inset-bottom)); overflow-x: auto; scrollbar-width: none; }
+  .pd .lb-thumbs::-webkit-scrollbar { display: none; }
+  .pd .lb-th { flex: 0 0 auto; width: 72px; height: 54px; padding: 0; border: 0; background: #1E1A26; cursor: pointer; opacity: .45; transition: opacity .25s ease; position: relative; }
+  .pd .lb-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pd .lb-th::after { content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 2px; background: var(--gold-hi); transform: scaleX(0); transition: transform .32s var(--ease-out); }
+  .pd .lb-th[aria-current="true"] { opacity: 1; }
+  .pd .lb-th[aria-current="true"]::after { transform: scaleX(1); }
+  @media (hover: hover) and (pointer: fine) { .pd .lb-th:hover { opacity: .85; } }
+  @media (max-width: 719px) { .pd .lb-th { width: 52px; height: 40px; } }
+  @media (prefers-reduced-motion: reduce) {
+    .pd .lb-track.is-anim { transition: none; }
+    .pd .lb-slide img { transform: none; transition: opacity .2s ease; }
+  }
+
+  /* Mapa: tipografía y pin del sitio. Tiles a color con un realce suave de verdes. */
+  .pd .leaflet-container { font-family: var(--sans); background: #E9E6DF; }
+  .pd .leaflet-tile-pane { filter: saturate(1.12) contrast(.99) brightness(1.02); }
   .gg-pin { background: transparent !important; border: 0 !important; }
   .gg-pin-inner { transform: translate(-50%, -100%); }
-  .gg-pin-dot {
-    position: relative;
-    display: block;
-    width: 24px;
-    height: 24px;
-    background: #14101C;
-    border: 2px solid #FCFBF8;
-    border-radius: 50% 50% 50% 0;
-    transform: rotate(-45deg);
-    box-shadow: 0 6px 16px -4px rgba(16, 14, 23, .55);
-  }
-  .gg-pin-dot::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #C9A46A;
-    transform: translate(-50%, -50%);
-  }
+  .gg-pin-dot { position: relative; display: block; width: 24px; height: 24px; background: #14101C; border: 2px solid #FCFBF8; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); box-shadow: 0 6px 16px -4px rgba(16, 14, 23, .55); }
+  .gg-pin-dot::after { content: ""; position: absolute; top: 50%; left: 50%; width: 7px; height: 7px; border-radius: 50%; background: #C9A46A; transform: translate(-50%, -50%); }
 </style>

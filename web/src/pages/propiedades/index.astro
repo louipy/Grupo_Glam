@@ -2,8 +2,9 @@
 import Base from '../../layouts/Base.astro';
 import HeroNav from '../../components/HeroNav.astro';
 import NavFranja from '../../components/NavFranja.astro';
-import CatalogoCard, { type FotoSpec } from '../../components/CatalogoCard.astro';
+import CatalogoCard from '../../components/CatalogoCard.astro';
 import { propiedadesDemo } from '../../data/propiedades.sample';
+import { fotosCatalogo as fotos } from '../../data/fotosPropiedades';
 
 // PROPIEDADES · catálogo con mapa (rediseño dic-2026). Vista previa de referencia:
 // public/preview/propiedades.html (allí están documentadas todas las decisiones).
@@ -15,17 +16,7 @@ import { propiedadesDemo } from '../../data/propiedades.sample';
 // Las tarjetas se pintan aquí (servidor); el script solo filtra, ordena y conecta con el mapa.
 
 const root = import.meta.env.BASE_URL.replace(/\/?$/, '/');
-const STD = { ws: [640, 1280], fmts: ['avif', 'webp', 'jpg'] };
-// Fotos reales disponibles (una por inmueble, sin repetir). El resto: «Fotografías en preparación».
-const fotos: Record<string, FotoSpec> = {
-  'DEMO-01': { dir: 'destacados', base: 'sebucan-edificio', ...STD, alt: 'Edificio residencial en Sebucán' },
-  'DEMO-02': { dir: 'destacados', base: 'la-castellana-jardin', ...STD, alt: 'Casa con jardín y piscina en La Castellana' },
-  'DEMO-03': { dir: 'destacados', base: 'los-palos-grandes-interior', ...STD, alt: 'Salón luminoso en Los Palos Grandes' },
-  'DEMO-04': { dir: 'destacados', base: 'altamira-terraza', ...STD, alt: 'Terraza con vista al Ávila en Altamira' },
-  'DEMO-05': { dir: 'complementario', base: 'salon-provisional', ws: [960, 1920], fmts: ['jpg'], alt: 'Salón amueblado con cortinas mostaza' },
-  'DEMO-07': { dir: 'complementario', base: 'edificio-torre', ...STD, alt: 'Torre residencial en Chuao' },
-  'DEMO-13': { dir: 'complementario', base: 'salon-interior', ...STD, alt: 'Salón con piso de mármol y vista a la montaña' },
-};
+// Fotos de las tarjetas: src/data/fotosPropiedades.ts (las comparte «Propiedades similares» de la ficha).
 
 // Orden «Destacadas»: primero los inmuebles con fotografía (mismo orden relativo de los datos).
 const lista = [...propiedadesDemo].sort((a, b) => Number(!!fotos[b.ref]) - Number(!!fotos[a.ref]));

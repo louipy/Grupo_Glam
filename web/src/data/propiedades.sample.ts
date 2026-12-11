@@ -20,6 +20,12 @@ export interface PropiedadDemo {
   // Servicios que pesan en Caracas: solo se muestran cuando se sabe que el inmueble los tiene.
   planta?: boolean;   // planta eléctrica
   pozo?: boolean;     // pozo de agua
+  // Ficha de detalle (todo opcional: lo que no se tiene no se pinta, nunca «—»).
+  frase?: string;            // una frase con lo que distingue al inmueble (la escribe el asesor)
+  descripcion?: string[];    // dos párrafos cortos
+  piso?: string;             // «6 de 9»
+  condominio?: number;       // US$ al mes
+  caracteristicas?: { inmueble: string[]; edificio: string[] };
 }
 
 export const propiedadesDemo: PropiedadDemo[] = [
@@ -32,6 +38,17 @@ export const propiedadesDemo: PropiedadDemo[] = [
     destacado: true,
     tono: 'linear-gradient(135deg,#2E4034 0%,#17191D 100%)',
     calle: 'Av. Sanz', lat: 10.4958, lng: -66.8378, planta: true, pozo: true,
+    // Contenido de ejemplo de la ficha (el del prototipo preview/propiedad.html).
+    frase: 'Un apartamento en un conjunto con jardín propio, en la parte alta de Sebucán.',
+    descripcion: [
+      'La zona social ocupa el frente del apartamento: sala, comedor y estudio comparten ventanales hacia el jardín del conjunto. La cocina tiene área de servicio y entrada propia.',
+      'Las cinco habitaciones están en el ala interna, lejos de la avenida. La principal tiene vestidor y baño con ducha y bañera. Se entrega con los muebles de la sala y el comedor.',
+    ],
+    piso: '6 de 9', condominio: 420,
+    caracteristicas: {
+      inmueble: ['Aire acondicionado', 'Cocina equipada', 'Vestidores', 'Baños en mármol', 'Ventanales de piso a techo', 'Balcón', 'Depósito privado', 'Amueblado'],
+      edificio: ['Vigilancia 24 horas', 'Gimnasio', 'Piscina', 'Salón de fiestas', 'Estacionamiento techado', 'Puestos para visitantes', 'Lobby', 'Jardín interno'],
+    },
   },
   {
     ref: 'DEMO-02', operacion: 'venta', tipo: 'casa',

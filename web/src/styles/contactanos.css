@@ -1,0 +1,394 @@
+/* CONTÁCTANOS (/contacto) · estilos de la página. Solo se cargan aquí (import en contacto.astro).
+   Vista previa de referencia: public/preview/contactanos.html. Tokens en .ctp (no en :root) para
+   no tocar los del sitio; márgenes laterales = los de la nav y el footer (--gut-l / --gut-r), como
+   Propiedades: el logo, el contenido y el footer arrancan en la misma línea. */
+.ctp {
+  --ink: #14101C;
+  --ink-2: #3A3540;
+  --humo: #625F66;
+  --line: rgba(20, 16, 28, .12);
+  --line-2: rgba(20, 16, 28, .07);
+  --gold: #C9A46A;
+  --gold-hi: #DDB56C;
+  --gold-ink: #634A1C;
+  --noche: #100E17;
+  --cream: #F6F3EC;
+  --paper: #F6F3EC;
+  --mist: #CFCAD3;   /* gris de apoyo sobre la tarjeta: ≥5:1 aun con una foto blanca detrás del velo */
+  --error: #F2A897;
+  --fill: rgba(246, 243, 236, .075);
+  --fill-hi: rgba(246, 243, 236, .115);
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --ease-in-out: cubic-bezier(.77, 0, .175, 1);
+  --ease-ed: cubic-bezier(.2, 0, 0, 1);
+  --ease-fill: cubic-bezier(.25, .46, .45, .94);   /* ease-out suave (cuadrática): arranca enseguida y frena sin prisa */
+  --serif: 'Playfair Display Variable', 'Playfair Display', Georgia, serif;
+  --italic: 'Fraunces Variable', 'Fraunces', Georgia, serif;
+  --sans: 'Montserrat Variable', 'Montserrat', system-ui, sans-serif;
+  --gut-l: clamp(16px, 3vw, 32px);    /* = .heronav-inner y .ft-wrap */
+  --gut-r: clamp(20px, 5vw, 54px);
+  position: relative;                 /* caja de la franja negra de la nav (NavFranja) */
+  background: #FFFFFF;
+  color: var(--ink);
+  font-family: var(--sans);
+  line-height: 1.6;
+}
+.ctp :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.ctp a, .ctp button, .ctp [role="radio"] { touch-action: manipulation; }
+.ctp fieldset { border: 0; min-width: 0; margin: 0; padding: 0; }
+.ctp legend { padding: 0; }
+
+  /* ================================ PÁGINA ================================
+     Una pantalla de trabajo: columna de orientación (qué quieres, cómo prefieres hablar) y la
+     tarjeta donde se escribe. En el PC la columna izquierda acompaña (sticky) mientras la tarjeta
+     crece con formularios largos (vender). */
+  .ct {
+    /* La nav es fija y transparente (HeroNav overlay, como Propiedades): el contenido empieza bajo ella. */
+    padding: calc(var(--gg-nav-h) + clamp(32px, 4vw, 56px)) var(--gut-r) clamp(72px, 8vw, 120px) var(--gut-l);
+    display: grid; grid-template-columns: minmax(0, 1fr);
+    row-gap: clamp(32px, 5vw, 48px);
+  }
+  @media (min-width: 1100px) {
+    .ct {
+      grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+      column-gap: clamp(48px, 5vw, 96px);
+      align-items: start;
+    }
+    .ct-side { position: sticky; top: calc(var(--gg-nav-h) + clamp(28px, 3vw, 44px)); }
+  }
+
+  /* ---- Columna de orientación ---- */
+  .ct-side { display: flex; flex-direction: column; min-width: 0; }
+  .ct-h1 {
+    font-family: var(--serif); font-weight: 400;
+    font-size: clamp(2.2rem, 1.5rem + 2.2vw, 3.1rem);
+    line-height: 1.04; letter-spacing: -.012em; color: var(--ink);
+    text-wrap: balance;
+  }
+  .ct-lead {
+    margin-top: clamp(16px, 1.6vw, 22px);
+    max-width: 38ch;
+    font-size: 1.0625rem; line-height: 1.65; color: var(--ink-2);
+    text-wrap: pretty;
+  }
+
+  /* Selector de intención: lista en serif. El indicador (2px dorado a la izquierda) se desliza
+     hasta la fila elegida: es el estado, no un adorno. */
+  .ct-intent { position: relative; margin-top: clamp(24px, 2.4vw, 32px); padding-left: 22px; border-left: 1px solid var(--line); }
+  .ct-intent-l { font-size: .8125rem; font-weight: 600; color: var(--gold-ink); margin-bottom: 6px; padding-left: 0; }
+  .ct-ind {
+    position: absolute; left: -1px; top: 0; width: 2px; height: 100px;
+    background: var(--gold); transform-origin: 0 0;
+    transition: transform .42s var(--ease-out);
+  }
+  .js .ct-ind.is-instant { transition: none; }
+  .ct-opt {
+    display: block; width: 100%; text-align: left;
+    padding: 10px 0 11px; background: none; border: 0; cursor: pointer;
+    color: var(--ink);
+  }
+  .ct-opt + .ct-opt { border-top: 1px solid var(--line-2); }
+  .ct-opt-n {
+    display: block;
+    font-family: var(--serif); font-weight: 400;
+    font-size: clamp(1.25rem, 1.05rem + .55vw, 1.55rem); line-height: 1.2;
+    color: var(--humo); transition: color .25s ease;
+  }
+  .ct-opt-s { display: block; margin-top: 3px; font-size: .875rem; line-height: 1.45; color: var(--humo); }
+  .ct-opt[aria-checked="true"] .ct-opt-n { color: var(--ink); }
+  @media (hover: hover) and (pointer: fine) {
+    .ct-opt[aria-checked="false"]:hover .ct-opt-n { color: var(--ink-2); }
+  }
+  .ct-opt:focus-visible { outline-offset: 4px; }
+
+  /* Hablar ahora: canales directos. En el teléfono van arriba (order), en el PC cierran la columna. */
+  .ct-now { margin-top: clamp(24px, 2.4vw, 32px); }
+  .ct-now-t { font-size: .8125rem; font-weight: 600; color: var(--gold-ink); }
+  .ct-now-l { margin-top: 8px; display: grid; }
+  /* Llenado al pasar el cursor: la noche entra desde la izquierda (background-size, sin capa
+     compuesta, la misma familia que los botones del sitio) y el texto pasa a crema. Lento y
+     fluido (pedido del usuario): entra en 1 s y sale en .7 s con la misma curva suave, que
+     reparte el barrido por todo el recorrido en vez de gastarlo en los primeros 150 ms. Al salir,
+     el relleno se va hacia la derecha: la posición cambia mientras mide 0, así que no se ve el
+     salto. La fila no cambia de tamaño: el relleno sobresale 12 px a cada lado con margen
+     negativo y el texto se queda en su línea. */
+  .ct-ch {
+    display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 14px;
+    min-height: 48px; padding: 4px 12px; margin-inline: -12px;
+    border-bottom: 1px solid var(--line-2);
+    color: var(--ink); text-decoration: none;
+    background: linear-gradient(var(--noche), var(--noche)) no-repeat 100% 0 / 0% 100%;
+    transition: background-size .7s var(--ease-fill), color .45s ease .1s, transform .16s var(--ease-out);
+  }
+  .ct-ch svg { width: 20px; height: 20px; color: currentColor; }
+  .ct-ch-n { font-weight: 600; font-size: .9375rem; line-height: 1.3; }
+  .ct-ch-d { display: block; font-weight: 400; font-size: .8125rem; color: var(--humo); font-variant-numeric: tabular-nums; transition: color .45s ease .1s; }
+  .ct-ch-go { width: 16px; height: 16px; color: var(--gold-ink); transition: transform .7s var(--ease-fill), color .45s ease; }
+  /* Entrada: el color del texto acompaña al relleno cuando lo alcanza (retraso corto); la flecha
+     se dora y avanza con todo el barrido. Con teclado, el foco llena igual que el cursor. */
+  .ct-ch:focus-visible {
+    background-position: 0 0; background-size: 100% 100%; color: var(--cream);
+    transition: background-size 1s var(--ease-fill), color .6s ease .12s, transform .16s var(--ease-out);
+  }
+  .ct-ch:focus-visible .ct-ch-d { color: var(--mist); transition: color .6s ease .12s; }
+  .ct-ch:focus-visible .ct-ch-go { color: var(--gold-hi); transform: translateX(4px); transition: transform 1s var(--ease-fill), color .6s ease .5s; }
+  .ct-ch:focus-visible { outline-offset: 0; }
+  /* Solo con ratón: en táctil el :hover se queda pegado tras tocar. */
+  @media (hover: hover) and (pointer: fine) {
+    .ct-ch:hover {
+      background-position: 0 0; background-size: 100% 100%; color: var(--cream);
+      transition: background-size 1s var(--ease-fill), color .6s ease .12s, transform .16s var(--ease-out);
+    }
+    .ct-ch:hover .ct-ch-d { color: var(--mist); transition: color .6s ease .12s; }
+    .ct-ch:hover .ct-ch-go { color: var(--gold-hi); transform: translateX(4px); transition: transform 1s var(--ease-fill), color .6s ease .5s; }
+  }
+  .ct-ch:active { transform: scale(.985); }
+  @media (prefers-reduced-motion: reduce) {
+    .ct-ch, .ct-ch:hover, .ct-ch:focus-visible { transition: color .2s ease; }
+    .ct-ch:hover .ct-ch-go, .ct-ch:focus-visible .ct-ch-go { transform: none; }
+  }
+
+  @media (max-width: 1099px) {
+    .ct-side { display: contents; }
+    .ct-head { order: 1; }
+    .ct-now { order: 2; margin-top: 0; }
+    .ct-intent { order: 3; margin-top: 0; }
+    .ct-card { order: 4; }
+    /* En el teléfono los canales son tres botones en fila: un toque, sin bajar. */
+    .ct-now-l { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .ct-ch {
+      grid-template-columns: 1fr; justify-items: center; gap: 6px; text-align: center;
+      min-height: 76px; padding: 12px 6px; margin-inline: 0; border: 1px solid var(--line);
+    }
+    .ct-ch-d, .ct-ch-go { display: none; }
+    .ct-ch-n { font-size: .8125rem; }
+  }
+
+  /* ---- Tarjeta de escritura ----
+     La noche de las tarjetas de la home, con la foto de la intención apagada al fondo. Radio 0
+     (regla 7: dentro hay capas animadas). */
+  .ct-card { position: relative; isolation: isolate; min-width: 0; background: var(--noche); color: var(--cream); }
+  /* Teléfono y tableta: banda a sangre que llega hasta el footer (sin franja blanca entre los dos). */
+  @media (max-width: 1099px) {
+    .ct { padding-bottom: 0; }
+    .ct-card { margin-left: calc(-1 * var(--gut-l)); margin-right: calc(-1 * var(--gut-r)); border-bottom: 1px solid rgba(201, 164, 106, .18); }
+  }
+  .ct-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .ct-bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s ease; }
+  /* Más foto a la vista (pedido del usuario): imagen al 50 % y velo más claro. El velo sigue más
+     denso donde hay texto pequeño; con una foto blanca pura detrás, el texto gris de apoyo
+     conserva ≥4,5:1 (comprobado con el verificador de contraste). */
+  .ct-bg img.is-on { opacity: .5; }
+  .ct-bg::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(16, 14, 23, .4) 0%, rgba(16, 14, 23, .66) 34%, rgba(16, 14, 23, .76) 100%);
+  }
+  .ct-prog { position: absolute; left: 0; right: 0; top: 0; height: 2px; overflow: hidden; background: rgba(246, 243, 236, .08); }
+  .ct-prog i { position: absolute; inset: 0; background: var(--gold-hi); transform: scaleX(0); transform-origin: left; transition: transform .6s var(--ease-out); }
+  .ct-body { padding: clamp(28px, 3.2vw, 44px) clamp(20px, 3vw, 44px) clamp(28px, 3vw, 40px); }
+  @media (max-width: 1099px) { .ct-body { padding-inline: var(--gut-l) var(--gut-r); } }
+  .ct-stage.is-anim { overflow: hidden; }
+  .ct-pane { transition: opacity .28s var(--ease-out), transform .28s var(--ease-out); }
+  .ct-pane.is-out { opacity: 0; transition-duration: .11s; }
+  .ct-pane.is-pre { opacity: 0; transform: translateY(8px); transition: none; }
+
+  .ct-top { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 20px; }
+  .ct-t { font-family: var(--serif); font-weight: 400; font-size: clamp(1.55rem, 1.2rem + 1vw, 2.1rem); line-height: 1.12; text-wrap: balance; color: var(--cream); }
+
+  /* Dentro: el formulario y la nota, lado a lado cuando hay sitio para los dos. */
+  /* Orden de lectura: campos → nota → enviar (lees lo que mandas antes de mandarlo). Con sitio
+     para los dos, la nota acompaña a la derecha y el envío queda bajo los campos. */
+  .ct-work {
+    display: grid; grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "fields" "note" "send";
+    column-gap: clamp(24px, 3vw, 36px); margin-top: clamp(22px, 2.4vw, 30px);
+  }
+  .ct-work > .fm { grid-area: fields; }
+  .ct-work > .ct-note { grid-area: note; margin-top: clamp(24px, 3vw, 32px); }
+  .ct-work > .ct-send { grid-area: send; }
+  @media (min-width: 1280px) {
+    .ct-work {
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+      grid-template-areas: "fields note" "send note";
+      align-items: start;
+    }
+    .ct-work > .ct-note { margin-top: 0; position: sticky; top: calc(var(--gg-nav-h) + 24px); }
+  }
+
+  /* ---- Campos ---- */
+  .fm { display: grid; gap: 18px; }
+  .fm-grp { display: grid; gap: 14px; }
+  .fm-grp + .fm-grp { margin-top: 10px; padding-top: 18px; border-top: 1px solid rgba(246, 243, 236, .1); }
+  .fm-leg { font-size: .8125rem; font-weight: 600; color: var(--gold-hi); }
+  .fm-f { display: flex; flex-direction: column; min-width: 0; }
+  .fm-f > label, .fm-lab { display: block; margin-bottom: 7px; font-size: .875rem; font-weight: 500; line-height: 1.3; color: rgba(246, 243, 236, .9); }
+  .fm-req { color: var(--gold-hi); }
+  .fm-opt { font-weight: 400; color: var(--mist); }
+  .fm-box {
+    position: relative; display: flex; align-items: center;
+    min-height: 50px; background: var(--fill);
+    box-shadow: inset 0 0 0 1px transparent;
+    transition: background-color .25s ease, box-shadow .25s ease;
+  }
+  @media (hover: hover) and (pointer: fine) { .fm-box:hover { background: var(--fill-hi); } }
+  .fm-box:focus-within { background: var(--fill-hi); box-shadow: inset 0 0 0 1px var(--gold-hi); }
+  .fm-box input {
+    flex: 1; min-width: 0; height: 50px; padding: 0 14px;
+    background: transparent; border: 0; outline: none;
+    font: inherit; font-size: 16px; color: var(--cream);
+  }
+  .fm-box input::placeholder { color: rgba(246, 243, 236, .76); }   /* ≥5,3:1 aun con la foto blanca detrás */
+  .fm-box input:-webkit-autofill, .fm-box input:-webkit-autofill:hover, .fm-box input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--cream); caret-color: var(--cream); transition: background-color 100000s ease-in-out 0s;
+  }
+  .fm-suf { padding-right: 14px; font-size: .875rem; color: var(--mist); }
+  .fm-f.is-bad .fm-box { box-shadow: inset 0 0 0 1px var(--error); }
+  .fm-err { font-size: .8125rem; line-height: 1.4; color: var(--error); }
+  .fm-err:not(:empty) { margin-top: 7px; }
+
+  /* Selector de dos con indicador dorado que se desliza (el de «¿Qué necesitas?» de la home). */
+  .fm-seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; background: var(--fill); }
+  .fm-seg-ind { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); background: var(--gold-hi); transition: transform .42s var(--ease-out); }
+  .fm-seg[data-i="1"] .fm-seg-ind { transform: translateX(100%); }
+  .fm-seg-btn {
+    position: relative; z-index: 1; min-height: 44px; padding: 0 12px; background: none; border: 0; cursor: pointer;
+    font-size: .9375rem; font-weight: 500; color: var(--mist); transition: color .3s ease;
+  }
+  .fm-seg-btn[aria-checked="true"] { color: #100E17; font-weight: 600; }
+  @media (hover: hover) and (pointer: fine) { .fm-seg-btn[aria-checked="false"]:hover { color: var(--cream); } }
+
+  /* Números del inmueble: cuatro en una cuadrícula (pertenecen al mismo objeto, Baymard lo admite). */
+  .fm-nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+  .fm-step { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; min-height: 50px; background: var(--fill); }
+  .fm-step:focus-within { box-shadow: inset 0 0 0 1px var(--gold-hi); background: var(--fill-hi); }
+  .fm-step input {
+    width: 100%; min-width: 0; height: 50px; padding: 0; text-align: center;
+    background: transparent; border: 0; outline: none; font: inherit; font-size: 16px; font-weight: 500;
+    color: var(--cream); font-variant-numeric: tabular-nums;
+  }
+  .fm-step button {
+    height: 50px; display: grid; place-items: center; background: none; border: 0; cursor: pointer;
+    color: var(--cream); opacity: .7; transition: opacity .2s ease, transform .16s var(--ease-out);
+    user-select: none; -webkit-user-select: none;
+  }
+  .fm-step button:active { transform: scale(.9); }
+  @media (hover: hover) and (pointer: fine) { .fm-step button:hover { opacity: 1; } }
+  .fm-step svg { width: 14px; height: 14px; }
+  .fm-f.is-bad .fm-step { box-shadow: inset 0 0 0 1px var(--error); }
+
+  /* Opciones a la vista (en lugar de un desplegable). */
+  .fm-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .fm-chip {
+    min-height: 44px; padding: 0 14px; background: var(--fill); border: 0; cursor: pointer;
+    font-size: .875rem; font-weight: 500; color: rgba(246, 243, 236, .86);
+    box-shadow: inset 0 0 0 1px transparent;
+    transition: background-color .2s ease, color .2s ease, box-shadow .2s ease, transform .16s var(--ease-out);
+  }
+  .fm-chip:active { transform: scale(.97); }
+  .fm-chip[aria-checked="true"] { background: rgba(221, 181, 108, .14); box-shadow: inset 0 0 0 1px var(--gold-hi); color: var(--cream); }
+  @media (hover: hover) and (pointer: fine) { .fm-chip[aria-checked="false"]:hover { background: var(--fill-hi); } }
+  .fm-f.is-bad .fm-chips .fm-chip { box-shadow: inset 0 0 0 1px rgba(242, 168, 151, .55); }
+
+  /* ---- La nota ----
+     Papel crema sobre la noche: el mensaje que recibe el consultor, escrito con tus datos. */
+  .nt {
+    position: relative; background: var(--paper); color: var(--ink);
+    padding: clamp(20px, 2vw, 28px) clamp(20px, 2vw, 28px) clamp(18px, 1.8vw, 24px);
+    transition: transform .5s var(--ease-in-out), opacity .4s ease;
+  }
+  .nt-hd { display: grid; gap: 2px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .nt-k { font-size: .8125rem; font-weight: 600; color: var(--gold-ink); }
+  .nt-tx {
+    margin-top: 14px;
+    font-family: var(--italic); font-style: italic; font-weight: 300;
+    font-size: clamp(1.06rem, .98rem + .3vw, 1.22rem); line-height: 1.6; color: var(--ink);
+    font-variation-settings: 'opsz' 24;
+    overflow-wrap: anywhere;
+  }
+  .nt-tx p + p { margin-top: .55em; }
+  /* Hueco sin rellenar: el nombre del dato sobre una línea punteada. Honesto, nunca un ejemplo
+     que parezca real. */
+  .sl { white-space: nowrap; }
+  .sl.is-empty {
+    font-family: var(--sans); font-style: normal; font-weight: 500; font-size: .78em; letter-spacing: .01em;
+    color: var(--humo);
+    background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat;
+    background-image: repeating-linear-gradient(90deg, rgba(98, 95, 102, .7) 0 3px, transparent 3px 6px);
+    background-size: 100% 1px; padding-bottom: 1px;
+  }
+  .sl.is-new { animation: sl-in .32s var(--ease-out) backwards; }
+  @keyframes sl-in { from { opacity: 0; transform: translateY(3px); } }
+  .sl { display: inline-block; }
+  .sl:not(.is-empty) { white-space: normal; display: inline; }
+
+  /* ---- Envío ---- */
+  .ct-send { margin-top: 18px; display: grid; gap: 4px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .75em;
+    width: 100%; min-height: 56px; padding: 0 1.4rem;
+    font: 600 .75rem/1 var(--sans); letter-spacing: .15em; text-transform: uppercase; white-space: nowrap;
+    color: #100E17; text-decoration: none; cursor: pointer;
+    background: linear-gradient(var(--cream), var(--cream)) no-repeat 0 0 / 0% 100%, var(--gold-hi);
+    background-origin: border-box; border: 1px solid transparent; border-radius: 0;
+    transition: background-size .44s var(--ease-out), transform .16s var(--ease-out);
+    user-select: none; -webkit-user-select: none;
+  }
+  .btn svg { width: 17px; height: 17px; flex: 0 0 auto; }
+  .btn:active { transform: scale(.97); }
+  .btn:focus-visible { background-size: 100% 100%, auto; outline-color: var(--cream); }
+  @media (hover: hover) and (pointer: fine) { .btn:hover { background-size: 100% 100%, auto; transition-duration: .72s, .16s; } }
+  .btn[aria-busy="true"] { pointer-events: none; }
+  .lnk {
+    position: relative; justify-self: center; min-height: 44px; padding: 0 4px;
+    background: none; border: 0; cursor: pointer;
+    font-size: .875rem; font-weight: 500; color: rgba(246, 243, 236, .88);
+    transition: transform .16s var(--ease-out), color .2s ease;
+  }
+  .lnk span { position: relative; }
+  .lnk span::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -3px; height: 1px; background: rgba(246, 243, 236, .4);
+    transform-origin: left; transition: background-color .25s ease;
+  }
+  @media (hover: hover) and (pointer: fine) { .lnk:hover { color: var(--cream); } .lnk:hover span::after { background: var(--gold-hi); } }
+  .lnk:active { transform: scale(.97); }
+  .lnk[aria-busy="true"] { pointer-events: none; color: var(--mist); }
+  .ct-priv { margin-top: 10px; font-size: .8125rem; line-height: 1.5; color: var(--mist); text-align: center; text-wrap: balance; }
+  .ct-fail { margin-top: 12px; padding: 12px 14px; font-size: .875rem; line-height: 1.45; color: var(--cream); background: rgba(242, 168, 151, .1); box-shadow: inset 0 0 0 1px rgba(242, 168, 151, .5); }
+  .ct-fail[hidden] { display: none; }
+  .ct-fail a { color: var(--cream); }
+
+  /* Al enviar: la nota sube y se va (se «entrega») y aparece la confirmación. */
+  .ct-card.is-sent .nt { transform: translateY(-14px); opacity: 0; }
+
+  /* ---- Confirmación ---- */
+  .dn[hidden] { display: none; }
+  .dn { padding: clamp(8px, 2vw, 24px) 0 4px; max-width: 520px; }
+  .dn-tick { display: block; width: 56px; height: 2px; background: var(--gold-hi); transform-origin: left; animation: dn-draw .7s var(--ease-out) backwards; }
+  .dn-h { margin-top: 22px; font-family: var(--serif); font-weight: 400; font-size: clamp(1.6rem, 1.25rem + 1vw, 2.15rem); line-height: 1.15; outline: none; animation: dn-rise .55s var(--ease-out) .12s backwards; }
+  .dn-p { margin-top: 14px; font-size: 1rem; line-height: 1.6; color: rgba(246, 243, 236, .82); animation: dn-rise .55s var(--ease-out) .18s backwards; }
+  .dn-acts { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; animation: dn-rise .55s var(--ease-out) .24s backwards; }
+  .dn-acts .btn { width: auto; }
+  @keyframes dn-draw { from { transform: scaleX(0); } }
+  @keyframes dn-rise { from { opacity: 0; transform: translateY(10px); } }
+
+  /* ---- Entrada única al cargar: titular → lista → tarjeta (una sola vez, fill backwards). ---- */
+  @media (prefers-reduced-motion: no-preference) {
+    .js .ct-head { animation: en-rise .8s var(--ease-ed) .05s backwards; }
+    .js .ct-intent { animation: en-rise .8s var(--ease-ed) .14s backwards; }
+    .js .ct-now { animation: en-rise .8s var(--ease-ed) .2s backwards; }
+    .js .ct-card { animation: en-card .9s var(--ease-ed) .1s backwards; }
+  }
+  @keyframes en-rise { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes en-card { from { opacity: 0; transform: translateY(22px); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ct-ind, .fm-seg-ind, .ct-prog i, .ct-pane, .nt { transition: none; }
+    .sl.is-new, .dn-tick, .dn-h, .dn-p, .dn-acts { animation: none; }
+    .ct-card.is-sent .nt { transform: none; }
+    .ct-bg img { transition: none; }
+  }
+
+/* La página ya ofrece WhatsApp dos veces (canal directo y envío del formulario): el botón
+   flotante del sitio se queda fuera aquí para no tapar la tarjeta ni repetir la acción. */
+.gg-fab { display: none !important; }
