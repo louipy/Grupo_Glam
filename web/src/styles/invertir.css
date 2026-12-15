@@ -184,7 +184,7 @@ html:not(.js) .iv-doc { grid-area: auto; visibility: visible; margin-bottom: 16p
 .js .iv-doc .iv-sign path { stroke-dashoffset: 1; }
 .js .iv-doc.is-signed .iv-sign path { stroke-dashoffset: 0; transition: stroke-dashoffset 1.5s cubic-bezier(.45, .05, .35, 1) .25s; }
 .iv-sign p { padding-top: 10px; border-top: 1px solid var(--ink); font-size: .9375rem; }
-.iv-sign p span { color: var(--humo); margin-right: 10px; }
+.iv-sign p span { color: var(--humo); }
 
 /* ---- Detrás del anuncio ---- */
 .iv-aud { padding-bottom: clamp(72px, 8vw, 128px); }
@@ -328,7 +328,7 @@ html:not(.js) .iv-ad, html:not(.js) .iv-grip { display: none; }
 .iv-strip.is-up { transform: none; visibility: visible; transition: transform .5s var(--ease-out), visibility 0s; }
 .iv-strip span { font-family: var(--italic); font-style: italic; font-size: 1.0625rem; line-height: 1.3; }
 .iv-strip i { font-style: inherit; }
-.iv-strip b { flex: none; font-size: .875rem; font-weight: 600; border-bottom: 1px solid var(--gold); }
+.iv-strip b { flex: none; font-size: .875rem; font-weight: 600; }
 @media (max-width: 560px) { .iv-strip i { display: none; } .iv-strip { padding-inline: 14px; gap: 12px; } .iv-strip span { font-size: .9375rem; } }
 
 /* ---- Movimiento reducido: se queda el color y la opacidad, se va el desplazamiento ---- */

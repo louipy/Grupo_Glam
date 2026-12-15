@@ -42,28 +42,28 @@ const ciudades = [
 const vias = [
   {
     k: 'personal', tab: 'A tu nombre', t: 'Compras a tu nombre',
-    compra: 'Tú, como persona', firma: 'Tú, en el Registro Inmobiliario',
+    compra: 'Tú, como persona',
     papeles: ['Pasaporte vigente', 'RIF, el registro fiscal del SENIAT'],
     ley: 'Código Civil, artículo 26',
     conviene: 'Una vivienda o el patrimonio de tu familia. Es la vía más directa.',
   },
   {
     k: 'poder', tab: 'Con apoderado', t: 'Firma alguien por ti',
-    compra: 'Tú, como persona', firma: 'Tu apoderado, en el Registro Inmobiliario',
+    compra: 'Tú, como persona',
     papeles: ['Poder especial de comprador, ante notario y con Apostilla de La Haya, o ante el consulado de Venezuela', 'Traducción jurada, si el poder no está en español', 'Pasaporte vigente y RIF'],
     ley: 'Código Civil, artículo 1.684',
     conviene: 'No vas a viajar. Nosotros gestionamos aquí la legalización del poder.',
   },
   {
     k: 'empresa', tab: 'Con una empresa', t: 'Compra tu empresa venezolana',
-    compra: 'Una compañía anónima cuyas acciones son tuyas', firma: 'Quien represente a la compañía',
+    compra: 'Una compañía anónima cuyas acciones son tuyas',
     papeles: ['Constitución de la compañía en el registro mercantil', 'RIF de la compañía'],
     ley: 'Código de Comercio',
     conviene: 'Varios inmuebles para alquilar: suele ordenar mejor la contabilidad y los impuestos.',
   },
   {
     k: 'sucursal', tab: 'Con una sucursal', t: 'Compra tu empresa de fuera',
-    compra: 'Tu empresa extranjera, por medio de su sucursal', firma: 'El representante legal que designes aquí',
+    compra: 'Tu empresa extranjera, por medio de su sucursal',
     papeles: ['Estatutos de la empresa, apostillados', 'Representante legal en Venezuela', 'Capital asignado a la sucursal'],
     ley: 'Código de Comercio, artículo 354 y siguientes',
     conviene: 'Ya tienes una empresa u holding y quieres que el inmueble quede a su nombre.',
@@ -172,7 +172,7 @@ const data = JSON.stringify({ WA, ciudades, vias: vias.map(({ k, tab }) => ({ k,
         <NavFranja />
         <div class="iv-vias-c">
           <h2 class="iv-h2" id="iv-vias-h">No necesitas viajar</h2>
-          <p class="iv-p">Hay cuatro vías legales para comprar, y en tres de ellas puede firmar otra persona. Responde y te sacamos de la carpeta la que encaja contigo.</p>
+          <p class="iv-p">Hay cuatro vías legales para comprar, y en tres de ellas puede firmar otra persona. Responde y te sacamos de la carpeta la mejor opción.</p>
 
           <div class="iv-qs">
             <p class="iv-lab" id="q-viaja">¿Vas a venir a firmar?</p>
@@ -214,7 +214,7 @@ const data = JSON.stringify({ WA, ciudades, vias: vias.map(({ k, tab }) => ({ k,
                 </dl>
                 <div class="iv-sign">
                   <svg viewBox="0 0 260 64" aria-hidden="true"><path pathLength="1" d="M6 44c10-22 24-36 31-32 8 5-10 40-18 40-6 0 4-18 22-25 10-4 13 2 8 10-4 7-1 9 5 4 8-7 11-14 15-13 5 1-6 15 0 15 7 0 12-14 18-14 5 0-2 13 4 13 9 0 22-34 31-34 6 0-13 36-5 36 8 0 13-16 20-16 6 0 0 14 7 14 10 0 16-13 24-13 6 0 1 12 8 11 18-2 40-12 76-16"/></svg>
-                  <p><span>Firma</span> {v.firma}</p>
+                  <p><span>Firma</span></p>
                 </div>
               </article>
             ))}
