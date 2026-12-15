@@ -3,8 +3,7 @@ import Base from '../../layouts/Base.astro';
 import HeroNav from '../../components/HeroNav.astro';
 import NavFranja from '../../components/NavFranja.astro';
 import CatalogoCard from '../../components/CatalogoCard.astro';
-import { propiedadesDemo } from '../../data/propiedades.sample';
-import { fotosCatalogo as fotos } from '../../data/fotosPropiedades';
+import { propiedades, fotoTarjeta, slugFicha, areaES, type Propiedad } from '../../data/propiedades';
 
 // PROPIEDADES · catálogo con mapa (rediseño dic-2026). Vista previa de referencia:
 // public/preview/propiedades.html (allí están documentadas todas las decisiones).
@@ -16,18 +15,17 @@ import { fotosCatalogo as fotos } from '../../data/fotosPropiedades';
 // Las tarjetas se pintan aquí (servidor); el script solo filtra, ordena y conecta con el mapa.
 
 const root = import.meta.env.BASE_URL.replace(/\/?$/, '/');
-// Fotos de las tarjetas: src/data/fotosPropiedades.ts (las comparte «Propiedades similares» de la ficha).
-
-// Orden «Destacadas»: primero los inmuebles con fotografía (mismo orden relativo de los datos).
-const lista = [...propiedadesDemo].sort((a, b) => Number(!!fotos[b.ref]) - Number(!!fotos[a.ref]));
-const hrefDe = (p: (typeof lista)[number]) =>
-  `${root}propiedad/${p.operacion}-${p.tipo}-${p.zonaSlug}-${p.ref.toLowerCase()}`;
+// Orden «Destacadas»: las elegidas para la home, luego viviendas, oficinas y locales, y al final
+// industrial y terrenos; dentro de cada grupo, lo más reciente primero (orden de los datos).
+const peso: Record<Propiedad['tipo'], number> = { apartamento: 1, casa: 1, oficina: 2, local: 2, edificio: 3, galpon: 4, terreno: 4, empresa: 5 };
+const lista = [...propiedades].sort((a, b) => (a.destacado ? 0 : peso[a.tipo]) - (b.destacado ? 0 : peso[b.tipo]));
+const hrefDe = (p: Propiedad) => `${root}propiedad/${slugFicha(p)}`;
 
 const items = lista.map((p) => ({
-  ref: p.ref, op: p.operacion, tipo: p.tipo, zona: p.zona, calle: p.calle ?? '',
-  precio: p.aConsultar ? null : p.precio, area: p.area, hab: p.habitaciones, banos: p.banos,
-  puestos: p.puestos, planta: !!p.planta, pozo: !!p.pozo, lat: p.lat ?? null, lng: p.lng ?? null,
-  img: fotos[p.ref] ?? null, href: hrefDe(p),
+  ref: p.ref, op: p.operacion, tipo: p.tipo, zona: p.zona, ciudad: p.ciudad, mun: p.municipio ?? '', calle: p.calle ?? '', titulo: p.titulo,
+  precio: p.aConsultar ? null : p.precio, area: p.area ?? null, areaT: p.area ? areaES(p.area) : null, hab: p.habitaciones ?? null, banos: p.banos ?? null, banosMas: !!p.banosMas,
+  puestos: p.puestos ?? null, planta: !!p.planta, pozo: !!p.pozo, lat: p.lat ?? null, lng: p.lng ?? null, exacta: p.ubicacion === 'exacta',
+  img: fotoTarjeta(p) ?? null, href: hrefDe(p),
 }));
 const cfg = JSON.stringify({ root, items }).replace(/</g, '\\u003c');
 
@@ -80,6 +78,7 @@ let eagerLeft = 2;
             <option value="terreno">Terreno</option>
             <option value="local">Local</option>
             <option value="oficina">Oficina</option>
+            <option value="galpon">Galpón</option>
           </select>
         </div>
         <div class="flt-field">
@@ -123,7 +122,7 @@ let eagerLeft = 2;
         <div class="grid" id="grid">
           {lista.map((p) => {
             const hidden = p.operacion !== 'venta';
-            const foto = fotos[p.ref];
+            const foto = fotoTarjeta(p);
             const eager = !hidden && !!foto && eagerLeft-- > 0;
             return <CatalogoCard p={p} foto={foto} href={hrefDe(p)} root={root} eager={eager} hidden={hidden} />;
           })}
@@ -159,7 +158,7 @@ let eagerLeft = 2;
     venta: [['', 'Precio'], ['-500000', 'Hasta US$ 500 mil'], ['500000-1000000', 'US$ 500 mil – 1 M'], ['1000000-2000000', 'US$ 1 M – 2 M'], ['2000000-', 'Más de US$ 2 M']],
     alquiler: [['', 'Precio al mes'], ['-2000', 'Hasta US$ 2.000'], ['2000-3500', 'US$ 2.000 – 3.500'], ['3500-', 'Más de US$ 3.500']],
   };
-  const TIPO_SING = { apartamento: 'Apartamento', casa: 'Casa', edificio: 'Edificio', terreno: 'Terreno', local: 'Local', oficina: 'Oficina' };
+  const TIPO_SING = { apartamento: 'Apartamento', casa: 'Casa', edificio: 'Edificio', terreno: 'Terreno', local: 'Local', oficina: 'Oficina', galpon: 'Galpón', empresa: 'Empresa' };
   const WA = 'https://wa.me/584122398253';
 
   // ---------------------------------------------------------------- Utilidades
@@ -180,17 +179,15 @@ let eagerLeft = 2;
   const slug = (p) => p.href;
   const specs = (p) => [
     p.hab ? plural(p.hab, 'hab', 'hab') : null,
-    p.banos ? plural(p.banos, 'baño', 'baños') : null,
-    p.area ? p.area + ' m²' : null,
+    p.banos ? (p.banosMas ? `+${p.banos} baños` : plural(p.banos, 'baño', 'baños')) : null,
+    p.areaT,
     p.puestos ? plural(p.puestos, 'puesto', 'puestos') : null,
   ].filter(Boolean);
   const extras = (p) => [p.planta ? 'Planta eléctrica' : null, p.pozo ? 'Pozo de agua' : null].filter(Boolean);
   function pictureHtml(p, sizes, eager) {
     if (!p.img) return '<span class="card-ph">Fotografías en preparación</span>';
-    const { dir, base, ws, fmts, alt } = p.img;
-    const set = (ext) => ws.map((w) => `${ROOT}${dir}/${base}-${w}.${ext} ${w}w`).join(', ');
-    const src = fmts.filter((f) => f !== 'jpg').map((f) => `<source type="image/${f}" srcset="${set(f)}" sizes="${sizes}">`).join('');
-    return `<picture>${src}<img src="${ROOT}${dir}/${base}-${ws[0]}.jpg" srcset="${set('jpg')}" sizes="${sizes}" alt="${esc(alt || '')}" width="1280" height="960" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></picture>`;
+    const f = p.img;
+    return `<picture><source type="image/avif" srcset="${f.avif}" sizes="${sizes}"><img src="${f.src}" srcset="${f.jpg}" sizes="${sizes}" alt="${esc(f.alt)}" width="1280" height="960" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></picture>`;
   }
 
 
@@ -236,7 +233,7 @@ let eagerLeft = 2;
   function matches(p, skip) {
     if (p.op !== state.op) return false;
     if (skip !== 'q' && state.q) {
-      const hay = norm(`${p.zona} ${p.calle} ${p.ref} ${TIPO_SING[p.tipo]}`);
+      const hay = norm(`${p.titulo} ${p.zona} ${p.mun} ${p.ciudad} ${p.calle} ${p.ref} ${TIPO_SING[p.tipo]}`);
       if (!norm(state.q).split(/\s+/).every((w) => hay.includes(w))) return false;
     }
     if (skip !== 'tipo' && state.tipo && p.tipo !== state.tipo) return false;
@@ -485,8 +482,8 @@ let eagerLeft = 2;
   function ensureMap() {
     if (map || !window.L) return;
     map = L.map(mapEl, {
-      zoomControl: false, minZoom: 11, maxZoom: 18, zoomSnap: .25, wheelPxPerZoomLevel: 110,
-      maxBounds: L.latLngBounds([10.35, -67.10], [10.60, -66.66]), maxBoundsViscosity: .9,
+      zoomControl: false, minZoom: 8, maxZoom: 18, zoomSnap: .25, wheelPxPerZoomLevel: 110,
+      maxBounds: L.latLngBounds([9.6, -68.2], [11.6, -63.2]), maxBoundsViscosity: .9,   // hay inmuebles de Cúa a Margarita
     });
     map.attributionControl.setPrefix(false);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -518,6 +515,9 @@ let eagerLeft = 2;
 
   function fitTo(list, animate = true) {
     list = list.filter((p) => p.lat != null);
+    // El encuadre es Caracas; los de fuera (Guarenas, Higuerote, Margarita…) mandan solo si no hay otros.
+    const ccs = list.filter((p) => p.ciudad === 'Caracas' && p.lng < -66.76);
+    if (ccs.length) list = ccs;
     if (!map || !list.length) return;
     if (list.length === 1) map.setView([list[0].lat, list[0].lng], 15, { animate });
     else map.fitBounds(L.latLngBounds(list.map((p) => [p.lat, p.lng])), { padding: wide.matches ? [70, 70] : [44, 44], maxZoom: 15, animate });
@@ -543,7 +543,9 @@ let eagerLeft = 2;
         ['is-right', { l: x + 5, r: x + 9 + w, t: y - 14, b: y + 14 }],
         ['is-left', { l: x - 9 - w, r: x - 5, t: y - 14, b: y + 14 }],
       ];
-      const pick = spots.find(([, r]) => !hits(r)) || spots[0];
+      // Sin sitio para la etiqueta a este zoom: un punto, que se abre igual y recupera el precio al
+      // acercarse o al pasar por encima. Nunca una etiqueta tapando a otra.
+      const pick = spots.find(([, r]) => !hits(r)) || ['is-dot', { l: x - 5, r: x + 5, t: y - 5, b: y + 5 }];
       a.spot = pick[0];
       placed.push(pick[1]);
     });
@@ -553,9 +555,9 @@ let eagerLeft = 2;
       const cls = 'gp' + (a.spot ? ' ' + a.spot : '') + (selRef === p.ref ? ' is-sel' : '');
       const m = L.marker([p.lat, p.lng], {
         icon: L.divIcon({ className: cls, html: `<span class="gp-tag${seen.has(p.ref) ? ' is-seen' : ''}">${precioCorto(p)}</span>`, iconSize: null }),
-        riseOnHover: true, keyboard: true,
+        riseOnHover: true, keyboard: true, zIndexOffset: a.spot === 'is-dot' ? -2000 : 0,   // los puntos, siempre bajo las etiquetas
       });
-      m._ggZ = 0;
+      m._ggZ = a.spot === 'is-dot' ? -2000 : 0;
       m.on('mouseover', () => link(p.ref, true));
       m.on('mouseout', () => { if (selRef !== p.ref) link(p.ref, false); });
       m.on('click', () => select(p.ref));
@@ -586,7 +588,7 @@ let eagerLeft = 2;
       `<span class="mini-media">${pictureHtml(p, '248px')}</span>` +
       `<span class="mini-body"><span class="mini-zone">${esc(p.zona)}</span><span class="mini-price">${precioHtml(p)}</span>` +
       `<span class="mini-specs">${specs(p).slice(0, 3).join(' · ')}</span></span></a>` +
-      (cls ? '' : `<span class="mini-acts"><a href="${slug(p)}" data-ref="${p.ref}">Ver inmueble</a><a href="${dir}" target="_blank" rel="noopener">Cómo llegar</a></span>`);
+      (cls ? '' : `<span class="mini-acts"><a href="${slug(p)}" data-ref="${p.ref}">Ver inmueble</a>${p.exacta ? `<a href="${dir}" target="_blank" rel="noopener">Cómo llegar</a>` : '<span class="mini-aprox">Zona aproximada</span>'}</span>`);
   }
   function select(ref) {
     if (selRef && selRef !== ref) {
@@ -723,7 +725,7 @@ let eagerLeft = 2;
     else {
       // Solo el número (pedido del cliente). Si el mapa está filtrando, el enlace para volver a todo.
       let txt = `<b>${plural(n, 'inmueble', 'inmuebles')}</b>`;
-      if (state.bounds) txt += ` <span class="sum-sep" aria-hidden="true">·</span> <button type="button" class="linkbtn" data-allmap>Ver toda Caracas</button>`;
+      if (state.bounds) txt += ` <span class="sum-sep" aria-hidden="true">·</span> <button type="button" class="linkbtn" data-allmap>Ver todos</button>`;
       sum.innerHTML = txt;
     }
 
@@ -735,7 +737,7 @@ let eagerLeft = 2;
     empty.hidden = n > 0;
     if (!n) {
       const tries = [];
-      if (state.bounds) tries.push(['bounds', 'Ver toda Caracas', base.length]);
+      if (state.bounds) tries.push(['bounds', 'Ver todo el mapa', base.length]);
       ['q', 'tipo', 'hab', 'precio'].forEach((k) => {
         const lbl = f.find((x) => x[0] === k);
         if (lbl) tries.push([k, `Quitar «${lbl[1].replace(/[«»]/g, '')}»`, DATA.filter((p) => matches(p, k) && inBounds(p)).length]);
@@ -1055,6 +1057,15 @@ let eagerLeft = 2;
 .cat-page .gp.is-left.is-sel .gp-tag { transform: translate(calc(-100% - 9px), -50%); }
 .cat-page .gp.is-right .gp-tag::after { left: 0; top: 50%; border: 0; border-left: inherit; border-bottom: inherit; transform: translate(-50%, -50%) rotate(45deg); }
 .cat-page .gp.is-left .gp-tag::after { left: 100%; top: 50%; border: 0; border-right: inherit; border-top: inherit; transform: translate(-50%, -50%) rotate(45deg); }
+.cat-page .gp.is-dot .gp-tag { opacity: 0; pointer-events: none; transition-property: opacity, transform, background-color, color; }
+.cat-page .gp.is-dot::before {
+  content: ""; position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--ink); border: 2px solid #FFFFFF; box-shadow: 0 0 0 1px var(--line);
+}
+.cat-page .gp.is-dot::after { content: ""; position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; }
+.cat-page .gp.is-dot:is(.is-active, .is-sel, :hover, :focus-visible) .gp-tag { opacity: 1; }
+.cat-page .gp.is-dot.is-sel::before { background: var(--gold); }
+.cat-page .mini-aprox { color: var(--humo); }
 .cat-page .gp:focus-visible { outline: none; }
 .cat-page .gp:focus-visible .gp-tag { outline: 2px solid var(--gold); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) {

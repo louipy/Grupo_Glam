@@ -1,42 +1,21 @@
 ---
-import type { PropiedadDemo } from '../data/propiedades.sample';
+import { fotoUrl, portadaSet, slugFicha, type Propiedad } from '../data/propiedades';
 import { precioES } from '../lib/formato';
 
 interface Props {
-  p: PropiedadDemo;
-  /** Nombre base del asset en /public/<dir> (sin sufijo de ancho ni extensión) */
-  img?: string;
-  alt?: string;
+  p: Propiedad;
   /** Encuadre del recorte cover (por si una foto necesita afinar el centro) */
   pos?: string;
-  /** Carpeta del asset dentro de /public (las miniaturas de la home viven en
-      destacados/home, separadas de las fotos de hero en destacados/). */
-  dir?: string;
-  /** Foto apaisada (16:9) cuyo recorte vertical en esta tarjeta portrait la amplía mucho y la
-      vuelve borrosa en retina. Usa las mismas variantes reescaladas en alta calidad del hero
-      de detalle (hasta 2560/3840 en /destacados) y pide una resolución acorde a esa
-      ampliación del cover (sizes ~2× el ancho de columna). */
-  hiRes?: boolean;
 }
-const { p, img, alt, pos = 'center', dir = 'destacados', hiRes = false } = Astro.props;
+const { p, pos = 'center' } = Astro.props;
 
 // Tarjeta destacada · diseño §Homepage/Inmuebles destacados. Foto vertical con velo degradado
 // y datos centrados abajo: zona, filete dorado, specs y precio. Tipografía Montserrat (navbar).
-// La tarjeta es enlace completo. La foto se sirve con <picture> responsive (AVIF/WebP/JPEG,
-// pre-optimizadas en /public/destacados); si aún no hay imagen, cae al placeholder de marca.
-const slug = `${p.operacion}-${p.tipo}-${p.zonaSlug}-${p.ref.toLowerCase()}`;
-
-// En hiRes se añaden las variantes grandes (1920/2560/3840) y el `sizes` se declara por el ancho
-// REALMENTE renderizado: el cover de una foto apaisada recorta una franja vertical, así que el
-// ancho mostrado = alto de la tarjeta × 16/9. Ese alto es un clamp(500–660px) casi constante,
-// luego el ancho pedido ronda 890–1173px independientemente del viewport (no del ancho de
-// columna). Así la tarjeta no amplía el 1280 y deja de verse borrosa, sin sobre-pedir en móvil.
-const widths = hiRes ? [640, 1280, 1920, 2560, 3840] : [640, 1280];
-const sizes = hiRes
-  ? '(min-width: 1024px) 1200px, 850px'
-  : '(min-width: 1024px) 25vw, (min-width: 640px) 46vw, 92vw';
-const srcset = (ext: string) =>
-  widths.map((w) => `/${dir}/${img}-${w}.${ext} ${w}w`).join(', ');
+// La tarjeta es enlace completo. La foto es la portada del inmueble (hasta 3840 px).
+// El `sizes` se declara por el ancho REALMENTE renderizado: el cover de una foto apaisada recorta
+// una franja vertical, así que el ancho mostrado = alto de la tarjeta × 4/3. Ese alto es un
+// clamp(500–660px) casi constante, luego el ancho pedido no depende del de la columna.
+const sizes = '(min-width: 1024px) 1000px, 700px';
 
 // Specs breves para el overlay (§6.2: null/0 → no se renderiza; nunca "0 hab")
 const specs = [
@@ -45,28 +24,19 @@ const specs = [
   p.puestos ? `${p.puestos} Est` : null,
 ].filter(Boolean).join(' · ');
 ---
-<a href={`/propiedad/${slug}`} class="fcard">
+<a href={`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}propiedad/${slugFicha(p)}`} class="fcard">
   <div class="fcard-media" style={`--pos:${pos}`}>
-    {img ? (
-      <picture>
-        <source type="image/avif" srcset={srcset('avif')} sizes={sizes} />
-        <source type="image/webp" srcset={srcset('webp')} sizes={sizes} />
-        <img
-          src={`/${dir}/${img}-1280.jpg`}
-          srcset={srcset('jpg')}
-          sizes={sizes}
-          width="1280"
-          height="1828"
-          alt={alt ?? `Propiedad en ${p.zona}`}
-          loading="lazy"
-          decoding="async"
-        />
-      </picture>
-    ) : (
-      <div class="fcard-ph" style={`background:${p.tono}`}>
-        <span class="fcard-pending">Imagen pendiente</span>
-      </div>
-    )}
+    <picture>
+      <source type="image/avif" srcset={portadaSet(p.ref)} sizes={sizes} />
+      <img
+        src={fotoUrl(p.ref, 'portada', '1920', 'jpg')}
+        width="1920"
+        height="1440"
+        alt={p.titulo}
+        loading="lazy"
+        decoding="async"
+      />
+    </picture>
   </div>
 
   <div class="fcard-scrim" aria-hidden="true"></div>

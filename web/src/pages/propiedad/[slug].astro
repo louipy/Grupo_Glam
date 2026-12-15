@@ -3,9 +3,9 @@ import Base from '../../layouts/Base.astro';
 import HeroNav from '../../components/HeroNav.astro';
 import NavFranja from '../../components/NavFranja.astro';
 import CatalogoCard from '../../components/CatalogoCard.astro';
-import zonas from '../../data/zonas.json';
-import { propiedadesDemo, type PropiedadDemo } from '../../data/propiedades.sample';
-import { fotosCatalogo, slugFicha } from '../../data/fotosPropiedades';
+import {
+  propiedades, slugFicha, similaresDe, fotoTarjeta, fotoUrl, fotoSet, portadaSet, areaES, lugarES, type Propiedad,
+} from '../../data/propiedades';
 import { precioES } from '../../lib/formato';
 
 // FICHA DE PROPIEDAD (rediseño dic-2026). Prototipo de referencia, con todas las decisiones en
@@ -19,35 +19,23 @@ import { precioES } from '../../lib/formato';
 //   · Lo que el inmueble no tiene cargado no se pinta (nunca «—»).
 
 export function getStaticPaths() {
-  return propiedadesDemo.map((p) => ({ params: { slug: slugFicha(p) }, props: { p } }));
+  return propiedades.map((p) => ({ params: { slug: slugFicha(p) }, props: { p } }));
 }
 
-interface Props { p: PropiedadDemo }
+interface Props { p: Propiedad }
 const { p } = Astro.props;
 const root = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 
 // ---------------------------------------------------------------- Portada (congelada)
-// Fotos reales disponibles (mismas que la home / catálogo). El resto cae al degradado de marca.
-const fotos: Record<string, { img: string; alt: string }> = {
-  'DEMO-01': { img: 'sebucan-edificio', alt: 'Edificio residencial de alta gama en Sebucán' },
-  'DEMO-02': { img: 'la-castellana-jardin', alt: 'Casa con jardín y piscina en La Castellana' },
-  'DEMO-03': { img: 'los-palos-grandes-interior', alt: 'Salón luminoso de apartamento en Los Palos Grandes' },
-  'DEMO-04': { img: 'altamira-terraza', alt: 'Terraza con vista al Ávila en Altamira' },
-};
-const foto = fotos[p.ref];
-
-// Variantes por foto: 640/1280 nativas + 1920/2560 reescaladas; 3840 solo en las que tienen máster.
-const hiRes = new Set(['la-castellana-jardin', 'sebucan-edificio', 'altamira-terraza']);
-const srcsetFull = (img: string, ext: string) =>
-  `/destacados/${img}-640.${ext} 640w, /destacados/${img}-1280.${ext} 1280w, /destacados/${img}-1920.${ext} 1920w, /destacados/${img}-2560.${ext} 2560w` +
-  (hiRes.has(img) ? `, /destacados/${img}-3840.${ext} 3840w` : '');
+// Foto elegida a mano por inmueble (1.ª de p.fotos), con variantes propias hasta 3840 px.
+const foto = p.fotos[0];
 
 const WA = '584122398253';
-const city = 'Caracas';
+const lugar = lugarES(p);
 
 const tipoLabel: Record<string, string> = {
   apartamento: 'apartamento', casa: 'casa', edificio: 'edificio',
-  local: 'local comercial', oficina: 'oficina', terreno: 'terreno',
+  local: 'local comercial', oficina: 'oficina', terreno: 'terreno', galpon: 'galpón', empresa: 'empresa',
 };
 const tLabel = tipoLabel[p.tipo] ?? 'inmueble';
 
@@ -58,39 +46,32 @@ const priceKicker = p.aConsultar
 
 // Barra de cifras (null/0 → no se pinta).
 const specs = [
-  p.habitaciones ? { label: 'Habitaciones', value: String(p.habitaciones) } : null,
-  p.banos ? { label: 'Baños', value: String(p.banos) } : null,
-  p.puestos ? { label: 'Estacionamientos', value: String(p.puestos) } : null,
-  p.area ? { label: 'Superficie', value: `${p.area} m²` } : null,
+  p.habitaciones ? { label: p.habitaciones === 1 ? 'Habitación' : 'Habitaciones', value: String(p.habitaciones) } : null,
+  p.banos ? { label: p.banos === 1 ? 'Baño' : 'Baños', value: `${p.banosMas ? '+' : ''}${p.banos}` } : null,
+  p.puestos ? { label: p.puestos === 1 ? 'Estacionamiento' : 'Estacionamientos', value: String(p.puestos) } : null,
+  p.area ? { label: 'Superficie', value: areaES(p.area) } : null,
 ].filter(Boolean) as { label: string; value: string }[];
 
 // ---------------------------------------------------------------- La propiedad
 const conPrecio = !p.aConsultar && p.precio !== null;
 const alMes = p.operacion === 'alquiler';
 const tipoCap = tLabel.charAt(0).toUpperCase() + tLabel.slice(1);
-const municipio = zonas.find((z) => z.slug === p.zonaSlug)?.municipio;
-const direccion = p.calle ? `${p.calle}, ${p.zona}` : p.zona;
+const direccion = p.calle && !p.calle.includes(p.zona) ? `${p.calle}, ${p.zona}` : p.calle ?? p.zona;
+// El anuncio publica el punto exacto o solo un radio: el mapa dice cuál de los dos es.
+const exacta = p.ubicacion === 'exacta';
+const enCiudad = p.municipio ? `Municipio ${p.municipio}, ${p.ciudad}` : p.zona === p.ciudad ? 'Venezuela' : p.ciudad;
 // Precio por m² solo en venta (en alquiler no es un dato con el que se decida).
 const precioM2 = conPrecio && !alMes && p.area
   ? `US$ ${Math.round((p.precio as number) / p.area).toLocaleString('de-DE')}`
   : null;
 const feat = p.caracteristicas;
+const areaComun = p.tipo === 'apartamento' || p.tipo === 'oficina' ? 'En el edificio' : p.tipo === 'casa' ? 'En el exterior' : p.tipo === 'terreno' ? 'En el terreno' : 'Accesos y áreas comunes';
 const showMap = p.lat != null && p.lng != null;
 
 // ---------------------------------------------------------------- Galería
-// Contenido de ejemplo: la foto del inmueble (si la hay) abre el visor y las demás son fotos del
-// sitio reutilizadas. Cuando haya fotos reales por inmueble, se sustituye esta lista.
-interface GalFoto { dir: string; base: string; ws: number[]; avif: boolean; lg: number; w: number; h: number; t: string }
-const D = 'destacados', C = 'complementario';
-const pool: GalFoto[] = [
-  { dir: C, base: 'salon-interior', ws: [640, 1280, 1600], avif: true, lg: 1600, w: 1600, h: 1000, t: 'Salón principal' },
-  { dir: D, base: 'los-palos-grandes-interior', ws: [640, 1280], avif: true, lg: 1920, w: 1280, h: 960, t: 'Sala con ventanales' },
-  { dir: C, base: 'salon-provisional', ws: [960, 1920], avif: false, lg: 1920, w: 960, h: 640, t: 'Estudio' },
-  { dir: D, base: 'altamira-terraza', ws: [640, 1280], avif: true, lg: 1920, w: 1280, h: 960, t: 'Vista desde el balcón' },
-  { dir: D, base: 'la-castellana-jardin', ws: [640, 1280], avif: true, lg: 1920, w: 1280, h: 960, t: 'Piscina del conjunto' },
-  { dir: C, base: 'edificio-torre', ws: [640, 1280], avif: true, lg: 1280, w: 1280, h: 960, t: 'Fachada del edificio' },
-];
-const grid = pool.filter((f) => f.base !== foto?.img).slice(0, 5);
+// La portada abre el visor; las cinco siguientes (elegidas por inmueble) componen la galería y el
+// visor las recorre todas.
+const grid = p.fotos.slice(1, 6);
 // Ritmo editorial: una a todo el ancho, luego 7/5 y 5/7 (en el teléfono: una entera y dos pares).
 const slots = [
   { cls: 'fx-ph--a', sizes: '(min-width: 1100px) 60vw, 92vw', d: 0 },
@@ -99,32 +80,20 @@ const slots = [
   { cls: 'fx-ph--d', sizes: '(min-width: 1100px) 25vw, 46vw', d: 195 },
   { cls: 'fx-ph--e', sizes: '(min-width: 1100px) 35vw, 46vw', d: 230 },
 ];
+// Con menos de cinco fotos, la última fila incompleta pasa a todo el ancho.
+const slotDe = (i: number) => (i === grid.length - 1 && (i === 1 || i === 3) ? slots[0] : slots[i]);
 const off = foto ? 1 : 0;                       // la foto de la portada es la 1 del visor
-const nFotos = grid.length + off;
-const set = (f: GalFoto, ext: string) => f.ws.map((w) => `${root}${f.dir}/${f.base}-${w}.${ext} ${w}w`).join(', ');
-const visor = [
-  ...(foto ? [{ src: `${root}destacados/${foto.img}-1920.jpg`, th: `${root}destacados/${foto.img}-640.jpg`, t: foto.alt }] : []),
-  ...grid.map((f) => ({ src: `${root}${f.dir}/${f.base}-${f.lg}.jpg`, th: `${root}${f.dir}/${f.base}-${f.ws[0]}.jpg`, t: f.t })),
-];
+const nFotos = p.fotos.length;
+const visor = p.fotos.map(([n]) => ({ src: fotoUrl(p.ref, n, 'l', 'avif'), alt: fotoUrl(p.ref, n, 'm', 'jpg'), th: fotoUrl(p.ref, n, 's', 'avif'), thj: fotoUrl(p.ref, n, 's', 'jpg') }));
 
 // ---------------------------------------------------------------- Formulario
-const fem = p.tipo === 'casa' || p.tipo === 'oficina';
+const fem = p.tipo === 'casa' || p.tipo === 'oficina' || p.tipo === 'empresa';
 const formTitle = `${alMes ? 'Alquila' : 'Compra'} ${fem ? 'esta' : 'este'} ${tLabel}`;
-const cifras = [
-  p.habitaciones ? `${p.habitaciones} habitaciones` : null,
-  p.banos ? `${p.banos} baños` : null,
-  p.puestos ? `${p.puestos} estacionamientos` : null,
-  p.area ? `${p.area} m²` : null,
-].filter(Boolean).join(' · ');
+const cifras = specs.map((x) => (x.label === 'Superficie' ? x.value : `${x.value} ${x.label.toLowerCase()}`)).join(' · ');
 
 // ---------------------------------------------------------------- Similares
-// Hasta 5, primero la misma operación y, dentro de ella, los que tienen foto (orden estable).
-const similares = propiedadesDemo
-  .filter((x) => x.ref !== p.ref)
-  .sort((a, b) =>
-    Number(b.operacion === p.operacion) - Number(a.operacion === p.operacion) ||
-    Number(!!fotosCatalogo[b.ref]) - Number(!!fotosCatalogo[a.ref]))
-  .slice(0, 5);
+// Hasta 5: misma operación, tipo, cercanía y precio (similaresDe).
+const similares = similaresDe(p);
 
 // Datos para el script de la página.
 const FICHA = {
@@ -132,7 +101,7 @@ const FICHA = {
   P: {
     ref: p.ref, titulo: p.titulo, lat: p.lat ?? null, lng: p.lng ?? null,
     precio: conPrecio ? `${price}${alMes ? ' al mes' : ''}` : price,
-    lugar: `${p.zona}, ${city}`, cifras,
+    lugar, cifras, exacta,
   },
   FOTOS: visor,
 };
@@ -142,8 +111,8 @@ const ICO_EXPAND = 'M1.8 5.6V1.8h3.8M10.4 1.8h3.8v3.8M14.2 10.4v3.8h-3.8M5.6 14.
 const ICO_CHECK = 'm3.2 8.4 3 3 6.6-6.8';
 ---
 <Base
-  title={`${p.titulo} — ${p.zona}, ${city} | Grupo Glam Inmobiliaria`}
-  description={`${p.titulo} en ${p.zona}, ${city}. ${specs.map((s) => `${s.value} ${s.label.toLowerCase()}`).join(' · ')}. Venta y alquiler de alta gama con Grupo Glam.`}
+  title={`${p.titulo} | Grupo Glam Inmobiliaria`}
+  description={`${p.frase ?? p.titulo} ${cifras ? `${cifras}. ` : ''}${lugar}.`}
   showHeader={false}
 >
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -157,21 +126,19 @@ const ICO_CHECK = 'm3.2 8.4 3 3 6.6-6.8';
       <div class="pd-hero-media">
         {foto ? (
           <picture>
-            <source type="image/avif" srcset={srcsetFull(foto.img, 'avif')} sizes="100vw" />
-            <source type="image/webp" srcset={srcsetFull(foto.img, 'webp')} sizes="100vw" />
+            <source type="image/avif" srcset={portadaSet(p.ref)} sizes="100vw" />
             <img
-              src={`/destacados/${foto.img}-2560.jpg`}
-              srcset={srcsetFull(foto.img, 'jpg')}
+              src={fotoUrl(p.ref, 'portada', '1920', 'jpg')}
               sizes="100vw"
               width="1920"
               height="1140"
-              alt={foto.alt}
+              alt={p.titulo}
               fetchpriority="high"
               decoding="async"
             />
           </picture>
         ) : (
-          <div class="pd-hero-ph" style={`background:${p.tono}`}></div>
+          <div class="pd-hero-ph" style="background:linear-gradient(135deg,#2E4034 0%,#17191D 100%)"></div>
         )}
       </div>
       <div class="pd-hero-veil-x" aria-hidden="true"></div>
@@ -182,7 +149,7 @@ const ICO_CHECK = 'm3.2 8.4 3 3 6.6-6.8';
           <h1 class="pd-hero-title">{p.titulo}</h1>
           <div class="pd-hero-loc">
             <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M8 1.6c-2.5 0-4.5 2-4.5 4.5C3.5 9.4 8 14.4 8 14.4s4.5-5 4.5-8.3C12.5 3.6 10.5 1.6 8 1.6Z" stroke="currentColor" stroke-width="1.2"></path><circle cx="8" cy="6.1" r="1.7" stroke="currentColor" stroke-width="1.2"></circle></svg>
-            <span>{p.zona}, {city}</span>
+            <span>{lugar}</span>
           </div>
           <div class="pd-hero-cta">
             <a href="#galeria" class="pd-hero-btn">
@@ -193,7 +160,7 @@ const ICO_CHECK = 'm3.2 8.4 3 3 6.6-6.8';
 
         <div class="pd-hero-price">
           <span class="pd-hero-price-k">{priceKicker}</span>
-          <span class="pd-hero-price-v">{price}</span>
+          <span class:list={['pd-hero-price-v', { 'pd-hero-price-v--largo': price.length > 11 }]} style={`--n:${price.length}`}>{price}</span>
         </div>
       </div>
     </section>
@@ -249,7 +216,10 @@ const ICO_CHECK = 'm3.2 8.4 3 3 6.6-6.8';
               {precioM2 && <div class="fx-fact"><dt>Precio por m²</dt><dd>{precioM2}</dd></div>}
               <div class="fx-fact"><dt>Tipo</dt><dd>{tipoCap}</dd></div>
               <div class="fx-fact"><dt>Dirección</dt><dd>{direccion}</dd></div>
+              {p.terreno && <div class="fx-fact"><dt>Terreno</dt><dd>{areaES(p.terreno)}</dd></div>}
               {p.piso && <div class="fx-fact"><dt>Piso</dt><dd>{p.piso}</dd></div>}
+              {p.nuevo && <div class="fx-fact"><dt>Estado</dt><dd>A estrenar</dd></div>}
+              {p.ano && <div class="fx-fact"><dt>Año de construcción</dt><dd>{p.ano}</dd></div>}
               {p.condominio != null && (
                 <div class="fx-fact"><dt>Condominio</dt><dd>US$ {p.condominio.toLocaleString('de-DE')} <small>al mes</small></dd></div>
               )}
@@ -270,7 +240,7 @@ const ICO_CHECK = 'm3.2 8.4 3 3 6.6-6.8';
           </section>
 
           <!-- CARACTERÍSTICAS (planta y pozo ya están en la ficha y no se repiten) -->
-          {feat && (feat.inmueble.length > 0 || feat.edificio.length > 0) && (
+          {(feat.inmueble.length > 0 || feat.edificio.length > 0 || feat.zona.length > 0) && (
             <section class="fx-blk" aria-labelledby="h-feat">
               <div class="fx-head"><h2 class="fx-h2" id="h-feat">Características</h2></div>
               <div class="fx-feat">
@@ -282,8 +252,14 @@ const ICO_CHECK = 'm3.2 8.4 3 3 6.6-6.8';
                 )}
                 {feat.edificio.length > 0 && (
                   <div>
-                    <h3 class="fx-feat-h">En el edificio</h3>
+                    <h3 class="fx-feat-h">{areaComun}</h3>
                     <ul class="fx-feat-l">{feat.edificio.map((f) => <li>{f}</li>)}</ul>
+                  </div>
+                )}
+                {feat.zona.length > 0 && (
+                  <div>
+                    <h3 class="fx-feat-h">En los alrededores</h3>
+                    <ul class="fx-feat-l">{feat.zona.map((f) => <li>{f}</li>)}</ul>
                   </div>
                 )}
               </div>
@@ -291,6 +267,7 @@ const ICO_CHECK = 'm3.2 8.4 3 3 6.6-6.8';
           )}
 
           <!-- GALERÍA -->
+          {grid.length > 0 && (
           <section class="fx-blk fx-blk--gal" id="galeria" aria-labelledby="h-gal">
             <div class="fx-head">
               <h2 class="fx-h2" id="h-gal">Galería</h2>
@@ -302,16 +279,16 @@ const ICO_CHECK = 'm3.2 8.4 3 3 6.6-6.8';
             <div class="fx-galw" data-galw>
             <div class="fx-galsc" data-galsc>
             <div class="fx-gal" data-gal>
-              {grid.map((f, i) => (
-                <button type="button" class={`fx-ph ${slots[i].cls}`} data-lb-open={i + off} aria-label={`Ampliar foto ${i + off + 1} de ${nFotos}: ${f.t}`}>
+              {grid.map(([n, w, h], i) => (
+                <button type="button" class={`fx-ph ${slotDe(i).cls}`} data-lb-open={i + off} aria-label={`Ampliar foto ${i + off + 1} de ${nFotos}`}>
                   <picture>
-                    {f.avif && <source type="image/avif" srcset={set(f, 'avif')} sizes={slots[i].sizes} />}
-                    <img src={`${root}${f.dir}/${f.base}-${f.ws[1] ?? f.ws[0]}.jpg`} srcset={set(f, 'jpg')} sizes={slots[i].sizes} width={f.w} height={f.h} alt={f.t} loading="lazy" decoding="async" />
+                    <source type="image/avif" srcset={fotoSet(p.ref, n, 'avif', w)} sizes={slotDe(i).sizes} />
+                    <img src={fotoUrl(p.ref, n, 'm', 'jpg')} srcset={fotoSet(p.ref, n, 'jpg')} sizes={slotDe(i).sizes} width={w} height={h} alt={`${p.titulo}, foto ${i + off + 1}`} loading="lazy" decoding="async" />
                   </picture>
                   {i === grid.length - 1 && (
                     <span class="fx-more" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d={ICO_EXPAND} stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>{nFotos} fotos</span>
                   )}
-                  <span class="fx-veil" aria-hidden="true" style={`--d: ${slots[i].d}ms`}></span>
+                  <span class="fx-veil" aria-hidden="true" style={`--d: ${slotDe(i).d}ms`}></span>
                 </button>
               ))}
             </div>
@@ -319,22 +296,26 @@ const ICO_CHECK = 'm3.2 8.4 3 3 6.6-6.8';
             <div class="fx-rail" aria-hidden="true"><i></i></div>
             </div>
           </section>
+          )}
 
           <!-- UBICACIÓN -->
           {showMap && (
             <section class="fx-blk" aria-labelledby="h-loc">
               <div class="fx-head"><h2 class="fx-h2" id="h-loc">Ubicación</h2></div>
-              <p class="fx-addr"><b>{direccion}</b>{municipio ? ` · Municipio ${municipio}, ${city}` : ` · ${city}`}</p>
-              <div class="fx-map"><div id="fx-map" role="img" aria-label={`Mapa de ${p.zona} con la ubicación del inmueble`}></div></div>
+              <p class="fx-addr"><b>{direccion}</b>{` · ${enCiudad}`}</p>
+              <div class="fx-map"><div id="fx-map" role="img" aria-label={exacta ? `Mapa de ${p.zona} con la ubicación del inmueble` : `Mapa de ${p.zona} con la zona aproximada del inmueble`}></div></div>
+              {!exacta && <p class="fx-map-note">Zona aproximada. La dirección exacta se comparte al coordinar la visita.</p>}
               <div class="fx-map-acts">
-                <a class="fx-act" href={`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`} target="_blank" rel="noopener">
+                <a class="fx-act" href={exacta ? `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}` : `https://www.google.com/maps/@${p.lat},${p.lng},16z`} target="_blank" rel="noopener">
                   <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.6c-2.5 0-4.5 2-4.5 4.5C3.5 9.4 8 14.4 8 14.4s4.5-5 4.5-8.3C12.5 3.6 10.5 1.6 8 1.6Z" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="6.1" r="1.7" stroke="currentColor" stroke-width="1.3"/></svg>
                   <span class="fx-act-l">Abrir en Google Maps</span>
                 </a>
+                {exacta && (
                 <a class="fx-act" href={`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`} target="_blank" rel="noopener">
                   <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 8.2 14 2.4 8.4 14 7.2 9.2 2 8.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
                   <span class="fx-act-l">Cómo llegar</span>
                 </a>
+                )}
               </div>
             </section>
           )}
@@ -343,7 +324,7 @@ const ICO_CHECK = 'm3.2 8.4 3 3 6.6-6.8';
         <!-- FORMULARIO (columna fija en el computador; banda oscura al final en el teléfono) -->
         <aside class="fx-side" aria-labelledby="fc-t" data-navtone="dark">
           <div class="fc" id="contacto">
-            {foto && <div class="fc-bg" aria-hidden="true"><img src={`/destacados/${foto.img}-640.jpg`} alt="" width="640" height="480" loading="lazy" decoding="async" /></div>}
+            {foto && <div class="fc-bg" aria-hidden="true"><img src={fotoUrl(p.ref, foto[0], 's', 'jpg')} alt="" width="640" height="480" loading="lazy" decoding="async" /></div>}
             <div class="fc-prog" aria-hidden="true"><i></i></div>
             <div class="fc-in">
               <h2 class="fc-t" id="fc-t">{formTitle}</h2>
@@ -414,7 +395,7 @@ const ICO_CHECK = 'm3.2 8.4 3 3 6.6-6.8';
         <div class="fs-vp" data-car-vp>
           <div class="fs-track" data-car-track aria-live="off">
             {similares.map((sp) => (
-              <CatalogoCard p={sp} foto={fotosCatalogo[sp.ref]} href={`${root}propiedad/${slugFicha(sp)}`} root={root} />
+              <CatalogoCard p={sp} foto={fotoTarjeta(sp)} href={`${root}propiedad/${slugFicha(sp)}`} root={root} />
             ))}
           </div>
         </div>
@@ -471,7 +452,7 @@ const ICO_CHECK = 'm3.2 8.4 3 3 6.6-6.8';
     // ------------------------------------------------ WhatsApp con el mensaje ya escrito
     function waHref(intent) {
       const que = intent === 'visita' ? 'me gustaría visitar' : 'me interesa';
-      const msg = `Hola, ${que} el ${P.titulo.charAt(0).toLowerCase() + P.titulo.slice(1)} (Ref. ${P.ref}). ${url()}`;
+      const msg = `Hola, ${que} este inmueble: ${P.titulo} (Ref. ${P.ref}). ${url()}`;
       return `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`;
     }
     function setWa(intent) { $$('[data-wa]').forEach((a) => { a.href = waHref(intent); }); }
@@ -587,13 +568,15 @@ const ICO_CHECK = 'm3.2 8.4 3 3 6.6-6.8';
         const s = document.createElement('div');
         s.className = 'lb-slide';
         const img = document.createElement('img');
-        img.alt = f.t; img.decoding = 'async'; if (i > 1) img.loading = 'lazy'; img.src = f.src;
+        img.alt = `${P.titulo}, foto ${i + 1}`; img.decoding = 'async'; if (i > 1) img.loading = 'lazy';
+        img.onerror = () => { img.onerror = null; img.src = f.alt; };   // sin AVIF: JPG
+        img.src = f.src;
         s.appendChild(img);
         track.appendChild(s);
         const b = document.createElement('button');
-        b.type = 'button'; b.className = 'lb-th'; b.setAttribute('aria-label', `Foto ${i + 1}: ${f.t}`);
+        b.type = 'button'; b.className = 'lb-th'; b.setAttribute('aria-label', `Foto ${i + 1}`);
         const ti = document.createElement('img');
-        ti.alt = ''; ti.loading = 'lazy'; ti.src = f.th;
+        ti.alt = ''; ti.loading = 'lazy'; ti.onerror = () => { ti.onerror = null; ti.src = f.thj; }; ti.src = f.th;
         b.appendChild(ti);
         b.addEventListener('click', () => go(i, true));
         thumbs.appendChild(b);
@@ -607,7 +590,7 @@ const ICO_CHECK = 'm3.2 8.4 3 3 6.6-6.8';
       cur = Math.max(0, Math.min(FOTOS.length - 1, i));
       place(anim);
       nEl.textContent = `${cur + 1} / ${FOTOS.length}`;
-      tEl.textContent = FOTOS[cur].t;
+      tEl.textContent = P.titulo;
       $$('.lb-th', thumbs).forEach((b, k) => b.setAttribute('aria-current', String(k === cur)));
       const t = thumbs.children[cur];
       if (t) t.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -904,8 +887,9 @@ const ICO_CHECK = 'm3.2 8.4 3 3 6.6-6.8';
           minZoom: 11, maxZoom: 18, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 60, wheelDebounceTime: 30,
         });
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { subdomains: 'abc', maxZoom: 19 }).addTo(map);
-        L.marker([P.lat, P.lng], { icon: L.divIcon({ className: 'gg-pin', html: '<div class="gg-pin-inner"><span class="gg-pin-dot"></span></div>', iconSize: [1, 1] }) }).addTo(map);
-        L.circle([P.lat, P.lng], { radius: 340, color: '#C9A46A', weight: 1, fillColor: '#C9A46A', fillOpacity: 0.10 }).addTo(map);
+        // Punto exacto: solo el pin. Zona aproximada (así la publica el anuncio): solo el radio de 350 m.
+        if (P.exacta) L.marker([P.lat, P.lng], { icon: L.divIcon({ className: 'gg-pin', html: '<div class="gg-pin-inner"><span class="gg-pin-dot"></span></div>', iconSize: [1, 1] }) }).addTo(map);
+        else L.circle([P.lat, P.lng], { radius: 350, color: '#C9A46A', weight: 1, fillColor: '#C9A46A', fillOpacity: 0.18 }).addTo(map);
         map.setView([P.lat, P.lng], 15);
         // La rueda acerca en cuanto el puntero se mueve dentro del mapa (misma regla que la galería).
         mapEl.addEventListener('pointermove', (e) => { if (realMove(e) && !map.scrollWheelZoom.enabled()) map.scrollWheelZoom.enable(); });
@@ -1127,6 +1111,11 @@ const ICO_CHECK = 'm3.2 8.4 3 3 6.6-6.8';
     letter-spacing: .005em;
     line-height: 1;
     color: #F6F3EC;
+  }
+  /* Teléfono: un precio de siete cifras o más se ajusta al hueco que deja el botón «Galería»
+     (antes lo pisaba). Los demás precios no cambian. */
+  @media (max-width: 560px) {
+    .pd-hero-price-v--largo { font-size: min(2.1rem, calc((100vw - 188px) / (var(--n) * .56))); }
   }
   @keyframes pd-rise {
     from { opacity: 0; transform: translateY(18px); }
@@ -1414,6 +1403,7 @@ const ICO_CHECK = 'm3.2 8.4 3 3 6.6-6.8';
     height: clamp(300px, 46vw, 480px); background: #E9E6DF;
   }
   .pd #fx-map { position: absolute; inset: 0; }
+  .pd .fx-map-note { margin-top: 12px; font-size: .875rem; line-height: 1.5; color: var(--humo); }
   .pd .fx-map-acts { display: flex; flex-wrap: wrap; gap: 4px 32px; margin-top: 10px; }
 
   /* ================================ FORMULARIO ================================
@@ -1636,14 +1626,17 @@ const ICO_CHECK = 'm3.2 8.4 3 3 6.6-6.8';
   .pd .lb-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: pan-y; }
   .pd .lb-track { position: absolute; inset: 0; display: flex; will-change: transform; }
   .pd .lb-track.is-anim { transition: transform .42s var(--ease-drawer); }
-  .pd .lb-slide { flex: 0 0 100%; height: 100%; display: grid; place-items: center; padding: 8px var(--gx); }
+  .pd .lb-slide { flex: 0 0 100%; height: 100%; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: 8px var(--gx); }
   .pd .lb-slide img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; user-select: none; -webkit-user-drag: none; transform: scale(.97); opacity: 0; transition: transform .32s var(--ease-out), opacity .32s var(--ease-out); }
   .pd .lb.is-open .lb-slide img { transform: none; opacity: 1; }
   .pd .lb-nav { position: absolute; top: 50%; z-index: 2; margin-top: -24px; }
   .pd .lb-prev { left: var(--gx); }
   .pd .lb-next { right: var(--gx); }
   @media (hover: none), (max-width: 719px) { .pd .lb-nav { display: none; } }
-  .pd .lb-thumbs { display: flex; justify-content: center; gap: 8px; padding: 14px var(--gx) calc(16px + env(safe-area-inset-bottom)); overflow-x: auto; scrollbar-width: none; }
+  .pd .lb-thumbs { display: flex; justify-content: flex-start; gap: 8px; padding: 14px var(--gx) calc(16px + env(safe-area-inset-bottom)); overflow-x: auto; scrollbar-width: none; }
+  /* Centradas si caben; con muchas fotos, se recorren desde la primera (center cortaría el inicio). */
+  .pd .lb-th:first-child { margin-left: auto; }
+  .pd .lb-th:last-child { margin-right: auto; }
   .pd .lb-thumbs::-webkit-scrollbar { display: none; }
   .pd .lb-th { flex: 0 0 auto; width: 72px; height: 54px; padding: 0; border: 0; background: #1E1A26; cursor: pointer; opacity: .45; transition: opacity .25s ease; position: relative; }
   .pd .lb-th img { width: 100%; height: 100%; object-fit: cover; display: block; }

@@ -17,3 +17,7 @@ pnpm-debug.log*
 # os
 .DS_Store
 Thumbs.db
+
+# Fotos de propiedades migradas (dic-2026): 1-2 GB, no caben en GitHub Pages. Se regeneran o se suben
+# a un almacenamiento externo (ver FOTOS_BASE en src/data/propiedades.ts).
+public/inmuebles/
