@@ -32,7 +32,8 @@ const {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    {/* La vista previa de GitHub Pages (build con base /Grupo_Glam) nunca se indexa: no compite con el dominio real. */}
+    {(noindex || import.meta.env.BASE_URL !== '/') && <meta name="robots" content="noindex, nofollow" />}
     <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
