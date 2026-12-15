@@ -134,14 +134,11 @@ const valueAlt = 'Salón luminoso de un apartamento de alta gama en Los Palos Gr
     .cta-solid:hover{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
     .cta-solid:hover .cta-arrow{transform:translateX(6px);color:var(--on-accent)}
     .cta-arrow{transition:transform .3s ease,color .3s ease}
-    .team-photo{filter:grayscale(15%) contrast(1.03);transition:filter .7s ease}
-    .team-photo:hover{filter:grayscale(0) contrast(1)}
     /* CTA final (intercambiada desde la Home) */
     .gg-cta-final:hover{background:var(--color-lino);color:var(--color-tinta)}
 
     /* ---- rejillas responsivas (reemplazan el cálculo por JS del comp) ---- */
     .gg-filtro{display:grid;grid-template-columns:1fr;gap:clamp(38px,5vw,92px);align-items:start}
-    .gg-personas{display:grid;grid-template-columns:1fr;gap:clamp(34px,5vw,80px);align-items:end}
     .gg-respaldo{display:grid;grid-template-columns:1fr;gap:clamp(28px,3.4vw,64px);align-items:start}
     /* "Nuestro compromiso de confianza": tarjetas claras flotando sobre el fondo morado
        (adaptación de la ref. de diseño). Sin foto de fondo y sin botones. */
@@ -160,7 +157,6 @@ const valueAlt = 'Salón luminoso de un apartamento de alta gama en Los Palos Gr
     }
     @media (min-width:980px){
       .gg-filtro{grid-template-columns:minmax(0,0.82fr) minmax(0,1.18fr)}
-      .gg-personas{grid-template-columns:minmax(0,1.15fr) minmax(280px,0.85fr)}
       .gg-respaldo{grid-template-columns:minmax(0,0.85fr) minmax(0,1.15fr)}
       .gg-quote{margin-left:calc(-1 * clamp(0px,6vw,110px));width:calc(100% + clamp(0px,6vw,110px))}
     }
@@ -259,41 +255,94 @@ const valueAlt = 'Salón luminoso de un apartamento de alta gama en Los Palos Gr
       .gg-value-card{margin-top:0;width:100%;max-width:clamp(380px,40vw,560px);padding:clamp(38px,3.4vw,58px)}
     }
 
-    /* ---- EQUIPO: carrusel de auto-rotación (marquee infinito y fluido) ----
-       El track lleva DOS copias idénticas de las tarjetas y se desplaza -50%: al terminar
-       una copia, la segunda ya está en su lugar → bucle sin salto. El espacio entre tarjetas
-       se define con margin-right (no con gap) para que el -50% caiga exacto en un borde de
-       tarjeta. Se pausa al pasar el cursor; los usuarios con reduced-motion lo ven estático. */
-    /* Medidas de la tarjeta como variables → la banda morada se calcula desde la altura real
-       de la foto (no depende del alto del bloque, que incluye el pie con nombre/teléfono). */
-    .gg-team{margin-top:clamp(38px,4.6vw,66px)}
-    .gg-team-viewport{--tm-w:clamp(240px,26vw,320px);--tm-photoH:calc(var(--tm-w) * 4 / 3);position:relative;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 1.5%,#000 98.5%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 1.5%,#000 98.5%,transparent 100%)}
-    /* Banda morada con degradado a oscuro (arriba→abajo), centrada tras la fila de fotos y
-       más baja que la tarjeta: su borde queda dentro de la foto, sin tocar arriba ni abajo. */
-    .gg-team-band{position:absolute;left:0;right:0;z-index:0;pointer-events:none;top:calc(var(--tm-photoH) * .12);height:calc(var(--tm-photoH) * .76);background:linear-gradient(180deg,#7B2A9D 0%,#3D1B52 50%,#171021 100%)}
-    .gg-team-track{position:relative;z-index:1;display:flex;width:max-content;will-change:transform;transform:translateZ(0);backface-visibility:hidden;animation:gg-team-scroll 72s linear infinite}
-    .gg-team-viewport:hover .gg-team-track,.gg-team-viewport:focus-within .gg-team-track{animation-play-state:paused}
-    @keyframes gg-team-scroll{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
-    .gg-tm-card{flex:0 0 auto;width:var(--tm-w);margin-right:clamp(18px,2vw,30px)}
-    .gg-tm-photo{position:relative;transition:transform .45s cubic-bezier(.2,0,0,1)}
-    .gg-tm-card:hover .gg-tm-photo{transform:translateY(-6px)}
-    /* Placeholder de foto igual al del resto del sitio: degradado oscuro + ícono + rótulo,
-       con las puntas redondeadas. Ocupa todo el tamaño de la tarjeta (sin marco blanco).
-       Al llegar la foto real, entra el <img>. */
-    /* translateZ(0): rasteriza el recorte redondeado en su propia capa una sola vez → sin
-       costura de subpíxel que parpadee mientras el marquee desplaza la fila. */
-    .gg-tm-frame{position:relative;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:linear-gradient(158deg,#2b2732 0%,#16131c 100%);box-shadow:0 12px 26px -14px rgba(9,5,14,.42);transition:box-shadow .45s cubic-bezier(.2,0,0,1);transform:translateZ(0)}
-    .gg-tm-card:hover .gg-tm-frame{box-shadow:0 22px 40px -16px rgba(9,5,14,.5)}
-    /* La foto rebasa 1px el marco (inset:-1px) para cubrir el borde redondeado sin dejar ver
-       el fondo oscuro del frame en los cantos (la línea negra que asomaba arriba). */
-    .gg-tm-frame img{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);object-fit:cover;object-position:50% 28%;display:block;backface-visibility:hidden;filter:grayscale(12%) contrast(1.02);transition:filter .7s ease}
-    .gg-tm-card:hover .gg-tm-frame img{filter:grayscale(0) contrast(1)}
-    .gg-tm-ph{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:9px;padding:16px;text-align:center;color:color-mix(in srgb,#F6F3EC 30%,transparent)}
-    .gg-tm-ph-icon{width:34px;height:34px}
-    .gg-tm-ph span{font-size:11px;letter-spacing:.08em}
-    .gg-tm-cap{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:clamp(14px,1.5vw,19px);text-align:center}
-    .gg-tm-name{font-weight:500;font-size:clamp(1rem,1.2vw,1.16rem);letter-spacing:.008em;color:var(--text)}
+    /* ---- EQUIPO: «la galería de retratos» ----
+       Un solo DOM para los dos formatos:
+       · ≥980px: rejilla de dos columnas. A la izquierda, cabecera + índice de nombres (botones);
+         a la derecha, los 9 retratos APILADOS en la misma celda (display:contents en .tm y .tm-p
+         los mete en la rejilla de .tm-wrap). El retrato activo se revela con un telón hecho solo
+         con transform: la ventana (.tm-win) sube desde abajo y la foto (.tm-img) baja lo mismo,
+         así la imagen queda quieta mientras el recorte la descubre. El anterior sube más lento
+         y se oscurece con un velo (.tm-shade), como copias apiladas.
+       · <980px: tira horizontal nativa (scroll-snap) con número y nombre bajo cada retrato.
+       Reglas del compositor: radio 0 en el marco (máscara rectangular), una capa por pieza
+       animada, nada de filter ni clip-path animados. Sin JS: se ve el primer retrato. */
+    .tm-wrap{--tm-ease:cubic-bezier(.23,1,.32,1);--tm-ink:#14101C;--tm-dim:#736E66;--tm-num:#7A5A26;--tm-dur:5.6s;timeline-scope:--tmx}
+    .tm-head{max-width:56ch}
+    .tm-fig{margin:0}
+    .tm-frame{position:relative;overflow:hidden;background:#14101C;aspect-ratio:4/5}
+    .tm-win,.tm-img{position:absolute;inset:0}
+    .tm-win{overflow:hidden}
+    .tm-img picture,.tm-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;display:block}
+    .tm-shade{position:absolute;inset:0;background:#0B0A11;opacity:0;pointer-events:none}
+    /* filete interior: la foto queda «enmarcada» sin borde visible sobre el lino */
+    .tm-frame::after{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(20,16,28,.08)}
+    .tm-cap{display:flex;align-items:baseline;gap:12px;margin-top:14px}
+    .tm-n{font-weight:600;font-size:11px;letter-spacing:.16em;font-variant-numeric:tabular-nums;color:var(--tm-num)}
+    .tm-cap-name{font-weight:500;font-size:1rem;letter-spacing:.006em;color:var(--tm-ink)}
+    .tm-name,.tm-plate{display:none}
 
+    /* Móvil y tableta: tira horizontal a sangre (el primer retrato arranca en el margen). */
+    @media (max-width:979.98px){
+      .tm-head{margin-bottom:clamp(30px,6vw,44px)}
+      .tm{display:flex;gap:14px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;
+        margin-inline:calc(-1 * clamp(20px,5vw,54px));padding-inline:clamp(20px,5vw,54px);scroll-padding-inline:clamp(20px,5vw,54px);scroll-timeline:--tmx x}
+      .tm::-webkit-scrollbar{display:none}
+      .tm-p{flex:0 0 min(76vw,340px);scroll-snap-align:start}
+      .tm-win,.tm-img{transform:none!important}
+      .tm-shade{opacity:0!important}
+      /* recorrido de la tira: filete con un tramo dorado que avanza con el desplazamiento */
+      .tm-track{position:relative;height:1px;margin-top:26px;background:var(--hairline-strong);overflow:hidden}
+      .tm-track i{position:absolute;left:0;top:0;bottom:0;width:22%;background:var(--accent-deep);transform-origin:left}
+      @supports (animation-timeline:scroll()){
+        .tm-track i{animation:tm-thumb linear both;animation-timeline:--tmx}
+      }
+    }
+    @keyframes tm-thumb{from{transform:translateX(0)}to{transform:translateX(354.5%)}}
+
+    /* Escritorio: cabecera + índice | retrato a toda la altura. */
+    @media (min-width:980px){
+      .tm-wrap{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);grid-template-rows:auto 1fr repeat(9,auto);column-gap:clamp(48px,6vw,110px)}
+      .tm-head{grid-column:1;grid-row:1}
+      .tm,.tm-p{display:contents}
+      .tm-track{display:none}
+      .tm-fig{grid-column:2;grid-row:1 / -1;position:relative;z-index:0}
+      /* Marcos transparentes: el fondo oscuro y la sombra los pone UNA pieza bajo toda la pila
+         (si cada marco tuviera fondo, el del retrato que entra taparía al anterior). */
+      .tm-frame{height:100%;aspect-ratio:auto;min-height:560px;background:none}
+      .tm-wrap::before{content:'';grid-column:2;grid-row:1 / -1;position:relative;z-index:0;background:#14101C;box-shadow:0 1px 2px rgba(20,16,28,.08),0 30px 60px -32px rgba(20,16,28,.42),0 70px 110px -60px rgba(20,16,28,.38)}
+      .tm-cap{display:none}
+      /* sin JS: solo el primer retrato */
+      .tm-p + .tm-p .tm-win{transform:translateY(100%)}
+
+      .tm-plate{grid-column:1;grid-row:2;align-self:end;display:flex;align-items:center;justify-content:space-between;margin-top:clamp(28px,3vw,48px);padding-bottom:8px}
+      .tm-label{margin:0;font-weight:600;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--tm-num)}
+      .tm-label b{font-weight:600;margin-left:.9em;color:var(--tm-ink);font-variant-numeric:tabular-nums}
+      .tm-pause{display:inline-grid;place-items:center;width:44px;height:44px;margin-right:-12px;padding:0;border:0;background:none;color:var(--tm-ink);cursor:pointer;border-radius:50%;transition:color .2s ease,transform .16s var(--tm-ease)}
+      .tm-pause:active{transform:scale(.94)}
+      .tm-pause svg{width:14px;height:14px}
+      .tm-pause .i-play{display:none}
+      .tm-pause[aria-pressed="true"] .i-play{display:block}
+      .tm-pause[aria-pressed="true"] .i-pause{display:none}
+      .tm-wrap:not(.is-js) .tm-pause{visibility:hidden}
+      @media (prefers-reduced-motion:reduce){.tm-pause{visibility:hidden}}
+
+      .tm-name{grid-column:1;grid-row:var(--r);position:relative;display:grid;grid-template-columns:3.2em 1fr;align-items:baseline;width:100%;margin:0;padding:clamp(8px,.78vw,12px) 0;border:0;border-top:1px solid var(--hairline-strong);background:none;text-align:left;font:inherit;color:var(--tm-dim);cursor:pointer}
+      .tm-p:last-child .tm-name{border-bottom:1px solid var(--hairline-strong)}
+      .tm-name .tm-n{transition:color .35s ease}
+      .tm-nm{display:block;font-weight:300;font-size:clamp(1.15rem,1.6vw,1.65rem);line-height:1.15;letter-spacing:-.008em;transition:color .35s ease,transform .6s var(--tm-ease)}
+      .tm-name.is-on{color:var(--tm-ink)}
+      .tm-name.is-on .tm-nm{transform:translateX(.45em)}
+      @media (hover:hover) and (pointer:fine){
+        .tm-name:not(.is-on):hover{color:#3B3641}
+      }
+      .tm-name:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+      /* filete dorado del activo: se dibuja al elegir; con el recorrido automático es el reloj */
+      .tm-bar{position:absolute;left:0;right:0;bottom:-1px;height:1px;background:var(--accent-deep);transform:scaleX(0);transform-origin:left;transition:transform .25s ease}
+      .tm-name.is-on .tm-bar{transform:scaleX(1);transition:transform .7s var(--tm-ease)}
+      .tm-wrap.is-auto .tm-name.is-on .tm-bar{transition:none;animation:tm-clock var(--tm-dur) linear backwards}
+      .tm-wrap.is-auto.is-held .tm-name.is-on .tm-bar{animation-play-state:paused}
+    }
+    @keyframes tm-clock{from{transform:scaleX(0)}to{transform:scaleX(1)}}
     @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
   </style>
 </head>
@@ -445,56 +494,53 @@ const valueAlt = 'Salón luminoso de un apartamento de alta gama en Los Palos Gr
   <!-- 5 · LAS PERSONAS + RESPALDO -->
   <section style="border-top:1px solid var(--hairline)">
     <div style="max-width:1600px;margin:0 auto;padding:clamp(56px,7.5vw,120px) clamp(20px,5vw,54px)">
-      <div class="gg-personas" style="margin-bottom:clamp(44px,5vw,80px)">
-        <div>
+      <!-- Galería de retratos del equipo (ver el bloque «EQUIPO» del CSS). -->
+      <div class="tm-wrap" data-tm>
+        <div class="tm-head">
           <h2 style="margin:0 0 clamp(22px,2.6vw,34px);font-weight:300;font-size:clamp(1.9rem,4vw,3rem);line-height:1.02;letter-spacing:-.014em;text-transform:uppercase;color:var(--title);max-width:18ch">Las personas detrás de cada gestión.</h2>
-          <div style="max-width:56ch;display:flex;flex-direction:column;gap:1em">
-            <p style="margin:0;font-weight:300;font-size:clamp(1rem,1.2vw,1.14rem);line-height:1.76;letter-spacing:.008em;color:var(--text-body);text-wrap:pretty">Detrás de cada mandato hay asesores certificados que operan bajo un solo estándar de servicio, con más de diez años en el mercado premium de Caracas.</p>
-          </div>
+          <p style="margin:0;font-weight:300;font-size:clamp(1rem,1.2vw,1.14rem);line-height:1.76;letter-spacing:.008em;color:var(--text-body);text-wrap:pretty">Detrás de cada mandato hay asesores certificados que operan bajo un solo estándar de servicio, con más de diez años en el mercado premium.</p>
         </div>
-      </div>
 
-      <!-- Carrusel del equipo (auto-rotación fluida). Track con DOS copias → bucle sin salto.
-           Banda morada de fondo tras las fotos; placeholder = degradado + ícono (foto pendiente).
-           Con foto real, poner {m.photo} en <img>. -->
-      <div class="gg-team">
-        <div class="gg-team-viewport">
-          <div class="gg-team-band" aria-hidden="true"></div>
-          <div class="gg-team-track">
-            {[...team, ...team].map((m, i) => (
-              <figure class="gg-tm-card" aria-hidden={i >= team.length ? 'true' : undefined}>
-                <div class="gg-tm-photo">
-                  <div class="gg-tm-frame">
-                    {m.photo ? (
+        <div class="tm-plate">
+          <p class="tm-label">El equipo<b>{String(team.length).padStart(2, '0')}</b></p>
+          <button class="tm-pause" type="button" aria-pressed="false" aria-label="Pausar el recorrido por el equipo">
+            <svg class="i-pause" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><rect x="2.5" y="1.5" width="2.6" height="11" /><rect x="8.9" y="1.5" width="2.6" height="11" /></svg>
+            <svg class="i-play" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" /></svg>
+          </button>
+        </div>
+
+        <div class="tm">
+          {team.map((m, i) => (
+            <div class="tm-p" style={`--r:${i + 3}`}>
+              <figure class="tm-fig">
+                <div class="tm-frame">
+                  <div class="tm-win">
+                    <div class="tm-img">
                       <Picture
                         src={m.photo}
                         formats={['avif', 'webp']}
-                        widths={[320, 480, 640]}
-                        sizes="(min-width:640px) 320px, 46vw"
+                        widths={[360, 520, 720, 960, 1280]}
+                        sizes="(min-width:980px) 46vw, min(76vw, 340px)"
                         quality={82}
-                        alt={m.name ? `Retrato de ${m.name}, equipo de Grupo Glam` : 'Retrato de un integrante del equipo de Grupo Glam'}
-                        loading="eager"
+                        alt={`Retrato de ${m.name}, equipo de Grupo Glam`}
+                        loading="lazy"
                         decoding="async"
                       />
-                    ) : (
-                      <div class="gg-tm-ph">
-                        <svg class="gg-tm-ph-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
-                          <rect x="3" y="5" width="18" height="14" rx="1.5" />
-                          <circle cx="8.5" cy="10" r="1.5" fill="currentColor" stroke="none" />
-                          <path d="M5 17l4-4 3 2.5 3-3.5 4 5" stroke-linejoin="round" />
-                        </svg>
-                        <span>Fotografía</span>
-                      </div>
-                    )}
+                    </div>
+                    <i class="tm-shade" aria-hidden="true"></i>
                   </div>
                 </div>
-                <figcaption class="gg-tm-cap">
-                  <span class="gg-tm-name">{m.name || ' '}</span>
-                </figcaption>
+                <figcaption class="tm-cap"><span class="tm-n">{String(i + 1).padStart(2, '0')}</span><span class="tm-cap-name">{m.name}</span></figcaption>
               </figure>
-            ))}
-          </div>
+              <button class="tm-name" type="button" aria-label={`Ver el retrato de ${m.name}`}>
+                <span class="tm-n">{String(i + 1).padStart(2, '0')}</span>
+                <span class="tm-nm">{m.name}</span>
+                <i class="tm-bar" aria-hidden="true"></i>
+              </button>
+            </div>
+          ))}
         </div>
+        <div class="tm-track" aria-hidden="true"><i></i></div>
       </div>
 
       <div style="margin-top:clamp(48px,5.5vw,84px);padding-top:clamp(30px,3.4vw,44px);border-top:1px solid var(--hairline)">
@@ -534,5 +580,172 @@ const valueAlt = 'Salón luminoso de un apartamento de alta gama en Los Palos Gr
 <Footer />
 
 <WhatsAppFab />
+
+<script>
+  // Galería del equipo. Todo el movimiento es transform/opacity con WAAPI (interrumpible):
+  // al cambiar a mitad de un telón, lo que está en vuelo se congela donde está y el nuevo
+  // retrato sube por encima. Reloj del recorrido automático = la animación CSS del filete
+  // dorado (animationend → siguiente); se detiene fuera de pantalla, con el cursor encima,
+  // con el botón de pausa y, para siempre, en cuanto la persona elige un nombre.
+  const root = document.querySelector<HTMLElement>('[data-tm]');
+  if (root) {
+    const figs = [...root.querySelectorAll<HTMLElement>('.tm-fig')];
+    const wins = figs.map((f) => f.querySelector<HTMLElement>('.tm-win')!);
+    const imgs = figs.map((f) => f.querySelector<HTMLElement>('.tm-img')!);
+    const shades = figs.map((f) => f.querySelector<HTMLElement>('.tm-shade')!);
+    const names = [...root.querySelectorAll<HTMLButtonElement>('.tm-name')];
+    const pauseBtn = root.querySelector<HTMLButtonElement>('.tm-pause')!;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const D = 1150;
+    const EASE = 'cubic-bezier(.77,0,.175,1)';
+    const HIDDEN = 'translateY(100%)';
+
+    let cur = 0;
+    let entered = false;
+    let z = 1;
+    let token = 0;
+    let running: Animation[] = [];
+    let auto = !reduce.matches;
+    let userPaused = false;
+    let inView = false;
+    let hovering = false;
+    let hoverT = 0;
+
+    root.classList.add('is-js');
+    // Antes de la entrada, la pila está vacía (marco oscuro); con movimiento reducido, quieta.
+    wins.forEach((w, i) => { w.style.transform = reduce.matches && i === 0 ? 'none' : HIDDEN; });
+    if (reduce.matches) { entered = true; mark(0); }
+
+    function mark(j: number) {
+      names.forEach((b, i) => {
+        b.classList.toggle('is-on', i === j);
+        if (i === j) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+      });
+    }
+
+    function settle(j: number) {
+      // Fin del telón: solo queda el activo; la pila vuelve a su orden base.
+      running.forEach((a) => a.cancel());
+      running = [];
+      figs.forEach((f, i) => {
+        f.style.zIndex = i === j ? '1' : '';
+        if (i !== j) { wins[i].style.transform = HIDDEN; imgs[i].style.transform = ''; }
+        shades[i].style.opacity = '';
+      });
+      z = 1;
+    }
+
+    function go(j: number) {
+      if (entered && j === cur) return;
+      const prev = entered ? cur : -1;
+      const prevInFlight = running.length > 0;
+      cur = j;
+      entered = true;
+      mark(j);
+      restartClock();
+
+      // Congela lo que esté en vuelo exactamente donde se ve.
+      running.forEach((a) => { try { a.commitStyles(); } catch {} a.cancel(); });
+      running = [];
+      const my = ++token;
+      figs[j].style.zIndex = String(++z);
+      shades[j].style.opacity = '0';
+
+      if (reduce.matches) { wins[j].style.transform = 'none'; imgs[j].style.transform = ''; settle(j); return; }
+
+      wins[j].style.transform = 'none';
+      imgs[j].style.transform = 'none';
+      const rise = wins[j].animate([{ transform: HIDDEN }, { transform: 'translateY(0)' }], { duration: D, easing: EASE });
+      running.push(rise);
+      running.push(imgs[j].animate(
+        [{ transform: 'translateY(-100%) scale(1.1)' }, { transform: 'translateY(0) scale(1)' }],
+        { duration: D, easing: EASE },
+      ));
+      if (prev >= 0) {
+        // El anterior se hunde en la sombra; si no estaba en vuelo, además sube más despacio.
+        running.push(shades[prev].animate([{ opacity: Number(getComputedStyle(shades[prev]).opacity) }, { opacity: 0.6 }], { duration: D, easing: EASE, fill: 'forwards' }));
+        if (!prevInFlight) {
+          running.push(wins[prev].animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-16%)' }], { duration: D, easing: EASE, fill: 'forwards' }));
+        }
+      }
+      rise.finished.then(() => { if (my === token) settle(j); }, () => {});
+    }
+
+    // ---- reloj del recorrido automático ----
+    function held() {
+      root!.classList.toggle('is-held', !inView || hovering || userPaused);
+    }
+    function restartClock() {
+      const bar = names[cur]?.querySelector<HTMLElement>('.tm-bar');
+      if (!bar || !auto) return;
+      root!.classList.remove('is-auto');
+      void bar.offsetWidth;
+      root!.classList.add('is-auto');
+    }
+    function stopAuto() {
+      if (!auto) return;
+      auto = false;
+      root!.classList.remove('is-auto');
+      pauseBtn.setAttribute('aria-pressed', 'true');
+      pauseBtn.setAttribute('aria-label', 'Reanudar el recorrido por el equipo');
+    }
+    names.forEach((b) => b.querySelector('.tm-bar')!.addEventListener('animationend', () => {
+      if (auto && entered) go((cur + 1) % names.length);
+    }));
+    pauseBtn.addEventListener('click', () => {
+      if (auto && !userPaused) {
+        userPaused = true;
+        pauseBtn.setAttribute('aria-pressed', 'true');
+        pauseBtn.setAttribute('aria-label', 'Reanudar el recorrido por el equipo');
+      } else {
+        userPaused = false;
+        auto = !reduce.matches;
+        pauseBtn.setAttribute('aria-pressed', 'false');
+        pauseBtn.setAttribute('aria-label', 'Pausar el recorrido por el equipo');
+        restartClock();
+      }
+      held();
+    });
+
+    // ---- elegir a una persona ----
+    const choose = (i: number) => { stopAuto(); userPaused = false; held(); go(i); };
+    names.forEach((b, i) => {
+      b.addEventListener('pointerenter', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        clearTimeout(hoverT);
+        hoverT = window.setTimeout(() => choose(i), 70);
+      });
+      b.addEventListener('pointerleave', () => clearTimeout(hoverT));
+      b.addEventListener('click', () => choose(i));
+      b.addEventListener('keydown', (e) => {
+        const k = e.key;
+        const to = k === 'ArrowDown' ? i + 1 : k === 'ArrowUp' ? i - 1 : k === 'Home' ? 0 : k === 'End' ? names.length - 1 : -1;
+        if (to < 0 || to >= names.length) return;
+        e.preventDefault();
+        names[to].focus();
+        choose(to);
+      });
+    });
+    root.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { hovering = true; held(); } });
+    root.addEventListener('pointerleave', () => { hovering = false; held(); });
+
+    // ---- carga anticipada y entrada ----
+    const near = new IntersectionObserver((ents) => {
+      if (!ents.some((e) => e.isIntersecting)) return;
+      root.querySelectorAll<HTMLImageElement>('.tm-img img').forEach((im) => { im.loading = 'eager'; im.decode?.().catch(() => {}); });
+      near.disconnect();
+    }, { rootMargin: '900px 0px' });
+    near.observe(root);
+
+    const view = new IntersectionObserver((ents) => {
+      const e = ents[ents.length - 1];
+      inView = e.isIntersecting && e.intersectionRatio >= 0.3;
+      held();
+      if (inView && !entered) go(0);
+    }, { threshold: [0, 0.3] });
+    view.observe(figs[0]);
+    held();
+  }
+</script>
 </body>
 </html>
