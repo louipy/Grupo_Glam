@@ -1,26 +1,352 @@
 ---
 import Base from '../layouts/Base.astro';
-import QuienesSomos from '../components/QuienesSomos.astro';
-// ─────────────────────────────────────────────────────────────────────────────
-// PÁGINA OCULTA / WIP — resguardo del diseño "Invierte en Venezuela desde el extranjero".
-// Este bloque vivía en la home (dentro de .cc-oscura). Se extrajo de ahí y se guarda aquí
-// para construir la PÁGINA DEDICADA más adelante.
-//   · No está enlazada en el menú (acceso solo por URL directa) → "oculta".
-//   · Lleva noindex,nofollow para que no la indexen los buscadores.
-//   · QuienesSomos.astro es transparente y espera fondo oscuro: se lo da .inv-oscura.
-// ─────────────────────────────────────────────────────────────────────────────
+import HeroNav from '../components/HeroNav.astro';
+import NavFranja from '../components/NavFranja.astro';
+import '@fontsource-variable/fraunces/opsz-italic.css';
+import '../styles/invertir.css';
+
+// INVIERTE EN VENEZUELA DESDE EL EXTRANJERO · «el expediente» (dic-2026).
+// La página arma la compra del lector mientras lee: lo que responde en cada parte se guarda y al
+// final sale redactado como mensaje de WhatsApp. Habla la empresa («nosotros»), nunca una persona.
+//
+// Capítulos: sí puedes comprar · no necesitas viajar · no todo lo que brilla es seguro · rentabilidad
+// en dólares · lo que haces tú y lo que hacemos nosotros · tu caso ya está escrito.
+//
+// Imagen: caracas-panoramica = 13 fotogramas 4K del vídeo del hero cosidos (6809×1819), cielo
+// completado y luz de atardecer. Izquierda = oeste, derecha = este: la cámara mira hacia el lado
+// por el que queda la ciudad del lector. anuncio-ejemplo = foto provisional CC BY-SA (no es un
+// inmueble del catálogo, a propósito: la historia del ejemplo es inventada). Acreditar o sustituir.
+
+const root = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const img = `${root}invertir/`;
+const WA = '584122398253';
+
+// Ciudades de oeste a este (el orden decide hacia dónde mira la cámara).
+const CCS = [10.4906, -66.8792];
+const km = (la: number, lo: number) => {
+  const r = Math.PI / 180, a = Math.sin(((la - CCS[0]) * r) / 2) ** 2
+    + Math.cos(la * r) * Math.cos(CCS[0] * r) * Math.sin(((lo - CCS[1]) * r) / 2) ** 2;
+  return Math.round((12742 * Math.asin(Math.sqrt(a))) / 10) * 10;
+};
+const ciudades = [
+  { n: 'Miami', tz: 'America/New_York', km: km(25.7617, -80.1918), f: 0.12 },
+  { n: 'Panamá', tz: 'America/Panama', km: km(8.9824, -79.5199), f: 0.2 },
+  { n: 'Lima', tz: 'America/Lima', km: km(-12.0464, -77.0428), f: 0.28 },
+  { n: 'Bogotá', tz: 'America/Bogota', km: km(4.711, -74.0721), f: 0.36 },
+  { n: 'Santiago', tz: 'America/Santiago', km: km(-33.4489, -70.6693), f: 0.46 },
+  { n: 'Lisboa', tz: 'Europe/Lisbon', km: km(38.7223, -9.1393), f: 0.74 },
+  { n: 'Madrid', tz: 'Europe/Madrid', km: km(40.4168, -3.7038), f: 0.84 },
+  { n: 'Dubái', tz: 'Asia/Dubai', km: km(25.2048, 55.2708), f: 0.95 },
+];
+
+const vias = [
+  {
+    k: 'personal', tab: 'A tu nombre', t: 'Compras a tu nombre',
+    compra: 'Tú, como persona', firma: 'Tú, en el Registro Inmobiliario',
+    papeles: ['Pasaporte vigente', 'RIF, el registro fiscal del SENIAT'],
+    ley: 'Código Civil, artículo 26',
+    conviene: 'Una vivienda o el patrimonio de tu familia. Es la vía más directa.',
+  },
+  {
+    k: 'poder', tab: 'Con apoderado', t: 'Firma alguien por ti',
+    compra: 'Tú, como persona', firma: 'Tu apoderado, en el Registro Inmobiliario',
+    papeles: ['Poder especial de comprador, ante notario y con Apostilla de La Haya, o ante el consulado de Venezuela', 'Traducción jurada, si el poder no está en español', 'Pasaporte vigente y RIF'],
+    ley: 'Código Civil, artículo 1.684',
+    conviene: 'No vas a viajar. Nosotros gestionamos aquí la legalización del poder.',
+  },
+  {
+    k: 'empresa', tab: 'Con una empresa', t: 'Compra tu empresa venezolana',
+    compra: 'Una compañía anónima cuyas acciones son tuyas', firma: 'Quien represente a la compañía',
+    papeles: ['Constitución de la compañía en el registro mercantil', 'RIF de la compañía'],
+    ley: 'Código de Comercio',
+    conviene: 'Varios inmuebles para alquilar: suele ordenar mejor la contabilidad y los impuestos.',
+  },
+  {
+    k: 'sucursal', tab: 'Con una sucursal', t: 'Compra tu empresa de fuera',
+    compra: 'Tu empresa extranjera, por medio de su sucursal', firma: 'El representante legal que designes aquí',
+    papeles: ['Estatutos de la empresa, apostillados', 'Representante legal en Venezuela', 'Capital asignado a la sucursal'],
+    ley: 'Código de Comercio, artículo 354 y siguientes',
+    conviene: 'Ya tienes una empresa u holding y quieres que el inmueble quede a su nombre.',
+  },
+];
+
+// Historia de ejemplo: [año, lo que pasó, problema o null, posición en la línea 0-1]
+const historia = [
+  { y: 2006, t: 'Primera venta', d: 'Inscrita en el registro.', p: '' , x: 0.03 },
+  { y: 2009, t: 'Hipoteca con un banco', d: 'Se pagó, dicen.', p: 'Nunca se liberó', x: 0.19 },
+  { y: 2014, t: 'Muere uno de los dueños', d: 'La familia sigue viviendo allí.', p: 'Sucesión sin declarar', x: 0.39 },
+  { y: 2019, t: 'Venta con un poder', d: 'Firma un tercero.', p: 'Firma falsificada', x: 0.61 },
+  { y: 2026, t: 'Sale el anuncio', d: 'Remodelado y con buen precio.', p: '', x: 0.82 },
+];
+
+const pasos = [
+  { n: 'Diagnóstico', tu: 'Nos cuentas tu objetivo, tu presupuesto y en qué país vives.', nos: 'Definimos cuál de las cuatro vías te conviene.' },
+  { n: 'Selección', tu: 'Eliges entre pocas opciones, todas a tu medida.', nos: 'Filtramos el mercado y te mandamos video y ficha técnica de cada inmueble.' },
+  { n: 'Estructura legal', tu: 'Envías tu pasaporte y tus datos.', nos: 'Coordinamos con el equipo legal la figura y la inscripción del RIF.' },
+  { n: 'Auditoría', tu: 'Nada. Esperas el resultado.', nos: 'Revisamos títulos, solvencias y gravámenes.', nada: true },
+  { n: 'Firma', tu: 'Firmas tú, o firma tu apoderado.', nos: 'Preparamos la opción a compra y el documento definitivo, y coordinamos la notaría o el registro.' },
+  { n: 'Pago', tu: 'Ordenas la transferencia desde tu banco.', nos: 'Te explicamos el protocolo antes de que muevas nada.' },
+  { n: 'Administración', tu: 'Recibes la renta.', nos: 'Llevamos el alquiler, el mantenimiento y los impuestos del inmueble, si compraste para alquilar.' },
+];
+
+const set = (base: string, ws: number[], ext: string) => ws.map((w) => `${base}-${w}.${ext} ${w}w`).join(', ');
+const PANO = [2396, 3594, 4790, 6809];
+const panoSizes = '375vh';
+const data = JSON.stringify({ WA, ciudades, vias: vias.map(({ k, tab }) => ({ k, tab })) }).replace(/</g, '\\u003c');
 ---
 <Base
-  title="Invierte en Venezuela desde el extranjero — Grupo Glam"
-  description="Invierte en Venezuela desde el extranjero con respaldo legal y blindaje patrimonial: las vías legales, el proceso y la guía 2026."
+  title="Invierte en Venezuela desde el extranjero | Grupo Glam Inmobiliaria"
+  description="Cómo comprar un inmueble en Caracas si vives fuera: las cuatro vías legales, qué revisamos antes de que pagues y qué te toca hacer."
+  showHeader={false}
   noindex={true}
 >
-  <!-- Mismo fondo oscuro que daba .cc-oscura en la home, para que el diseño se vea igual. -->
-  <div class="inv-oscura" data-navtone="dark">
-    <QuienesSomos />
-  </div>
-</Base>
+  <Fragment slot="head">
+    <script is:inline>document.documentElement.classList.add('js');</script>
+    <link rel="preload" as="image" type="image/avif" imagesrcset={set(`${img}caracas-panoramica`, PANO, 'avif')} imagesizes={panoSizes} fetchpriority="high" />
+  </Fragment>
 
-<style>
-  .inv-oscura { background: #100E17; }
-</style>
+  <HeroNav variant="overlay" />
+
+  <div class="iv" id="iv">
+    <!-- ───────────── Apertura: la panorámica ───────────── -->
+    <section class="iv-hero" data-navtone="dark" aria-labelledby="iv-h1">
+      <div class="iv-pan" data-pan>
+        <picture>
+          <source type="image/avif" srcset={set(`${img}caracas-panoramica`, PANO, 'avif')} sizes={panoSizes} />
+          <source type="image/webp" srcset={set(`${img}caracas-panoramica`, PANO, 'webp')} sizes={panoSizes} />
+          <img src={`${img}caracas-panoramica-3594.jpg`} width="6809" height="1819" alt="El valle de Caracas al atardecer, con el Ávila detrás" decoding="async" fetchpriority="high" draggable="false" />
+        </picture>
+      </div>
+      <div class="iv-hero-in">
+        <h1 class="iv-h1" id="iv-h1" aria-label="Invierte en Venezuela desde el extranjero.">
+          {[['Invierte', 'en', 'Venezuela'], ['desde', 'el', 'extranjero.']].map((l, i) => (
+            <span class="iv-l" aria-hidden="true">{l.map((w, j) => <><span class="iv-m"><span class="iv-w" style={`--d:${i * 170 + j * 70}ms`}>{w}</span></span>{' '}</>)}</span>
+          ))}
+        </h1>
+        <div class="iv-hero-b">
+          <div class="iv-hero-t">
+            <p class="iv-lead">Puedes comprar un inmueble en Caracas sin vivir allí y sin subirte a un avión. Aquí está lo que pide la ley y lo que gestionamos por ti antes de que pagues.</p>
+            <a class="iv-btn" href="#comprar">Cómo funciona</a>
+          </div>
+          <div class="iv-from">
+            <p class="iv-from-q" id="iv-from-q">¿Desde dónde nos lees?</p>
+            <div class="iv-cities" role="radiogroup" aria-labelledby="iv-from-q" data-cities>
+              {ciudades.map((c, i) => <button type="button" role="radio" aria-checked="false" tabindex={i === 0 ? 0 : -1} data-i={i}>{c.n}</button>)}
+              <button type="button" role="radio" aria-checked="false" tabindex="-1" data-i="-1">Otro lugar</button>
+            </div>
+            <p class="iv-read" data-read aria-live="polite"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Todo lo demás vive en una lámina clara (caja de la franja negra de la nav). -->
+    <div class="iv-sheet" data-navtone="light">
+      <NavFranja />
+
+      <!-- ───────────── Sí puedes comprar ───────────── -->
+      <section class="iv-sec iv-ley" id="comprar" aria-labelledby="iv-ley-h">
+        <h2 class="iv-h2" id="iv-ley-h">Sí puedes comprar</h2>
+        <blockquote class="iv-q" data-mark>
+          «Los extranjeros gozan en Venezuela de los <span class="iv-hl">mismos derechos civiles que los venezolanos</span>»
+          <footer>Código Civil, artículo 26</footer>
+        </blockquote>
+        <div class="iv-caso">
+          <div class="iv-caso-s">
+            <p class="iv-lab" id="iv-caso-q">¿Cuál es tu caso?</p>
+            <div class="iv-seg" role="radiogroup" aria-labelledby="iv-caso-q" data-q="caso" data-v="">
+              <button type="button" role="radio" aria-checked="true" tabindex="0" data-v="extranjero">Soy de otro país</button>
+              <button type="button" role="radio" aria-checked="false" tabindex="-1" data-v="venezolano">Soy de Venezuela y vivo fuera</button>
+            </div>
+          </div>
+          <div class="iv-caso-t" aria-live="polite">
+            <p data-for="extranjero">No te hace falta visa de residente ni domicilio en el país. Con tu pasaporte vigente y el RIF, el registro fiscal que emite el SENIAT para extranjeros, puedes ser propietario.</p>
+            <p data-for="venezolano" hidden>Vivir fuera no te quita ningún derecho: compras con tu cédula y tu RIF, como cualquiera que viva aquí. Lo que cambia es cómo firmas, y eso lo resolvemos más abajo.</p>
+          </div>
+          <p class="iv-caso-x">La excepción son las zonas de frontera y de seguridad nacional, que piden una autorización previa a los extranjeros. Las sacamos de tu búsqueda antes de enseñarte nada.</p>
+        </div>
+      </section>
+
+      <!-- ───────────── No necesitas viajar: la carpeta ───────────── -->
+      <section class="iv-sec iv-dark iv-vias" id="vias" data-navtone="dark" aria-labelledby="iv-vias-h">
+        <NavFranja />
+        <div class="iv-vias-c">
+          <h2 class="iv-h2" id="iv-vias-h">No necesitas viajar</h2>
+          <p class="iv-p">Hay cuatro vías legales para comprar, y en tres de ellas puede firmar otra persona. Responde y te sacamos de la carpeta la que encaja contigo.</p>
+
+          <div class="iv-qs">
+            <p class="iv-lab" id="q-viaja">¿Vas a venir a firmar?</p>
+            <div class="iv-seg" role="radiogroup" aria-labelledby="q-viaja" data-q="viaja">
+              <button type="button" role="radio" aria-checked="true" tabindex="0" data-v="no">No, desde fuera</button>
+              <button type="button" role="radio" aria-checked="false" tabindex="-1" data-v="si">Sí, viajo</button>
+            </div>
+            <p class="iv-lab" id="q-cuantos">¿Qué quieres comprar?</p>
+            <div class="iv-seg" role="radiogroup" aria-labelledby="q-cuantos" data-q="cuantos">
+              <button type="button" role="radio" aria-checked="true" tabindex="0" data-v="uno">Un inmueble</button>
+              <button type="button" role="radio" aria-checked="false" tabindex="-1" data-v="varios">Varios, para alquilar</button>
+            </div>
+            <div class="iv-more" data-more>
+              <div>
+                <p class="iv-lab" id="q-empresa">¿Ya tienes una empresa fuera?</p>
+                <div class="iv-seg" role="radiogroup" aria-labelledby="q-empresa" data-q="empresa">
+                  <button type="button" role="radio" aria-checked="true" tabindex="0" data-v="no">No</button>
+                  <button type="button" role="radio" aria-checked="false" tabindex="-1" data-v="si">Sí</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="iv-folder" data-folder>
+          <div class="iv-tabs" role="tablist" aria-label="Las cuatro vías legales">
+            <span class="iv-tab-ind" aria-hidden="true"></span>
+            {vias.map((v, i) => <button type="button" role="tab" id={`tab-${v.k}`} aria-controls={`via-${v.k}`} aria-selected={i === 1 ? 'true' : 'false'} tabindex={i === 1 ? 0 : -1} data-k={v.k}>{v.tab}</button>)}
+          </div>
+          <div class="iv-stack">
+            {vias.map((v, i) => (
+              <article class:list={['iv-doc', i === 1 && 'is-on']} role="tabpanel" id={`via-${v.k}`} aria-labelledby={`tab-${v.k}`} data-k={v.k}>
+                <h3>{v.t}</h3>
+                <dl>
+                  <div><dt>Quién compra</dt><dd>{v.compra}</dd></div>
+                  <div><dt>Qué necesitas</dt><dd><ul>{v.papeles.map((p) => <li>{p}</li>)}</ul></dd></div>
+                  <div><dt>Cuándo conviene</dt><dd>{v.conviene}</dd></div>
+                  <div><dt>Se apoya en</dt><dd>{v.ley}</dd></div>
+                </dl>
+                <div class="iv-sign">
+                  <svg viewBox="0 0 260 64" aria-hidden="true"><path pathLength="1" d="M6 44c10-22 24-36 31-32 8 5-10 40-18 40-6 0 4-18 22-25 10-4 13 2 8 10-4 7-1 9 5 4 8-7 11-14 15-13 5 1-6 15 0 15 7 0 12-14 18-14 5 0-2 13 4 13 9 0 22-34 31-34 6 0-13 36-5 36 8 0 13-16 20-16 6 0 0 14 7 14 10 0 16-13 24-13 6 0 1 12 8 11 18-2 40-12 76-16"/></svg>
+                  <p><span>Firma</span> {v.firma}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────── No todo lo que brilla es seguro: detrás del anuncio ───────────── -->
+      <section class="iv-sec iv-aud" id="revision" aria-labelledby="iv-aud-h">
+        <div class="iv-two">
+          <h2 class="iv-h2" id="iv-aud-h">No todo lo que brilla es seguro</h2>
+          <p class="iv-p">El riesgo más grande al comprar en Venezuela es un problema legal que nadie te cuenta. Desliza la foto y mira veinte años de historia detrás de un anuncio perfecto.</p>
+        </div>
+
+        <div class="iv-stage" data-stage>
+          <div class="iv-reg">
+            <p class="iv-reg-t">Historial del inmueble</p>
+            <ol>
+              {historia.map((h) => (
+                <li class:list={[h.p && 'is-bad']} data-x={h.x} style={`--x:${h.x * 100}%`}>
+                  <span class="iv-y">{h.y}</span>
+                  <strong>{h.t}</strong>
+                  <span class="iv-reg-d">{h.d}</span>
+                  {h.p && <em>{h.p}<svg viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M18 34C20 14 70 5 118 7c44 2 72 12 70 27-2 14-44 21-92 20C48 53 8 44 12 28 15 16 52 8 92 6"/></svg></em>}
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div class="iv-ad" data-ad>
+            <picture data-ad-in>
+              <source type="image/avif" srcset={set(`${img}anuncio-ejemplo`, [960, 1920], 'avif')} sizes="100vw" />
+              <source type="image/webp" srcset={set(`${img}anuncio-ejemplo`, [960, 1920], 'webp')} sizes="100vw" />
+              <img src={`${root}complementario/salon-provisional-1920.jpg`} width="1920" height="1282" alt="Salón luminoso de un apartamento de ejemplo" loading="lazy" decoding="async" draggable="false" />
+            </picture>
+          </div>
+          <div class="iv-grip" data-grip aria-hidden="true"><span><svg viewBox="0 0 24 16" fill="none"><path d="M8 3 3 8l5 5M16 3l5 5-5 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+          <input class="iv-range" type="range" min="0" max="100" value="0" step="5" aria-label="Deslizar la foto del anuncio" data-range />
+        </div>
+        <div class="iv-verd">
+          <p data-verd aria-live="polite">Todo parece en orden.</p>
+        </div>
+
+        <div class="iv-filtro">
+          <h3 class="iv-h3">Qué revisa el Filtro Glam antes de enseñarte un inmueble</h3>
+          <ul>
+            <li><strong>Los títulos.</strong> La cadena de dueños completa, con al menos veinte años de historial en el Registro Público.</li>
+            <li><strong>Las deudas.</strong> Solvencias municipales, hipotecas, gravámenes y medidas cautelares.</li>
+            <li><strong>Los derechos de otros.</strong> Derecho de preferencia, ocupantes y prohibiciones de enajenar y gravar.</li>
+            <li><strong>Quién firma.</strong> La validez de cada poder, si el vendedor actúa por medio de un tercero.</li>
+          </ul>
+          <p class="iv-p">Hasta que el resultado sale limpio no se firma ningún compromiso de pago.</p>
+        </div>
+      </section>
+
+      <!-- ───────────── Rentabilidad en dólares ───────────── -->
+      <section class="iv-sec iv-ren" id="renta" aria-labelledby="iv-ren-h">
+        <div class="iv-ren-f">
+          <picture>
+            <source type="image/avif" srcset={set(`${root}destacados/altamira-terraza`, [640, 1280, 1920, 2560], 'avif')} sizes="(min-width: 1000px) 46vw, 100vw" />
+            <source type="image/webp" srcset={set(`${root}destacados/altamira-terraza`, [640, 1280, 1920, 2560], 'webp')} sizes="(min-width: 1000px) 46vw, 100vw" />
+            <img src={`${root}destacados/altamira-terraza-1280.jpg`} width="3840" height="2160" alt="Terraza en Altamira frente al Ávila" loading="lazy" decoding="async" />
+          </picture>
+        </div>
+        <div class="iv-ren-t">
+          <h2 class="iv-h2" id="iv-ren-h">Rentabilidad en dólares</h2>
+          <p class="iv-p">En las zonas premium de Caracas los precios y los alquileres se negocian en dólares desde hace años. Un inmueble te puede dar renta cada mes y plusvalía a mediano plazo.</p>
+          <p class="iv-p">Desde agosto de 2026, además, los contratos nuevos de vivienda pueden fijar el alquiler en divisas. <span class="iv-src">Gaceta Oficial 7.065, 7 de agosto de 2026.</span></p>
+          <form class="iv-calc" data-calc onsubmit="return false">
+            <p>
+              Si compras en <label><span class="sr-only">Precio de compra en dólares</span>$<input data-n="precio" inputmode="numeric" value="100.000" autocomplete="off" /></label>
+              y alquilas en <label><span class="sr-only">Alquiler mensual en dólares</span>$<input data-n="canon" inputmode="numeric" value="500" autocomplete="off" /></label> al mes
+              durante <label><span class="sr-only">Meses alquilado al año</span><input data-n="meses" inputmode="numeric" value="11" autocomplete="off" /></label> meses,
+              recibes <output data-o="anual">$5.500</output> brutos al año: el <output data-o="pct">5,5&nbsp;%</output> de lo que pagaste.
+            </p>
+          </form>
+          <p class="iv-fine">Cifras de ejemplo, antes de impuestos y mantenimiento. Cambia las subrayadas por las tuyas. Antes de que compres te mostramos un análisis comparativo con cierres reales de la zona.</p>
+        </div>
+      </section>
+
+      <!-- ───────────── Quién hace qué ───────────── -->
+      <section class="iv-sec iv-pas" id="pasos" aria-labelledby="iv-pas-h">
+        <div class="iv-pas-s">
+          <h2 class="iv-h2" id="iv-pas-h">Lo que haces tú <br />y lo que hacemos nosotros</h2>
+          <div class="iv-seg" role="radiogroup" aria-label="Qué mostrar" data-q="ver">
+            <button type="button" role="radio" aria-checked="true" tabindex="0" data-v="todo">Todo el proceso</button>
+            <button type="button" role="radio" aria-checked="false" tabindex="-1" data-v="mio">Solo lo mío</button>
+          </div>
+        </div>
+        <ol class="iv-steps" data-steps>
+          <li class="iv-thread" aria-hidden="true"><i></i></li>
+          {pasos.map((p) => (
+            <li class:list={['iv-step', p.nada && 'is-nada']}>
+              <h3>{p.n}</h3>
+              <p class="iv-tu"><span>Tú</span>{p.tu}</p>
+              <p class="iv-nos"><span>Nosotros</span>{p.nos}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <!-- ───────────── Cierre: el expediente ───────────── -->
+      <section class="iv-sec iv-dark iv-fin" id="expediente" data-navtone="dark" aria-labelledby="iv-fin-h">
+        <NavFranja />
+        <div class="iv-fin-bg" aria-hidden="true">
+          <picture>
+            <source type="image/avif" srcset={set(`${img}caracas-este`, [1280, 1920, 2560], 'avif')} sizes="100vw" />
+            <source type="image/webp" srcset={set(`${img}caracas-este`, [1280, 1920, 2560], 'webp')} sizes="100vw" />
+            <img src={`${img}caracas-este-1920.jpg`} width="3109" height="1569" alt="" loading="lazy" decoding="async" />
+          </picture>
+        </div>
+        <div class="iv-fin-c">
+          <h2 class="iv-h2" id="iv-fin-h">Tu caso ya está escrito</h2>
+          <p class="iv-p">Esto es lo que nos contaste mientras leías. Pon tu nombre y envíalo: te responde por WhatsApp un asesor que lleva compras desde el exterior.</p>
+          <form class="iv-form" data-form novalidate>
+            <label for="iv-nombre">Tu nombre</label>
+            <input id="iv-nombre" name="nombre" autocomplete="name" enterkeyhint="send" aria-describedby="iv-nombre-e" />
+            <p class="iv-err" id="iv-nombre-e" role="alert"></p>
+            <label class="iv-chk"><input type="checkbox" name="guia" checked /><span aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path pathLength="1" d="m3 8.5 3.2 3.2L13 4.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Quiero también la guía 2026 en PDF</label>
+            <button class="iv-btn iv-btn--full" type="submit">Enviar por WhatsApp</button>
+          </form>
+        </div>
+        <div class="iv-note">
+          <p class="iv-note-t">Tu mensaje</p>
+          <p class="iv-note-b" data-note aria-live="polite">Hola, Grupo Glam. Quiero comprar un inmueble en Caracas desde el exterior.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- La compra del lector, en una línea: aparece con su primera respuesta. -->
+    <a class="iv-strip" href="#expediente" data-strip aria-hidden="true" tabindex="-1"><span data-strip-t></span><b>Enviar mi caso</b></a>
+  </div>
+
+  <script is:inline type="application/json" id="iv-data" set:html={data}></script>
+  <script>import '../scripts/invertir.js';</script>
+</Base>
