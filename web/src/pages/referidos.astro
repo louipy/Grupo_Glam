@@ -1,0 +1,236 @@
+---
+import Base from '../layouts/Base.astro';
+import HeroNav from '../components/HeroNav.astro';
+import NavFranja from '../components/NavFranja.astro';
+import '@fontsource-variable/fraunces/opsz-italic.css';
+import '../styles/referidos.css';
+
+// PLAN DE REFERIDOS · «la carta de presentación» (dic-2026).
+// El lector escribe el nombre de alguien en la carta de la apertura y toda la página pasa a hablar de
+// esa persona. Al final la carta está escrita: se dobla, se sella y sale por WhatsApp.
+//
+// Capítulos: la carta · cuánto ganas · qué pasa después · las reglas · el envío.
+//
+// COMISIONES DE REFERENCIA: se cambian SOLO aquí (COM). El 20 % es «hasta» y se calcula sobre la
+// comisión de Grupo Glam, no sobre el precio.
+// Si COM.venta deja de ser 5 % hay que cambiar también cuántas ventanas se encienden (salen de COM).
+//
+// Imágenes de public/referidos: renders propios.
+const COM = { venta: 0.05, alquilerMeses: 1, parte: 0.2 };
+const WA = '584122398253';
+const root = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const img = `${root}referidos/`;
+const set = (n: string, ws: number[], ext: string) => ws.map((w) => `${img}${n}-${w}.${ext} ${w}w`).join(', ');
+const Pic = { carta: [750, 1500], doblada: [750, 1500], sello: [320, 640], lacre: [320, 640], pluma: [750, 1500] };
+
+// op: vende · compra · alquila (busca dónde vivir) · arrienda (pone el suyo en alquiler)
+const ops = [['vende', 'Vender'], ['compra', 'Comprar'], ['alquila', 'Alquilar para vivir'], ['arrienda', 'Poner en alquiler']];
+
+const momentos = [
+  { c: 'Hoy', t: 'Escribes la carta', d: 'Con tus datos y los de {n}. Comprobamos que no esté ya en nuestra base de datos.' },
+  { c: 'Antes de 2 horas', t: 'Le escribimos', d: 'Un asesor se presenta de tu parte. No tienes que vender nada ni hacer seguimiento.' },
+  { c: 'La firma', t: '{n} {v}', d: 'Un mismo asesor lleva el caso hasta el cierre. Ese día se fija tu comisión.', largo: true },
+  { c: '30 días hábiles', t: 'Cobras', d: 'Es el plazo máximo para pagarte después del cierre.' },
+];
+
+// Términos del plan, con un resumen en claro delante.
+const reglas = [
+  ['Cualquier persona puede participar', 'El Plan de Referidos está abierto a cualquier persona natural que desee participar y refiera a potenciales clientes a Grupo Glam Inmobiliaria.'],
+  ['Necesitamos sus datos de contacto', 'Para que una referencia sea válida, el participante debe proporcionar los datos de contacto completos del cliente referido a través del formulario de registro en nuestra página web.'],
+  ['Vale si todavía no es cliente nuestro', 'La referencia será válida únicamente si el cliente referido no está previamente registrado en nuestra base de datos.'],
+  ['Se cobra cuando la operación se cierra', 'Para que el participante obtenga la comisión, el cliente referido debe completar exitosamente la compra, venta o alquiler de una propiedad con Grupo Glam Inmobiliaria.'],
+  ['Hasta el 20 % de nuestra comisión', 'La comisión es variable, en función del valor comercial del inmueble y de los acuerdos que se alcancen en el proceso de negociación. Puede ser de hasta un 20 % y se calcula sobre el monto total de la comisión generada por la transacción realizada. El pago se realizará en un plazo de 30 días hábiles después de completarse el trato.'],
+  ['Los datos son confidenciales', 'Toda la información proporcionada por los participantes y clientes referidos será tratada de manera confidencial y de acuerdo con nuestra política de privacidad.'],
+  ['El plan puede cambiar', 'Grupo Glam Inmobiliaria se reserva el derecho de modificar o cancelar el Plan de Referidos en cualquier momento sin previo aviso.'],
+];
+const datos = JSON.stringify({ WA, COM }).replace(/</g, '\\u003c');
+// Fondos del CSS como variables en el HTML: el CSS externo no pasa por scripts/rewrite-base.mjs.
+const dos = (n: string) => `image-set(url(${img}${n}.avif) type("image/avif"), url(${img}${n}.webp) type("image/webp"))`;
+const fondos = `:root{--i-trazo:url(${img}trazo.png);--i-trazo-claro:url(${img}trazo-claro.png);--i-crema:url(${img}crema.png);--i-palma:url(${img}palma-800.webp);${['mesa-1920', 'mesa-2560', 'fachada-luz-1020', 'fachada-luz-2040', 'fachada-oro-1020', 'fachada-oro-2040'].map((n) => `--i-${n}:${dos(n)}`).join(';')}}`;
+const pct = (n: number) => `${String(Math.round(n * 1000) / 10).replace('.', ',')} %`;
+---
+<Base
+  title="Plan de referidos: gana hasta el 20 % de nuestra comisión | Grupo Glam Inmobiliaria"
+  description="Preséntanos a alguien que quiera comprar, vender o alquilar en Caracas. Si cierra con nosotros, recibes hasta el 20 % de nuestra comisión."
+  showHeader={false}
+  noindex={true}
+>
+  <Fragment slot="head">
+    <script is:inline>document.documentElement.classList.add('js');</script>
+ <style is:inline set:html={fondos}></style>
+    <link rel="preload" as="image" type="image/avif" imagesrcset={set('carta', Pic.carta, 'avif')} imagesizes="(min-width: 1000px) 46vw, 100vw" fetchpriority="high" />
+  </Fragment>
+
+  <HeroNav variant="overlay" />
+
+  <div class="rf is-hero" id="rf">
+    <!-- ───────────── Apertura: la mesa y la carta ───────────── -->
+    <section class="rf-hero rf-mesa" data-navtone="dark" aria-labelledby="rf-h1">
+      <div class="rf-hero-t">
+        <h1 class="rf-h1" id="rf-h1">Gana hasta 20&nbsp;% por cada cliente que refieras.</h1>
+        <p class="rf-lead">El porcentaje se calcula sobre nuestra comisión. Nos presentas a alguien que quiera comprar, vender o alquilar, y cobras cuando cierra con nosotros.</p>
+        <div class="rf-hero-a">
+          <a class="rf-btn" href="#carta">Escribir la carta</a>
+          <a class="rf-link" href="#cuanto">Cuánto ganas</a>
+        </div>
+      </div>
+      <div class="rf-sobre" data-hoja="apertura">
+        <div class="rf-hoja">
+          <picture class="rf-papel"><source type="image/avif" srcset={set('carta', Pic.carta, 'avif')} sizes="(min-width: 1000px) 46vw, 100vw" /><img src={`${img}carta-1500.webp`} srcset={set('carta', Pic.carta, 'webp')} sizes="(min-width: 1000px) 46vw, 100vw" width="1500" height="1752" alt="" decoding="async" fetchpriority="high" /></picture>
+          <div class="rf-tinta">
+            <p class="rf-fecha" data-fecha>Caracas</p>
+            <p>Grupo Glam:</p>
+            <div class="rf-a">
+              <label for="rf-quien">Quiero presentarles a</label>
+              <input id="rf-quien" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="escribe su nombre" data-quien />
+            </div>
+            <p class="rf-eco" data-eco aria-live="polite">Escribe aquí su nombre: el resto de la página hablará de esa persona.</p>
+          </div>
+        </div>
+        <picture class="rf-pluma"><source type="image/avif" srcset={set('pluma', Pic.pluma, 'avif')} sizes="420px" /><img src={`${img}pluma-750.webp`} srcset={set('pluma', Pic.pluma, 'webp')} sizes="420px" width="1500" height="440" alt="" decoding="async" /></picture>
+      </div>
+      <div class="rf-palma" aria-hidden="true"></div>
+    </section>
+
+    <div class="rf-sheet" data-navtone="light">
+      <NavFranja />
+
+      <!-- ───────────── Cuánto ganas: la fachada ───────────── -->
+      <section class="rf-sec rf-dark rf-cuanto" id="cuanto" data-navtone="dark" aria-labelledby="rf-cuanto-h">
+        <NavFranja />
+        <div class="rf-cu-t">
+          <h2 class="rf-h2" id="rf-cuanto-h" data-t="Cuánto ganas si {n} {m}">Cuánto ganas si cierra</h2>
+          <div class="rf-seg" role="radiogroup" aria-label="Tipo de operación" data-modo>
+            <button type="button" role="radio" aria-checked="true" tabindex="0" data-v="venta">Compra o venta</button>
+            <button type="button" role="radio" aria-checked="false" tabindex="-1" data-v="alquiler">Alquiler</button>
+          </div>
+          <p class="rf-cifra"><span data-hasta>Hasta</span> <output data-tuyo>$3.000</output></p>
+          <p class="rf-p rf-nota">Es un monto aproximado. Úsalo como referencia y <a target="_blank" rel="noopener" href={`https://wa.me/${WA}?text=${encodeURIComponent('Hola, Grupo Glam. Quiero saber cuánto podría ganar con el plan de referidos.')}`}>habla con un asesor</a> para conocer tu caso.</p>
+
+          <div class="rf-cinta" data-cinta>
+            <p class="rf-cinta-l"><span data-cinta-n>Precio del inmueble</span><output data-precio>$300.000</output></p>
+            <div class="rf-cinta-v"><div class="rf-cinta-t" data-cinta-t aria-hidden="true"></div><i aria-hidden="true"></i>
+              <input type="range" min="0" max="10" step="1" value="5" aria-label="Precio del inmueble" data-rango />
+            </div>
+          </div>
+          <dl class="rf-des">
+            <div><dt data-des-n>Nuestra comisión, {pct(COM.venta)}</dt><dd data-com>$15.000</dd></div>
+            <div><dt>Tu parte, hasta el {pct(COM.parte)}</dt><dd data-tuyo2>$3.000</dd></div>
+          </dl>
+        </div>
+        <div class="rf-fa" data-fachada role="img" aria-label="Fachada de un edificio de noche con cien ventanas: cinco encendidas son la comisión y una dorada es tu parte.">
+          <picture><source type="image/avif" srcset={set('fachada-noche', [1020, 2040], 'avif')} sizes="(min-width: 1000px) 60vw, 100vw" /><img src={`${img}fachada-noche-1020.webp`} srcset={set('fachada-noche', [1020, 2040], 'webp')} sizes="(min-width: 1000px) 60vw, 100vw" width="2040" height="1740" alt="" loading="lazy" decoding="async" draggable="false" /></picture>
+          {Array.from({ length: 100 }, (_, i) => <i style={`--x:${i % 10};--y:${Math.floor(i / 10)}`}><b></b></i>)}
+        </div>
+      </section>
+
+      <!-- ───────────── Qué pasa después ───────────── -->
+      <section class="rf-sec rf-des-s" id="despues" aria-labelledby="rf-despues-h">
+        <h2 class="rf-h2" id="rf-despues-h" data-t="Tú presentas a {n}. Del resto nos ocupamos nosotros.">Tú haces la presentación. Del resto nos ocupamos nosotros.</h2>
+        <ol class="rf-linea" data-linea>
+          {momentos.map((m) => (
+            <li class:list={[m.largo && 'is-largo']}>
+              <span class="rf-cuando">{m.c}</span>
+              <h3 data-t={m.t.includes('{') ? m.t : undefined}>{m.t.includes('{') ? 'Se cierra la operación' : m.t}</h3>
+              <p data-t={m.d.includes('{') ? m.d : undefined}>{m.d.replace('{n}', 'esa persona')}</p>
+            </li>
+          ))}
+        </ol>
+
+        <div class="rf-cal" data-cal>
+          <div class="rf-cal-t">
+            <h3 class="rf-h3">¿Cuándo cobras?</h3>
+            <p class="rf-p" data-t="Marca en el calendario el día en que firmaría {n}.">Marca en el calendario el día de la firma.</p>
+            <p class="rf-cobro" data-cobro aria-live="polite"></p>
+            <p class="rf-fine">Contamos 30 días hábiles: sin fines de semana ni feriados nacionales.</p>
+          </div>
+          <div class="rf-cal-m">
+            <div class="rf-cal-n"><button type="button" data-mes="-1" aria-label="Mes anterior"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14.5 6-6 6 6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" data-mes="1" aria-label="Mes siguiente"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9.5 6 6 6-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+            <div class="rf-meses" data-meses></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────── Las reglas ───────────── -->
+      <section class="rf-sec rf-reglas" id="reglas" aria-labelledby="rf-reglas-h">
+        <div class="rf-reglas-t">
+          <h2 class="rf-h2" id="rf-reglas-h">Las siete reglas del plan</h2>
+          <p class="rf-p">Están todas. Abre cualquiera para leer el término completo.</p>
+        </div>
+        <div class="rf-lista">
+          {reglas.map(([h, d]) => (
+            <details name="rf-regla">
+              <summary><span>{h}</span><i aria-hidden="true"></i></summary>
+              <div><p>{d}</p></div>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <!-- ───────────── La carta ───────────── -->
+      <section class="rf-sec rf-dark rf-fin rf-mesa" id="carta" data-navtone="dark" aria-labelledby="rf-fin-h">
+        <NavFranja />
+        <div class="rf-fin-t">
+          <div class="rf-paso" data-paso="escribir">
+            <h2 class="rf-h2" id="rf-fin-h" data-t="Presenta a {n}">Tu carta de presentación</h2>
+            <form class="rf-form" data-form novalidate>
+              <fieldset>
+                <legend>A quién presentas</legend>
+                <div class="rf-f rf-f--2"><label for="f-n">Nombre</label><input id="f-n" name="referido_nombre" type="text" maxlength="60" autocomplete="off" autocapitalize="words" aria-describedby="e-n" /><p class="rf-err" id="e-n"></p></div>
+                <div class="rf-f"><label for="f-w">WhatsApp</label><input id="f-w" name="referido_whatsapp" type="tel" inputmode="tel" autocomplete="off" placeholder="+58 412 000 0000" aria-describedby="e-w" /><p class="rf-err" id="e-w"></p></div>
+                <div class="rf-f"><label for="f-c">Correo <span>(opcional)</span></label><input id="f-c" name="referido_email" type="email" inputmode="email" autocomplete="off" aria-describedby="e-c" /><p class="rf-err" id="e-c"></p></div>
+                <div class="rf-f rf-f--2"><p class="rf-lab" id="rf-op-l">Qué quiere hacer</p>
+                  <div class="rf-ops" role="radiogroup" aria-labelledby="rf-op-l" data-ops>{ops.map(([k, t], i) => <button type="button" role="radio" aria-checked="false" tabindex={i === 0 ? 0 : -1} data-op={k}>{t}</button>)}</div></div>
+              </fieldset>
+              <fieldset>
+                <legend>Quién firma</legend>
+                <div class="rf-f rf-f--2"><label for="f-rn">Tu nombre</label><input id="f-rn" name="ref_nombre" type="text" maxlength="60" autocomplete="name" aria-describedby="e-rn" /><p class="rf-err" id="e-rn"></p></div>
+                <div class="rf-f"><label for="f-rw">Tu WhatsApp</label><input id="f-rw" name="ref_whatsapp" type="tel" inputmode="tel" autocomplete="tel" placeholder="+58 412 000 0000" aria-describedby="e-rw" /><p class="rf-err" id="e-rw"></p></div>
+                <div class="rf-f"><label for="f-rc">Tu correo <span>(opcional)</span></label><input id="f-rc" name="ref_email" type="email" inputmode="email" autocomplete="email" aria-describedby="e-rc" /><p class="rf-err" id="e-rc"></p></div>
+              </fieldset>
+              <label class="rf-chk"><input type="checkbox" name="sabe" aria-describedby="e-s" /><span aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path pathLength="1" d="m3 8.5 3.2 3.2L13 4.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><em data-t="{n} sabe que comparto sus datos.">Esta persona sabe que comparto sus datos.</em></label>
+              <p class="rf-err" id="e-s"></p>
+              <a class="rf-link" target="_blank" rel="noopener" href="https://wa.me/" data-avisar data-t="Avisarle a {n} por WhatsApp">Avisarle por WhatsApp</a>
+              <button class="rf-btn rf-btn--full" type="submit">Doblar la carta</button>
+            </form>
+          </div>
+          <div class="rf-paso" data-paso="sellar" hidden>
+            <h2 class="rf-h2" tabindex="-1" data-foco>Falta tu sello</h2>
+            <p class="rf-p">Mantén pulsado el círculo sobre la carta hasta que el lacre lo cubra.</p>
+            <div class="rf-hero-a"><button type="button" class="rf-link" data-sin>Enviar sin sellar</button><button type="button" class="rf-link" data-abrir>Corregir la carta</button></div>
+          </div>
+          <div class="rf-paso" data-paso="enviar" hidden>
+            <h2 class="rf-h2" tabindex="-1" data-foco data-t="Lista para presentar a {n}">Lista para enviar</h2>
+            <p class="rf-p" data-t="Se abre WhatsApp con la carta escrita: solo tienes que darle a enviar. Un asesor le escribe a {n} en menos de 2 horas.">Se abre WhatsApp con la carta escrita: solo tienes que darle a enviar.</p>
+            <a class="rf-btn" target="_blank" rel="noopener" href={`https://wa.me/${WA}`} data-enviar>Enviar por WhatsApp</a>
+            <div class="rf-hero-a"><button type="button" class="rf-link" data-abrir>Corregir la carta</button></div>
+          </div>
+        </div>
+
+        <div class="rf-sobre" data-hoja="final">
+          <div class="rf-hoja">
+            <picture class="rf-papel"><source type="image/avif" srcset={set('carta', Pic.carta, 'avif')} sizes="(min-width: 1000px) 46vw, 100vw" /><img src={`${img}carta-1500.webp`} srcset={set('carta', Pic.carta, 'webp')} sizes="(min-width: 1000px) 46vw, 100vw" width="1500" height="1752" alt="" loading="lazy" decoding="async" /></picture>
+            <div class="rf-tinta rf-tinta--fin">
+              <p class="rf-fecha" data-fecha>Caracas</p>
+              <p>Grupo Glam:</p>
+              <p data-carta aria-live="off"></p>
+              <p class="rf-firma"><span data-firma></span><small data-firma-d></small></p>
+            </div>
+          </div>
+          <div class="rf-cerrada" data-cerrada hidden>
+            <picture><source type="image/avif" srcset={set('doblada', Pic.doblada, 'avif')} sizes="(min-width: 1000px) 46vw, 100vw" /><img src={`${img}doblada-1500.webp`} srcset={set('doblada', Pic.doblada, 'webp')} sizes="(min-width: 1000px) 46vw, 100vw" width="1500" height="744" alt="" decoding="async" /></picture>
+            <button type="button" class="rf-sello" data-sello aria-label="Sellar la carta. Mantén pulsado, o pulsa Intro.">
+              <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="38"/></svg>
+              <picture class="rf-lacre"><source type="image/avif" srcset={set('lacre', Pic.lacre, 'avif')} sizes="200px" /><img src={`${img}lacre-320.webp`} width="640" height="640" alt="" decoding="async" draggable="false" /></picture>
+              <picture class="rf-marca"><source type="image/avif" srcset={set('sello', Pic.sello, 'avif')} sizes="200px" /><img src={`${img}sello-320.webp`} width="640" height="640" alt="" decoding="async" draggable="false" /></picture>
+            </button>
+          </div>
+        </div>
+        <div class="rf-palma" aria-hidden="true"></div>
+      </section>
+    </div>
+  </div>
+
+  <script is:inline type="application/json" id="rf-data" set:html={datos}></script>
+  <script>import '../scripts/referidos.js';</script>
+</Base>

@@ -1,0 +1,334 @@
+/* PLAN DE REFERIDOS · estilos (import en referidos.astro). Tokens y márgenes = los de Invertir y
+   Contáctanos. La carta es una imagen con su sombra: 1500×1752, papel en 8 % / 6,849 % (84 % × 86,30 %).
+   Todo lo que va escrito en ella mide en cqw, así crece con el papel. */
+.rf {
+  --ink: #14101C; --ink-2: #3A3540; --humo: #625F66; --line: rgba(20, 16, 28, .14);
+  --gold: #C9A46A; --gold-hi: #DDB56C; --gold-ink: #634A1C; --tinta: #26234D;
+  --noche: #100E17; --cream: #F6F3EC; --mist: #CFCAD3; --mal: #F2A897;
+  --ease-out: cubic-bezier(.23, 1, .32, 1); --ease-in-out: cubic-bezier(.77, 0, .175, 1); --ease-fill: cubic-bezier(.25, .46, .45, .94);
+  --serif: 'Playfair Display Variable', 'Playfair Display', Georgia, serif;
+  --italic: 'Fraunces Variable', 'Fraunces', Georgia, serif;
+  --sans: 'Montserrat Variable', 'Montserrat', system-ui, sans-serif;
+  --gut-l: clamp(16px, 3vw, 32px); --gut-r: clamp(20px, 5vw, 54px);
+  --fg: var(--ink); --fg-2: var(--ink-2); --fg-3: var(--humo); --rule: var(--line);
+  font-family: var(--sans); line-height: 1.6; color: var(--ink); font-variant-numeric: lining-nums;
+}
+.rf :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.rf a, .rf button, .rf [role="radio"] { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.rf button { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.rf [hidden] { display: none !important; }
+body:has(.rf.is-hero) .gg-fab, body:has(.rf.is-fin) .gg-fab { opacity: 0; visibility: hidden; pointer-events: none; }
+
+/* ---- Base ---- */
+.rf-h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(2.3rem, 1.3rem + 3.4vw, 4.5rem); line-height: 1.03; letter-spacing: -.018em; color: var(--fg); text-wrap: balance; overflow-wrap: anywhere; }
+.rf-h2:focus { outline: none; }
+.rf-h3 { font-family: var(--serif); font-weight: 400; font-size: clamp(1.75rem, 1.25rem + 1.7vw, 2.75rem); line-height: 1.1; letter-spacing: -.012em; text-wrap: balance; overflow-wrap: anywhere; }
+.rf-p { max-width: 56ch; font-size: clamp(1.0625rem, 1rem + .25vw, 1.1875rem); line-height: 1.65; color: var(--fg-2); text-wrap: pretty; }
+.rf-fine { font-size: .875rem; line-height: 1.55; color: var(--fg-3); text-wrap: pretty; }
+.rf-lab { font-size: .9375rem; font-weight: 600; color: var(--fg); }
+.rf-sec { padding: clamp(80px, 10vw, 160px) var(--gut-r) clamp(80px, 10vw, 160px) var(--gut-l); }
+.rf-sheet { position: relative; background: #FFF; }
+.rf-dark { position: relative; z-index: 41; background-color: var(--noche); color: var(--cream); --fg: var(--cream); --fg-2: var(--mist); --fg-3: #B4AEBA; --rule: rgba(246, 243, 236, .18); }
+.rf .rf-dark > .gg-navfranja > i { background: var(--noche); border-bottom: 0; box-shadow: none; }
+
+.rf-btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 0 30px; border: 0; cursor: pointer; text-decoration: none;
+  font-family: var(--sans); font-size: .75rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--noche);
+  background: var(--i-crema) no-repeat 100% 0 / 0% 100% var(--gold-hi);   /* PNG de 2 px, no degradado (regla 14: ~170 ms al primer uso) */
+  transition: background-size .5s var(--ease-fill), transform .16s var(--ease-out);
+}
+.rf-btn:active { transform: scale(.975); }
+@media (hover: hover) and (pointer: fine) { .rf-btn:hover { background-position: 0 0; background-size: 100% 100%; transition-duration: .72s, .16s; } }
+.rf-btn--full { width: 100%; }
+.rf-link {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; cursor: pointer; text-decoration: none;
+  font-family: var(--sans); font-size: 1rem; font-weight: 600; color: var(--cream);
+  background: var(--i-trazo-claro) no-repeat 0 calc(50% + .78em) / 100% 1px; transition: background-size .45s var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) { .rf-link:hover { background-size: 0% 1px; background-position: 100% calc(50% + .78em); } }
+
+/* ---- La mesa: madera en franjas horizontales, la costura al repetir no se ve ---- */
+.rf-mesa {
+  background: #1B1412 var(--i-mesa-1920) repeat-y 50% 0 / max(100%, 1280px) auto;
+}
+@media (min-width: 1921px), (min-resolution: 1.5dppx) and (min-width: 1000px) { .rf-mesa { background-image: var(--i-mesa-2560); } }
+/* Sombra de palma: una sola capa que se mece despacio (solo transform). Se para fuera de pantalla. */
+.rf-palma {
+  position: absolute; inset: -6% -5% auto auto; width: max(62vw, 760px); aspect-ratio: 1600 / 1100; pointer-events: none;
+  background: var(--i-palma) no-repeat 100% 0 / 100% 100%; transform-origin: 96% 0;
+}
+.js .rf-palma { animation: rf-brisa 9s cubic-bezier(.45, .05, .55, .95) infinite alternate paused; will-change: transform; }
+.js .is-viva > .rf-palma { animation-play-state: running; }
+@keyframes rf-brisa { from { transform: rotate(-1.5deg) skewX(-.6deg); } 46% { transform: rotate(.5deg) skewX(.5deg); } to { transform: rotate(1.7deg) skewX(-.3deg); } }
+
+/* ---- La carta ---- */
+.rf-sobre { position: relative; container-type: inline-size; aspect-ratio: 1500 / 1752; }
+.rf-hoja, .rf-papel { position: absolute; inset: 0; }
+.rf-papel img, .rf-cerrada > picture img { display: block; width: 100%; height: 100%; }
+.rf-tinta {
+  position: absolute; left: 8%; top: 6.849%; width: 84%; height: 86.3%; padding: 7.4cqw 8cqw 5cqw; display: flex; flex-direction: column; gap: 3.1cqw;
+  font-family: var(--italic); font-style: italic; font-size: 3.15cqw; line-height: 1.5; color: var(--tinta); overflow: hidden;
+}
+.rf-fecha { align-self: flex-end; }
+.rf-a label { display: block; }
+.rf-a input {
+  display: block; width: 100%; margin-top: .06em; padding: 0 0 .04em; border: 0; border-radius: 0; background: none; outline: none;
+  font: inherit; font-size: calc(8.4cqw * var(--z, 1)); line-height: 1.24; letter-spacing: -.015em; color: var(--tinta); caret-color: var(--gold);
+  border-bottom: 1px solid rgba(38, 35, 77, .45); transition: border-color .2s ease;
+}
+.rf .rf-a input:focus-visible { outline: none; border-color: var(--tinta); box-shadow: 0 1px 0 var(--tinta); }
+.rf-a input::placeholder { color: rgba(38, 35, 77, .62); opacity: 1; }
+@media (hover: hover) and (pointer: fine) { .rf-a input:hover { border-color: var(--tinta); } }
+.rf-eco { margin-top: auto; max-width: 34ch; font-family: var(--sans); font-style: normal; font-size: max(13px, 2.15cqw); line-height: 1.5; color: #3F3A46; }
+.rf-pluma { position: absolute; width: 60%; right: -13%; bottom: 8%; transform: rotate(-58deg); transform-origin: 50% 50%; pointer-events: none; }
+.rf-pluma img { display: block; width: 100%; height: auto; }
+
+/* La carta de la apertura llega doblada: no se ve hasta que el script la abre (y si falla, a los 3 s). */
+.js [data-hoja="apertura"]:not(.is-lista) .rf-hoja { opacity: 0; animation: rf-ver .01s 3s forwards; }
+.js [data-hoja="apertura"] .rf-pluma { opacity: 0; transition: opacity .7s ease; animation: rf-ver .01s 4s forwards; }
+.js [data-hoja="apertura"].is-abierta .rf-pluma { opacity: 1; }
+@keyframes rf-ver { to { opacity: 1; } }
+
+/* Pliegues: tres tercios con su dorso. Solo existen mientras la carta se abre o se dobla. */
+.rf-pliegues { position: absolute; left: 8%; top: 6.849%; width: 84%; height: 86.3%; perspective: 240cqw; perspective-origin: 50% 40%; }
+.rf-tercio { position: absolute; left: 0; width: 100%; height: 33.3334%; transform-style: preserve-3d; }
+.rf-tercio > div { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: #EEE7DA var(--papel) no-repeat; background-size: 119.05% 347.6%; }
+.rf-tercio > .is-dorso { transform: rotateX(180deg); background-position: 50% 50%; }
+.rf-tercio .rf-tinta { left: 0; top: auto; width: 100%; height: 300%; }
+.rf-caida { position: absolute; left: 9.6%; top: 8.6%; width: 84%; height: 86.3%; background: rgba(6, 4, 8, .7); }   /* sin difuminar: un box-shadow aquí se repinta al acabar el doblez (~55 ms) */
+
+/* ================================ APERTURA ================================ */
+.rf-hero { position: relative; overflow: hidden; grid-template-columns: minmax(0, 1fr); color: var(--cream); min-height: 100vh; min-height: 100svh; display: grid; align-items: center; gap: 12px clamp(24px, 4vw, 80px); padding: calc(var(--gg-nav-h, 66px) + 20px) var(--gut-r) 28px var(--gut-l); }
+.rf-hero-t { position: relative; z-index: 2; }
+.rf-h1 { font-family: var(--serif); font-weight: 700; font-size: clamp(2.5rem, 1.1rem + 3.9vw, 5.4rem); line-height: 1.03; letter-spacing: -.02em; text-wrap: balance; font-variant-numeric: lining-nums; }
+.rf-lead { margin-top: clamp(18px, 2.4vw, 32px); max-width: 44ch; font-size: clamp(1.0625rem, .98rem + .35vw, 1.25rem); line-height: 1.6; text-wrap: pretty; }
+.rf-hero-a { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; margin-top: clamp(22px, 2.6vw, 36px); }
+@media (min-width: 1000px) {
+  .rf-hero { grid-template-columns: minmax(0, 1fr) auto; }
+  .rf-hero .rf-sobre { width: min(47vw, calc((100svh - var(--gg-nav-h, 66px) - 12px) * .9)); min-width: 440px; margin-right: clamp(0px, 3vw, 60px); }
+}
+@media (max-width: 999px) {
+  .rf-hero { align-content: start; padding-bottom: 20px; }
+  .rf-hero-t { padding-top: clamp(16px, 4vh, 48px); }
+  .rf-sobre { width: min(680px, calc(100% + 24px)); margin-inline: auto; }
+  .rf-hero .rf-sobre { left: 50%; translate: -50% 0; margin-inline: 0; }
+}
+@media (max-width: 620px) {
+  .rf-tinta { font-size: 4.15cqw; padding: 6.5cqw 6.6cqw 5cqw; gap: 2.9cqw; line-height: 1.42; }
+  .rf-a input { font-size: calc(9.4cqw * var(--z, 1)); }
+  .rf-eco { max-width: 25ch; font-size: max(13px, 3.3cqw); }
+  .rf-pluma { width: 52%; right: -15%; bottom: 5%; }
+}
+
+/* ================================ LA FACHADA ================================ */
+.rf-cuanto { display: grid; grid-template-columns: minmax(0, 1fr); gap: 44px clamp(32px, 4vw, 72px); overflow: clip; }
+.rf-cu-t { min-width: 0; }
+.rf-cu-t .rf-h2 { font-size: clamp(2.1rem, 1.2rem + 2.5vw, 3.6rem); min-height: 2.06em; }
+.rf-seg { display: flex; flex-wrap: wrap; gap: 0 clamp(22px, 2.4vw, 36px); margin-top: 20px; border-bottom: 1px solid var(--rule); }
+.rf-seg button, .rf-ops button {
+  position: relative; min-height: 48px; padding: 0; background: none; border: 0; cursor: pointer; font-family: var(--serif); font-size: clamp(1.1875rem, 1.05rem + .5vw, 1.375rem); line-height: 1.2; text-align: left; color: var(--fg-3); transition: color .25s ease;
+}
+.rf-seg button::after, .rf-ops button::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--gold-hi); transform: scaleX(0); transform-origin: right; transition: transform .42s var(--ease-out); }
+.rf-seg button[aria-checked="true"], .rf-ops button[aria-checked="true"] { color: var(--fg); }
+.rf-seg button[aria-checked="true"]::after, .rf-ops button[aria-checked="true"]::after { transform: scaleX(1); transform-origin: left; }
+@media (hover: hover) and (pointer: fine) { .rf-seg button:hover, .rf-ops button:hover { color: var(--fg); } }
+.rf-cifra { margin: clamp(22px, 2.6vw, 36px) 0 14px; font-family: var(--serif); font-size: clamp(3.6rem, 2rem + 5.2vw, 6.6rem); line-height: .95; letter-spacing: -.03em; color: var(--gold-hi); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+.rf-cifra span { font-size: max(1.125rem, .28em); letter-spacing: 0; color: var(--cream); margin-right: .2em; }
+.rf-nota { font-size: 1.0625rem; max-width: 44ch; }
+.rf-nota a { color: var(--gold-hi); font-weight: 600; text-decoration: none; transition: color .2s ease; }   /* sin subrayado: pedido del usuario */
+@media (hover: hover) and (pointer: fine) { .rf-nota a:hover { color: var(--cream); } }
+
+.rf-cinta { margin-top: clamp(22px, 2.4vw, 34px); }
+.rf-cinta-l { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-size: .9375rem; font-weight: 600; }
+.rf-cinta-l output { font-family: var(--serif); font-weight: 400; font-size: 1.5rem; font-variant-numeric: lining-nums tabular-nums; }
+.rf-cinta-v { position: relative; height: 72px; margin-top: 8px; overflow: hidden; cursor: grab; touch-action: pan-y; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); user-select: none; -webkit-user-select: none; }
+.rf-cinta-v.is-drag { cursor: grabbing; }
+.rf-cinta-v::before, .rf-cinta-v::after { content: ""; position: absolute; z-index: 1; top: 0; bottom: 0; width: 22%; pointer-events: none; }
+.rf-cinta-v::before { left: 0; background: linear-gradient(to right, var(--noche), rgba(16, 14, 23, 0)); }
+.rf-cinta-v::after { right: 0; background: linear-gradient(to left, var(--noche), rgba(16, 14, 23, 0)); }
+.rf-cinta-t { position: absolute; left: 50%; top: 0; height: 100%; will-change: transform; }
+.rf-cinta-t span { position: absolute; bottom: 0; width: 1px; height: 14px; background: rgba(246, 243, 236, .42); }
+.rf-cinta-t span.is-m { height: 24px; background: rgba(246, 243, 236, .8); }
+.rf-cinta-t em { position: absolute; left: 0; bottom: 30px; transform: translateX(-50%); font-style: normal; font-size: .8125rem; line-height: 1; color: var(--mist); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rf-cinta-v > i { position: absolute; z-index: 2; left: 50%; height: 28px; bottom: 0; width: 2px; margin-left: -1px; background: var(--gold-hi); pointer-events: none; }
+.rf-cinta-v input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.rf-cinta-v:has(input:focus-visible) { outline: 2px solid var(--gold-hi); outline-offset: 3px; }
+.rf-des { margin: 18px 0 12px; }
+.rf-des > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; font-size: 1rem; }
+.rf-des > div + div { border-top: 1px solid var(--rule); }
+.rf-des dt { color: var(--fg-2); }
+.rf-des dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rf-des > div:last-child dd { color: var(--gold-hi); }
+
+/* Tres renders de la misma fachada: apagada (imagen), encendida y dorada (fondo de cada celda). */
+.rf-fa { position: relative; align-self: center; aspect-ratio: 2040 / 1740; margin-right: calc(-1 * var(--gut-r)); cursor: pointer; user-select: none; -webkit-user-select: none; }
+.rf-fa img { display: block; width: 100%; height: 100%; pointer-events: none; }
+.rf-fa > i { position: absolute; left: calc(var(--x) * 10%); top: calc(var(--y) * 10%); width: 10%; height: 10%; pointer-events: none; opacity: 0; transition: opacity .5s ease; transition-delay: calc(var(--d, 0) * 1ms); }
+.rf-fa > i, .rf-fa > i > b { background-size: 1000% 1000%; background-position: calc(var(--x) / 9 * 100%) calc(var(--y) / 9 * 100%); background-repeat: no-repeat; }
+.rf-fa > i > b { position: absolute; inset: 0; opacity: 0; transition: opacity .7s ease; transition-delay: calc(var(--d, 0) * 1ms); }
+.rf-fa > i > b::after { content: ""; position: absolute; inset: 9.5% 6.5% 11%; border: 2px solid var(--gold-hi); }
+.rf-fa > i.is-vista { background-image: var(--i-fachada-luz-1020); }
+.rf-fa > i.is-vista > b { background-image: var(--i-fachada-oro-1020); }
+@media (min-width: 1600px), (min-resolution: 1.5dppx) {
+  .rf-fa > i.is-vista { background-image: var(--i-fachada-luz-2040); }
+  .rf-fa > i.is-vista > b { background-image: var(--i-fachada-oro-2040); }
+}
+.rf-fa > i.is-luz, .rf-fa > i.is-oro, .rf-fa > i.is-oro > b { opacity: 1; }
+@media (min-width: 1000px) { .rf-cuanto { grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); padding-block: clamp(84px, 6.5vw, 120px); align-items: center; } }
+@media (max-width: 999px) {
+  .rf-fa { margin-left: calc(-1 * var(--gut-l)); order: -1; margin-top: calc(-1 * clamp(80px, 10vw, 160px) + var(--gg-nav-h, 66px)); }
+  .rf-cu-t .rf-h2 { min-height: 0; }
+  .rf-fa > i > b::after { border-width: 1.5px; }
+}
+
+/* ================================ QUÉ PASA DESPUÉS ================================ */
+.rf-des-s > .rf-h2 { max-width: 17em; }
+.rf-linea { position: relative; list-style: none; margin: clamp(40px, 5vw, 84px) 0 0; padding: 0; display: grid; }
+.rf-linea::before { content: ""; position: absolute; background: var(--ink); }
+.js .rf-linea::before { transition: transform 1.5s var(--ease-in-out); }
+.rf-linea li { position: relative; }
+.rf-linea li::before { content: ""; position: absolute; background: var(--ink); }
+.rf-linea li:last-child::before { background: var(--gold); }
+.rf-cuando { display: block; font-family: var(--serif); font-size: clamp(1.75rem, 1.1rem + 1.6vw, 2.6rem); line-height: 1.08; letter-spacing: -.015em; font-variant-numeric: lining-nums; }
+.rf-linea h3 { margin-top: 14px; font-size: 1.0625rem; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.rf-linea p { margin-top: 4px; max-width: 34ch; font-size: 1rem; line-height: 1.6; color: var(--ink-2); text-wrap: pretty; overflow-wrap: anywhere; }
+@media (min-width: 900px) {
+  .rf-linea { grid-template-columns: 1fr 1.25fr 1.75fr 1.2fr; grid-template-rows: auto auto 1fr; column-gap: clamp(20px, 2.4vw, 40px); }
+  .rf-linea::before { left: 0; right: 0; top: 10px; height: 1px; transform-origin: 0 50%; }
+  .js .rf-linea:not(.is-in)::before { transform: scaleX(0); }
+  .rf-linea li { padding-top: 38px; display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; }
+  .rf-linea li::before { left: 0; top: 0; width: 2px; height: 21px; }
+}
+@media (max-width: 899px) {
+  .rf-linea::before { left: 0; top: 8px; bottom: 0; width: 1px; transform-origin: 50% 0; }
+  .js .rf-linea:not(.is-in)::before { transform: scaleY(0); }
+  .rf-linea li { padding: 0 0 36px 26px; }
+  .rf-linea li.is-largo { padding-top: 34px; }
+  .rf-linea li::before { left: -5px; top: 14px; width: 11px; height: 2px; }
+  .rf-linea li.is-largo::before { top: 48px; }
+}
+.rf-cal { margin-top: clamp(64px, 8vw, 128px); display: grid; gap: 32px clamp(32px, 5vw, 96px); }
+.rf-cal-t .rf-p { margin-top: 12px; }
+.rf-cobro { margin: 26px 0 14px; font-family: var(--serif); font-size: clamp(1.5rem, 1.15rem + 1.1vw, 2.1rem); line-height: 1.28; letter-spacing: -.008em; max-width: 19em; min-height: 3.84em; text-wrap: pretty; font-variant-numeric: lining-nums; }
+.rf-cobro b { font-weight: 400; background: var(--i-trazo) no-repeat 0 96% / 100% 2px; }
+.rf-cal-m { position: relative; min-width: 0; }
+.rf-cal-n { position: absolute; right: 0; top: -8px; display: flex; gap: 4px; }
+.rf-cal-n button { width: 44px; height: 44px; display: grid; place-items: center; background: none; border: 0; cursor: pointer; color: var(--ink); transition: opacity .2s ease; }
+.rf-cal-n button:disabled { opacity: .3; cursor: default; }
+.rf-cal-n svg { width: 24px; height: 24px; }
+.rf-meses { display: grid; gap: 32px clamp(20px, 2.2vw, 36px); }
+.rf-mes-t { height: 28px; font-family: var(--serif); font-size: 1.25rem; line-height: 28px; }
+.rf-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 12px; }
+.rf-dias span { text-align: center; font-size: .75rem; line-height: 28px; color: var(--humo); }
+.rf-dias button {
+  position: relative; aspect-ratio: 1; min-height: 34px; padding: 0; border: 0; background: none; cursor: pointer; font-family: var(--sans); font-size: .9375rem; font-variant-numeric: tabular-nums; color: var(--ink); isolation: isolate; transition: color .2s ease;
+}
+.rf-dias button::before { content: ""; position: absolute; z-index: -1; inset: 1px 0; background: #F1E6D0; opacity: 0; transition: opacity .22s ease; transition-delay: calc(var(--k, 0) * 11ms); }
+.rf-dias button.is-h::before { opacity: 1; }
+.rf-dias button.is-f { color: #77737D; }
+.rf-dias button:disabled { color: #B9B5BD; cursor: default; }
+.rf-dias button.is-ini { color: var(--cream); }
+.rf-dias button.is-ini::before { opacity: 1; background: var(--ink); }
+.rf-dias button.is-fin { font-weight: 700; }
+.rf-dias button.is-fin::before { opacity: 1; background: var(--gold-hi); }
+.rf-dias button svg { position: absolute; inset: -22%; width: 144%; height: 144%; overflow: visible; pointer-events: none; }
+.rf-dias button path { fill: none; stroke: var(--tinta); stroke-width: 1.8; stroke-linecap: round; stroke-dasharray: 1; animation: rf-aro .7s var(--ease-in-out) .36s backwards; }
+@keyframes rf-aro { from { stroke-dashoffset: 1; } }
+@media (hover: hover) and (pointer: fine) { .rf-dias button:not(:disabled):not(.is-ini):not(.is-f):hover::before { opacity: 1; background: #E7D3A9; transition-delay: 0s; } }
+@media (min-width: 700px) { .rf-meses { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .rf-cal { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); } }
+@media (max-width: 699px) { .rf-dias button { aspect-ratio: auto; height: 44px; } }
+@media (max-width: 619px) { .rf-cobro { min-height: 5.12em; } }
+
+/* ================================ LAS REGLAS ================================ */
+.rf-reglas { padding-top: 0; display: grid; gap: 36px clamp(32px, 5vw, 96px); }
+.rf-reglas-t .rf-p { margin-top: 18px; }
+@media (min-width: 1000px) {
+  .rf-reglas { grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); }
+  .rf-reglas-t { position: sticky; top: calc(var(--gg-nav-h, 66px) + 48px); align-self: start; }
+  .rf-reglas-t .rf-h2 { font-size: clamp(2.2rem, 1rem + 2.8vw, 3.75rem); }
+}
+.rf-lista { border-bottom: 1px solid var(--line); interpolate-size: allow-keywords; }
+.rf-lista details { border-top: 1px solid var(--line); }
+.rf-lista summary { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 76px; padding: 14px 4px 14px 0; cursor: pointer; list-style: none; font-family: var(--serif); font-size: clamp(1.3125rem, 1.1rem + .9vw, 1.75rem); line-height: 1.2; }
+.rf-lista summary::-webkit-details-marker { display: none; }
+.rf-lista summary i { position: relative; flex: none; width: 18px; height: 18px; }
+.rf-lista summary i::before, .rf-lista summary i::after { content: ""; position: absolute; left: 0; right: 0; top: 8px; height: 1.5px; background: var(--ink); transition: transform .32s var(--ease-out); }
+.rf-lista summary i::after { transform: rotate(90deg); }
+.rf-lista details[open] summary i::after { transform: none; }
+.rf-lista summary span { transition: transform .3s var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .rf-lista summary:hover span { transform: translateX(8px); } }
+.rf-lista details > div p { max-width: 62ch; padding: 0 48px 28px 0; font-size: 1.0625rem; line-height: 1.65; color: var(--ink-2); text-wrap: pretty; }
+.rf-lista details::details-content { block-size: 0; overflow: clip; transition: block-size .34s var(--ease-out), content-visibility .34s allow-discrete; }
+.rf-lista details[open]::details-content { block-size: auto; }
+
+/* ================================ LA CARTA FINAL ================================ */
+.rf-fin { overflow: clip; display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px clamp(32px, 5vw, 88px); }
+.rf-fin-t { position: relative; z-index: 2; min-width: 0; }
+.rf-fin-t .rf-h2 { font-size: clamp(2.2rem, 1.2rem + 2.8vw, 3.9rem); }
+.rf-fin-t .rf-p { margin: 20px 0 26px; color: var(--cream); }
+.rf-form { margin-top: 30px; }
+.rf-form fieldset { border: 0; margin: 0 0 26px; padding: 0; min-width: 0; display: grid; gap: 16px 18px; }
+.rf-form legend { padding: 0; margin-bottom: 14px; font-family: var(--serif); font-size: 1.375rem; line-height: 1.2; }
+@media (min-width: 560px) { .rf-form fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rf-f--2 { grid-column: 1 / -1; } }
+.rf-f label { display: block; font-size: .9375rem; font-weight: 600; }
+.rf-f label span { font-weight: 400; color: var(--mist); }
+.rf-f input {
+  width: 100%; height: 52px; margin-top: 7px; padding: 0 15px; border: 0; border-radius: 0; outline: none; background: rgba(16, 14, 23, .58); box-shadow: inset 0 0 0 1px rgba(246, 243, 236, .46);
+  font: inherit; font-size: 1.0625rem; color: var(--cream); transition: box-shadow .2s ease;
+}
+.rf-f input::placeholder { color: #ABA5B1; }
+.rf .rf-f input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--gold-hi); }
+.rf-f input[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--mal); }
+.rf-ops { display: flex; flex-wrap: wrap; gap: 0 26px; border-bottom: 1px solid var(--rule); }
+.rf-err { font-size: .875rem; line-height: 1.45; color: var(--mal); }
+.rf-err:not(:empty) { margin-top: 7px; }
+.rf-chk { position: relative; display: flex; align-items: center; gap: 12px; min-height: 48px; font-size: 1rem; cursor: pointer; }
+.rf-chk em { font-style: normal; overflow-wrap: anywhere; min-width: 0; }
+.rf-chk input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.rf-chk > span { flex: none; width: 24px; height: 24px; display: grid; place-items: center; box-shadow: inset 0 0 0 1px rgba(246, 243, 236, .75); color: var(--noche); transition: background-color .2s ease; }
+.rf-chk svg { width: 17px; height: 17px; }
+.rf-chk path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .24s var(--ease-out); }
+.rf-chk input:checked + span { background: var(--gold-hi); box-shadow: none; }
+.rf-chk input:checked + span path { stroke-dashoffset: 0; }
+.rf-chk input:focus-visible + span { outline: 2px solid var(--gold-hi); outline-offset: 3px; }
+.rf-form .rf-link { margin-left: 36px; min-height: 36px; }
+.rf-form .rf-btn { margin-top: 18px; }
+.rf-tinta--fin { gap: calc(2.5cqw * var(--z, 1)); font-size: calc(3.05cqw * var(--z, 1)); }
+.rf-tinta--fin [data-carta] { overflow-wrap: anywhere; text-wrap: pretty; }
+.rf-tinta .is-gap { opacity: .72; border-bottom: 1px dashed currentColor; }
+.rf-firma { margin-top: auto; }
+.rf-firma span { display: block; font-size: calc(6.6cqw * var(--z, 1)); line-height: 1.15; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.rf-firma small { display: block; font-size: 1em; min-height: 1.5em; }
+@media (min-width: 1000px) {
+  .rf-fin { grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); }
+  .rf-fin.is-cerrada .rf-fin-t { align-self: center; }
+  .rf-fin .rf-sobre { position: sticky; top: calc(var(--gg-nav-h, 66px) + 6px); align-self: start; justify-self: end; width: min(100%, calc((100svh - var(--gg-nav-h, 66px) - 12px) * .856)); }
+}
+@media (max-width: 620px) { .rf-tinta--fin { font-size: calc(3.75cqw * var(--z, 1)); gap: 2.2cqw; line-height: 1.38; } .rf-firma span { font-size: calc(7.4cqw * var(--z, 1)); } }
+@media (max-width: 999px) { .rf-fin .rf-sobre { left: 50%; translate: -50% 0; margin-inline: 0; } }
+
+.rf-cerrada { position: absolute; left: 0; top: 28.767%; width: 100%; aspect-ratio: 1500 / 744; }
+.rf-cerrada > picture { display: block; height: 100%; }
+.rf-sello { position: absolute; left: 50%; top: 42%; width: 26%; aspect-ratio: 1; translate: -50% -50%; padding: 0; background: none; border: 0; cursor: pointer; touch-action: none; border-radius: 50%; }
+.rf .rf-sello { touch-action: none; }
+.rf .rf-sello:focus-visible { outline-color: var(--tinta); outline-offset: -8px; }
+.rf-sello picture { position: absolute; inset: 0; }
+.rf-sello img { display: block; width: 100%; height: 100%; pointer-events: none; }
+.rf-sello svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rf-sello circle { fill: rgba(38, 35, 77, .05); stroke: var(--tinta); stroke-width: 1.2; stroke-dasharray: 3 4; transition: opacity .25s ease; }
+.rf-lacre { transform: scale(0); }
+.rf-marca { opacity: 0; }
+.rf-sello.is-hecho { cursor: default; }
+.rf-sello.is-hecho circle { opacity: 0; }
+.rf-sello.is-hecho .rf-marca { opacity: 1; }
+
+/* ---- Movimiento reducido: se queda la luz y el color; se van el vaivén, el doblez y los recorridos ---- */
+@media (prefers-reduced-motion: reduce) {
+  .js .rf-palma { animation: none; will-change: auto; }
+  .js .rf-linea::before, .js .rf-linea:not(.is-in)::before { transition: none; transform: none; }
+  .rf-dias button path { animation: none; }
+  .rf-dias button::before, .rf-fa > i, .rf-fa > i > b { transition-delay: 0s; }
+  .rf-seg button::after, .rf-ops button::after, .rf-link, .rf-btn, .rf-lista summary i::after, .rf-lista details::details-content { transition-duration: .01s; }
+  .rf-lista summary:hover span { transform: none !important; }
+}
