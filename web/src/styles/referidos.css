@@ -242,7 +242,6 @@ body:has(.rf.is-hero) .gg-fab, body:has(.rf.is-fin) .gg-fab { opacity: 0; visibi
 
 /* ================================ LAS REGLAS ================================ */
 .rf-reglas { padding-top: 0; display: grid; gap: 36px clamp(32px, 5vw, 96px); }
-.rf-reglas-t .rf-p { margin-top: 18px; }
 @media (min-width: 1000px) {
   .rf-reglas { grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); }
   .rf-reglas-t { position: sticky; top: calc(var(--gg-nav-h, 66px) + 48px); align-self: start; }

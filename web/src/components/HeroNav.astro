@@ -17,12 +17,17 @@
 //               visible desde el inicio, mismo contraste por secciones.
 //   'solid'   → resto de páginas: sticky con fondo oscuro.
 // `scrollReveal` (con 'solid'): al bajar, el logo se desliza y aparece la hamburguesa (Propiedades).
+// Las fuentes que usa la nav (Montserrat) y el menú lateral (Playfair) se importan aquí: así no
+// dependen de que la página cargue global.css (Nosotros no lo carga). Vite no las duplica.
+import '@fontsource-variable/montserrat';
+import '@fontsource-variable/playfair-display';
 interface Props { variant?: 'hero' | 'solid' | 'overlay'; scrollReveal?: boolean }
 const { variant = 'hero', scrollReveal = false } = Astro.props;
 
 // Enlaces de la nav (dic-2026, textos y orden del usuario). Propiedades → catálogo.
 const links = [
   { label: 'Propiedades', href: '/propiedades' },
+  { label: 'Referidos', href: '/referidos' },
   { label: 'Invierte', href: '/invertir-desde-el-extranjero' },
   { label: 'Nosotros', href: '/nosotros' },
   { label: 'Contáctanos', href: '/contacto' },
@@ -103,6 +108,10 @@ const isActive = (href: string) => path === href || path.startsWith(href + '/');
 </div>
 
 <style>
+  /* Nav y menú lateral autosuficientes: fijan su caja e interlínea en vez de heredarlas de la
+     página, así se ven idénticos también donde no se carga global.css (Nosotros). */
+  .heronav, .heronav *, .gg-drawer, .gg-drawer *, .gg-drawer *::before, .gg-drawer *::after { box-sizing: border-box; }
+  .heronav, .gg-drawer { line-height: 1.65; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
   .heronav {
     position: fixed;
     top: 0; left: 0; right: 0;

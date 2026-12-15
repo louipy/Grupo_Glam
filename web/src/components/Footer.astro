@@ -3,6 +3,7 @@
 // sección "Quiénes somos" del homepage—. Contenido tomado de la última página del brochure:
 // teléfono, sitio web, redes (@grupo_glam) y sede. Tipografía Montserrat + acento dorado
 // #C9A46A (el del botón "Todas las propiedades"), coherente con las secciones oscuras.
+import '@fontsource-variable/montserrat';   // su fuente, sin depender de global.css
 const wa = 'https://wa.me/584122398253';
 const year = new Date().getFullYear();
 
@@ -68,7 +69,13 @@ const nav = [
     background: #100E17;
     color: var(--color-lino);
     font-family: 'Montserrat Variable', 'Montserrat', system-ui, sans-serif;
+    /* Autosuficiente: no hereda la interlínea ni la caja de la página (Nosotros no carga
+       global.css y la fila inferior salía 5 px más baja). */
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
+  .ft, .ft * { box-sizing: border-box; }
   /* Movimiento reducido: sin reveal; el footer fluye normal al final de la página. */
   @media (prefers-reduced-motion: reduce) {
     .ft { position: static; }

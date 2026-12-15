@@ -36,8 +36,8 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
     <div class="hero-foot">
       <div class="hero-foot-row">
         <!-- Sombra proyectada del titular: plano propio entre el vídeo y el texto (profundidad). -->
-        <p class="hero-tag-shadow" aria-hidden="true"><span data-zone-shadow>Tu patrimonio en Caracas,</span> <span>en las manos correctas.</span></p>
-        <p class="hero-tag" data-zone-tag><span data-zone-place>Tu patrimonio en Caracas,</span> <span>en las manos correctas.</span></p>
+        <p class="hero-tag-shadow" aria-hidden="true"><span>Tu <b>patrimonio</b> en <span data-zone-name>Caracas</span>,</span> <span>en las manos correctas.</span></p>
+        <p class="hero-tag" data-zone-tag><span>Tu <b>patrimonio</b> en <span data-zone-name>Caracas</span>,</span> <span>en las manos correctas.</span></p>
         <div class="hero-acts">
           <a class="btn btn--paper" href="https://wa.me/584122398253" data-wa-hero target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.08-.3-.15-1.26-.46-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.21 3.07.15.2 2.1 3.2 5.08 4.49.71.3 1.26.49 1.7.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2-1.41.25-.7.25-1.29.18-1.41-.08-.13-.28-.2-.57-.35m-5.42 7.4h-.01a9.87 9.87 0 0 1-5.03-1.37l-.36-.22-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.89 7c0 5.45-4.44 9.88-9.88 9.88m8.41-18.3A11.82 11.82 0 0 0 12.05 0C5.5 0 .16 5.34.16 11.89c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.88 11.88 0 0 0 5.69 1.45h.01c6.55 0 11.89-5.34 11.89-11.89a11.82 11.82 0 0 0-3.48-8.41Z" /></svg>Hablar con un asesor</a>
         </div>
@@ -143,26 +143,28 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
     padding: 0 clamp(20px, 5vw, 54px) clamp(22px, 3.6vh, 40px) clamp(16px, 3vw, 32px);
   }
   .hero-foot-row {
-    --tag-fs: clamp(2.6rem, 1rem + 4.4vw, 5.6rem);   /* 80 px a 1440, 90 px desde 1680 */
+    --tag-fs: clamp(1.9rem, .7rem + 3vw, 3.9rem);    /* 54 px a 1440, 62 px desde 1700 */
     display: grid; grid-template-columns: 1fr auto; grid-template-areas: "tag tag" ". acts";
     align-items: end; column-gap: 24px; row-gap: clamp(24px, 6vh, 72px);
   }
-  /* Titular: Playfair Display 700, en tipo de oración, crema (la de .svc-h de OtrosServicios).
-     Legibilidad: sombra de fondo estática detrás del bloque, no text-shadow (las palabras se
-     mueven en el revelado y un text-shadow se rasterizaría en cada cuadro). */
+  /* Titular: la tipografía del titular de Nosotros (.gg-hero-title): Montserrat 300 en versal,
+     tracking .01em, interlínea 1.12, y la palabra clave en 600. Crema sobre el vídeo.
+     Legibilidad: velo de fondo estático detrás del bloque + gemelo con sombra (abajo), no
+     text-shadow en el texto (las palabras se mueven en el revelado y se rasterizaría por cuadro). */
   .hero-tag {
     position: relative; isolation: isolate;
-    grid-area: tag; margin: 0; font-family: var(--f-serif); font-weight: 700;
-    font-size: var(--tag-fs); line-height: 1.04; letter-spacing: -.018em;
+    grid-area: tag; margin: 0; font-family: var(--f-sans); font-weight: 300;
+    font-size: var(--tag-fs); line-height: 1.12; letter-spacing: .01em; text-transform: uppercase;
     color: var(--cream);
   }
+  .hero-tag b, .hero-tag :global(.is-em), .hero-tag-shadow b { font-weight: 600; }
   /* Sombra proyectada: gemelo del titular con texto transparente y text-shadow estático (nunca
      filter). Va en su propio plano, algo por debajo del texto y más cerca del vídeo: la distancia
      entre texto y sombra cambia con la cámara y el ojo la lee como altura. Aparece cuando las
      palabras se posan, como si el titular despegara del vídeo. */
   .hero-tag-shadow {
     display: none; grid-area: tag; margin: 0; position: relative; top: .07em;
-    font-family: var(--f-serif); font-weight: 700; font-size: var(--tag-fs); line-height: 1.04; letter-spacing: -.018em;
+    font-family: var(--f-sans); font-weight: 300; font-size: var(--tag-fs); line-height: 1.12; letter-spacing: .01em; text-transform: uppercase;
     color: transparent; text-shadow: 0 .04em .32em rgba(5, 4, 9, .9), 0 .02em .06em rgba(5, 4, 9, .45);
     pointer-events: none; user-select: none;
   }
@@ -181,10 +183,10 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
   .hero-tag :global(.tag-w) { display: inline-block; }
   .hero-acts { grid-area: acts; justify-self: end; display: flex; align-items: center; gap: 28px; }
   /* Escritorio: el botón sube a la fila del titular y apoya su base en la línea base de la
-     última línea (no en la caja: Playfair deja ~.2em de descendentes debajo). */
+     última línea (no en la caja: con interlínea 1.12, Montserrat deja ~.22em debajo; medido). */
   @media (min-width: 1200px) {
     .hero-foot-row { grid-template-areas: "tag acts"; }
-    .hero-acts { margin-bottom: calc(var(--tag-fs) * .17); }
+    .hero-acts { margin-bottom: calc(var(--tag-fs) * .22); }
   }
 
   .btn {
@@ -222,7 +224,7 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
   @keyframes gh-cue { 0% { transform: translateY(-100%); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(300%); opacity: 0; } }
   @media (max-width: 760px) {
     .hero-foot-row { grid-template-columns: 1fr; grid-template-areas: "tag" "acts"; justify-items: center; text-align: center; row-gap: 26px; }
-    .hero-foot-row { --tag-fs: clamp(2.3rem, 10.5vw, 3.2rem); }
+    .hero-foot-row { --tag-fs: clamp(1.6rem, 7.4vw, 2.4rem); }
     .hero-acts { justify-self: stretch; flex-direction: column; gap: 4px; }
     .hero-acts .btn { width: 100%; }
   }
@@ -320,10 +322,8 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
     'la-candelaria': 'La Candelaria', 'los-dos-caminos': 'Los Dos Caminos',
   };
   const zona = ZONAS[new URLSearchParams(location.search).get('zona') || ''] || null;
-  const place = document.querySelector<HTMLElement>('[data-zone-place]');
-  if (zona && place) place.textContent = `Tu patrimonio en ${zona},`;
-  const placeShadow = document.querySelector<HTMLElement>('[data-zone-shadow]');
-  if (zona && placeShadow) placeShadow.textContent = `Tu patrimonio en ${zona},`;
+  // Solo cambia el nombre del lugar: el resto de la línea (con su <b>) queda intacto.
+  if (zona) document.querySelectorAll<HTMLElement>('[data-zone-name]').forEach((el) => { el.textContent = zona; });
   // WhatsApp del hero con mensaje prellenado (y la zona del anuncio, si la hay).
   const waBtn = document.querySelector<HTMLAnchorElement>('[data-wa-hero]');
   if (waBtn) {
@@ -447,14 +447,29 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
       const sr = document.createElement('span'); sr.className = 'sr-only';
       sr.textContent = (tagEl.textContent || '').replace(/\s+/g, ' ').trim();
       const vis = document.createElement('span'); vis.className = 'tag-v'; vis.setAttribute('aria-hidden', 'true');
+      // Palabras de cada línea con su énfasis: lo que va dentro de <b> sale en negrita (.is-em).
+      type Tok = { txt: string; em: boolean };
+      const tokens = (node: Node, em: boolean, out: Tok[]): Tok[] => {
+        node.childNodes.forEach((c) => {
+          if (c.nodeType === Node.TEXT_NODE) {
+            (c.textContent || '').split(/(\s+)/).forEach((t) => { if (t) out.push({ txt: /^\s+$/.test(t) ? ' ' : t, em }); });
+          } else tokens(c, em || (c as Element).tagName === 'B', out);
+        });
+        return out;
+      };
       for (const line of Array.from(tagEl.children)) {
         const ln = document.createElement('span');
-        (line.textContent || '').trim().split(/\s+/).forEach((txt, i) => {
-          if (i) ln.append(' ');
+        let last: HTMLElement | null = null, gap = false;
+        for (const t of tokens(line, false, [])) {
+          if (t.txt === ' ') { if (last) gap = true; continue; }
+          // Un signo que viene pegado a la palabra anterior («Caracas,») se queda en ella.
+          if (last && !gap && /^[^\p{L}\p{N}]/u.test(t.txt)) { last.textContent += t.txt; continue; }
+          if (gap) ln.append(' ');
+          gap = false;
           const m = document.createElement('span'); m.className = 'tag-m';
-          const w = document.createElement('span'); w.className = 'tag-w'; w.textContent = txt;
-          m.append(w); ln.append(m); words.push(w);
-        });
+          const w = document.createElement('span'); w.className = t.em ? 'tag-w is-em' : 'tag-w'; w.textContent = t.txt;
+          m.append(w); ln.append(m); words.push(w); last = w;
+        }
         vis.append(ln);
       }
       tagEl.replaceChildren(sr, vis);

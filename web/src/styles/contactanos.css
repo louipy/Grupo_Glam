@@ -291,7 +291,7 @@
   .fm-f.is-bad .fm-chips .fm-chip { box-shadow: inset 0 0 0 1px rgba(242, 168, 151, .55); }
 
   /* ---- La nota ----
-     Papel crema sobre la noche: el mensaje que recibe el consultor, escrito con tus datos. */
+     Papel crema sobre la noche: el mensaje que recibe el asesor, escrito con tus datos. */
   .nt {
     position: relative; background: var(--paper); color: var(--ink);
     padding: clamp(20px, 2vw, 28px) clamp(20px, 2vw, 28px) clamp(18px, 1.8vw, 24px);

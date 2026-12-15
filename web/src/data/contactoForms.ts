@@ -51,7 +51,7 @@ export const contactForms: ContactForm[] = [
         ],
       },
     ],
-    done: { h: 'Gracias. Hemos recibido tu solicitud.', p1: 'Te responde un consultor dedicado a tu búsqueda en menos de 2 horas.', p2: WA_DONE },
+    done: { h: 'Gracias. Hemos recibido tu solicitud.', p1: 'Te responde un asesor dedicado a tu búsqueda en menos de 2 horas.', p2: WA_DONE },
   },
   {
     key: 'vender',
@@ -90,7 +90,7 @@ export const contactForms: ContactForm[] = [
         ],
       },
     ],
-    done: { h: 'Gracias. Hemos recibido tu solicitud.', p1: 'Te responde el consultor indicado para inversión en menos de 2 horas.', p2: WA_DONE },
+    done: { h: 'Gracias. Hemos recibido tu solicitud.', p1: 'Te responde el asesor indicado para inversión en menos de 2 horas.', p2: WA_DONE },
   },
   {
     key: 'referidos',

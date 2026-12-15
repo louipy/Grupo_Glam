@@ -42,7 +42,7 @@ const PRES: Record<string, Pres> = {
     blocks: [['La operación', ['operacion']], ['Tus datos', ['nombre', 'email']], ['El inmueble', ['area', 'habitaciones', 'banos', 'estacionamientos', 'estado', 'nota']]],
   },
   invertir: {
-    hash: 'quiero-invertir', t: 'Invertir desde el exterior', cta: 'Hablar con un consultor',
+    hash: 'quiero-invertir', t: 'Invertir desde el exterior', cta: 'Hablar con un asesor',
     d: 'Compra en Caracas sin viajar: la misma revisión legal, coordinada a distancia.',
     photo: { avif: `${B}/hero/hero-poster-1280.avif`, webp: `${B}/hero/hero-poster-1280.webp`, jpg: `${B}/hero/hero-poster-1920.jpg` },
     blocks: [['Tus datos', ['nombre', 'email', 'whatsapp']], ['Tu interés', ['nota']]],
@@ -90,7 +90,7 @@ const forms = contactForms.filter((fm) => PRES[fm.key]).map((fm) => {
   <div class="qn-wrap qn-grid">
     <header class="qn-head">
       <h2 class="qn-h" id="qn-title">¿Qué necesitas?</h2>
-      <p class="qn-lead">Cada caso lo lleva un consultor distinto. Elige el tuyo, déjanos tus datos y te escribe quien corresponde en menos de 2&nbsp;horas.</p>
+      <p class="qn-lead">Cada caso lo lleva un asesor distinto. Elige el tuyo, déjanos tus datos y te escribe quien corresponde en menos de 2&nbsp;horas.</p>
     </header>
 
     <div class="qn-paths" data-qn-list>
