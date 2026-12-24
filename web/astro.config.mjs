@@ -8,6 +8,7 @@ import tailwindcss from '@tailwindcss/vite';
 // Despliegue a GitHub Pages (preview) bajo subruta: se activa con la variable
 // de entorno PAGES_BASE (ej. "/Grupo_Glam") que inyecta el workflow de CI.
 // Sin esa variable el build es idéntico al de producción (dominio propio, raíz).
+// @ts-ignore: el proyecto no instala @types/node; Node define `process` al cargar esta config.
 const PAGES_BASE = process.env.PAGES_BASE;
 
 export default defineConfig({

@@ -1021,7 +1021,7 @@ const gPaths = [
         );
       };
       if ('requestIdleCallback' in window) requestIdleCallback(rehearse, { timeout: 1200 });
-      else window.setTimeout(rehearse, 300);
+      else setTimeout(rehearse, 300);   // (sin «window.»: tras el `in`, TypeScript lo daba por `never`)
     }
 
     tabs.forEach((t, i) => t.addEventListener('click', () => show(i)));
