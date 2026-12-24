@@ -75,6 +75,18 @@ const valueAlt = 'Salón luminoso de un apartamento de alta gama en Los Palos Gr
   {import.meta.env.BASE_URL !== '/' && <meta name="robots" content="noindex, nofollow" />}
   <title>Nosotros — Grupo Glam Inmobiliaria</title>
   <meta name="description" content="Un club inmobiliario en Caracas: gestionamos patrimonio, no solo propiedades. Más de diez años protegiendo cada operación con estándares internacionales." />
+  {/* Página independiente (no usa Base): mismas etiquetas de enlace canónico y de vista previa al compartir. */}
+  <link rel="canonical" href={new URL(Astro.url.pathname.replace(/(.)\/$/, '$1'), Astro.site).href} />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Grupo Glam Inmobiliaria" />
+  <meta property="og:locale" content="es_VE" />
+  <meta property="og:title" content="Nosotros — Grupo Glam Inmobiliaria" />
+  <meta property="og:description" content="Un club inmobiliario en Caracas: gestionamos patrimonio, no solo propiedades. Más de diez años protegiendo cada operación con estándares internacionales." />
+  <meta property="og:url" content={new URL(Astro.url.pathname.replace(/(.)\/$/, '$1'), Astro.site).href} />
+  <meta property="og:image" content={new URL(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/og/grupoglam.jpg`, Astro.site).href} />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/site.webmanifest" />

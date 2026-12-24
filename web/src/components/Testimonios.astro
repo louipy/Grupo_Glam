@@ -1,4 +1,5 @@
 ---
+import { videoHero } from '../data/medios';
 // TESTIMONIOS · «Que te lo cuenten quienes ya confiaron» (rediseño compacto, 2026-12-09)
 //
 // UNA sola pieza que cabe en una pantalla (1440×900), hecha con el vocabulario de la home:
@@ -49,7 +50,7 @@ const voces: Voz[] = [
   },
   {
     name: 'Carolina Machado', op: 'Compró en Altamira desde el exterior', kind: 'video',
-    img: 'hero-poster', poster: true, video: `${B}/hero/caracas-hero-1080.h264.mp4`,
+    img: 'hero-poster', poster: true, video: videoHero('caracas-hero-1080.h264.mp4'),
     alt: 'Testimonio en vídeo de Carolina Machado',
     quote: 'Compramos desde el exterior confiando en sus videos y su asesoría. La propiedad resultó tal cual la mostraron.',
   },

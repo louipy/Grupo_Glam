@@ -1,0 +1,17 @@
+// Producción en Cloudflare (Worker solo de archivos estáticos, sin código de servidor).
+// Compilar y subir: npm run deploy:cf  (= scripts/build-cloudflare.mjs + wrangler deploy).
+// Fotos de inmuebles y vídeos del hero NO van aquí (límite de 25 MiB por archivo y 20.000
+// archivos): viven en el bucket R2 «grupoglam-media», servido en media.grupoglaminmobiliaria.com.
+{
+  "name": "grupoglam-web",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Astro genera contacto/index.html y los enlaces del sitio van sin barra final (/contacto).
+    "html_handling": "drop-trailing-slash",
+    // Sirve dist/404.html (src/pages/404.astro, la hace el trabajo de rediseno-home) en las direcciones que no existen.
+    "not_found_handling": "404-page"
+  }
+  // El dominio propio se añade cuando la zona esté activa en Cloudflare:
+  // "routes": [{ "pattern": "grupoglaminmobiliaria.com", "custom_domain": true }]
+}

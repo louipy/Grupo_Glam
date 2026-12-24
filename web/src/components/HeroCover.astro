@@ -1,4 +1,5 @@
 ---
+import { videoHero } from '../data/medios';   // vídeos: de R2 en producción; pósteres, del sitio
 // HeroCover · portada + hero de la home (rediseño dic-2026, portado de public/preview/home.html).
 //
 // La portada es una puerta morada con el diamante del logo troquelado: a través de él se ve la
@@ -30,7 +31,7 @@ const srcset = (ext: string) => [828, 1280, 1920].map((w) => `${hero(`hero-poste
       </picture>
       <!-- Se adjunta por script tras la carga, solo en escritorio y sin ahorro de datos. -->
       <video class="hero-video" muted loop playsinline preload="none" width="1920" height="1080" aria-hidden="true"
-        data-dir={hero('')} data-mp4={hero('caracas-hero.mp4')} data-webm={hero('caracas-hero.webm')}></video>
+        data-dir={videoHero('')} data-mp4={videoHero('caracas-hero.mp4')} data-webm={videoHero('caracas-hero.webm')}></video>
     </div>
     <div class="hero-shade" aria-hidden="true"></div>
     <div class="hero-foot">
