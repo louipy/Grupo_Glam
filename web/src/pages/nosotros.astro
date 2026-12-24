@@ -9,6 +9,7 @@ import WhatsAppFab from '../components/WhatsAppFab.astro';
 import HeroNav from '../components/HeroNav.astro';
 import NavFranja from '../components/NavFranja.astro';
 import Footer from '../components/Footer.astro';
+import FontPreload from '../components/FontPreload.astro';
 
 
 const steps = [
@@ -19,7 +20,7 @@ const steps = [
 ];
 
 const clauses = [
-  { t: 'Sin exclusividad forzada', d: 'Nuestra propuesta no requiere contrato de exclusividad obligatoria. Si en cualquier momento desea pausar la promoción, basta con un simple correo electrónico.' },
+  { t: 'Sin exclusividad forzada', d: 'Nuestra propuesta no requiere contrato de exclusividad obligatoria. Si en cualquier momento quieres pausar la promoción, basta con un simple correo electrónico.' },
   { t: 'Nos ganamos el lugar', d: 'Conservamos tu preferencia con atención y resultados, sin retenciones forzadas.' },
   { t: 'Registro constante', d: 'Cada gestión se reporta. Cuentas y decides con datos certeros y verificables.' },
 ];
@@ -70,6 +71,7 @@ const valueAlt = 'Salón luminoso de un apartamento de alta gama en Los Palos Gr
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <FontPreload playfair={false} />
   {import.meta.env.BASE_URL !== '/' && <meta name="robots" content="noindex, nofollow" />}
   <title>Nosotros — Grupo Glam Inmobiliaria</title>
   <meta name="description" content="Un club inmobiliario en Caracas: gestionamos patrimonio, no solo propiedades. Más de diez años protegiendo cada operación con estándares internacionales." />
@@ -396,8 +398,8 @@ const valueAlt = 'Salón luminoso de un apartamento de alta gama en Los Palos Gr
     <div class="gg-value-inner">
       <div class="gg-value-card">
         <h2 class="gg-value-h">Más que una simple inmobiliaria.</h2>
-        <p class="gg-value-p">Somos un club inmobiliario en Caracas para quienes ven una propiedad como parte de un patrimonio, hemos evolucionado de una agencia tradicional a una plataforma de alto rendimiento.</p>
-        <p class="gg-value-p">Más de diez años acompañando y asesorando en una de las decisiones más importantes en la vida. Asesoramiento constante y prioritario, uso de tecnologías, segmentación, y aplicamos estándares internacionales para proteger cada operación antes de que llegue a tu firma.</p>
+        <p class="gg-value-p">Somos un club inmobiliario en Caracas para quienes ven una propiedad como parte de un patrimonio. Hemos evolucionado de una agencia tradicional a una plataforma de alto rendimiento.</p>
+        <p class="gg-value-p">Más de diez años acompañando y asesorando en una de las decisiones más importantes en la vida. Asesoramiento constante y prioritario, tecnología, segmentación y estándares internacionales para proteger cada operación antes de que llegue a tu firma.</p>
         <a href="#conversacion" class="gg-value-btn">Conversemos</a>
       </div>
     </div>
@@ -409,13 +411,13 @@ const valueAlt = 'Salón luminoso de un apartamento de alta gama en Los Palos Gr
     <div class="gg-vis-inner">
       <div class="gg-vis-head">
         <h2 class="gg-vis-h">Del mercadeo pasivo a la<br />visibilidad activa</h2>
-        <p class="gg-vis-lead">Convertimos su inmueble en una oportunidad irresistible frente a inversores nacionales e internacionales: obtenemos citas precalificadas y máxima visibilidad en ecosistemas MLS.</p>
+        <p class="gg-vis-lead">Convertimos tu inmueble en una oportunidad irresistible frente a inversores nacionales e internacionales: obtenemos citas precalificadas y máxima visibilidad en ecosistemas MLS.</p>
       </div>
 
       <div class="gg-vis-caps">
           <article class="gg-vis-cap">
             <h3 class="gg-vis-cap-k">Segmentación algorítmica</h3>
-            <p class="gg-vis-cap-p">Campañas dirigidas a nichos con el poder adquisitivo exacto para su propiedad.</p>
+            <p class="gg-vis-cap-p">Campañas dirigidas a nichos con el poder adquisitivo exacto para tu propiedad.</p>
           </article>
           <article class="gg-vis-cap">
             <h3 class="gg-vis-cap-k">Contenido audiovisual</h3>
@@ -563,8 +565,8 @@ const valueAlt = 'Salón luminoso de un apartamento de alta gama en Los Palos Gr
        choca con el contenido claro durante la transición al llegar al fondo). -->
   <section id="conversacion" style="background:var(--color-tinta);color:var(--color-lino)">
     <div style="max-width:1280px;margin:0 auto;padding:clamp(96px,10vw,128px) clamp(20px,5vw,24px);text-align:center">
-      <h2 style="margin:0 auto;max-width:48rem;font-weight:400;font-size:clamp(2rem,4vw,3.25rem);line-height:1;text-wrap:balance">¿Busca vender, comprar o alquilar en Caracas?</h2>
-      <p style="margin:24px auto 0;max-width:36rem;color:rgba(232,228,219,.7)">Cuéntenos qué necesita. Un asesor le responde el mismo día.</p>
+      <h2 style="margin:0 auto;max-width:48rem;font-weight:400;font-size:clamp(2rem,4vw,3.25rem);line-height:1;text-wrap:balance">¿Buscas vender, comprar o alquilar en Caracas?</h2>
+      <p style="margin:24px auto 0;max-width:36rem;color:rgba(232,228,219,.7)">Cuéntanos qué necesitas. Un asesor te responde en menos de 2 horas.</p>
       <a href="/contacto" class="gg-cta-final" style="display:inline-block;margin-top:40px;padding:16px 32px;background:var(--color-bronce);color:var(--color-tinta);border-radius:2px;font-weight:500;font-size:.75rem;letter-spacing:.14em;text-transform:uppercase;text-decoration:none;transition:background .4s ease,color .4s ease">
         Hablar con un asesor
       </a>

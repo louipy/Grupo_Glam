@@ -296,7 +296,11 @@
       form.elements.nombre.setAttribute('aria-invalid', 'true'); form.elements.nombre.focus(); return;
     }
     const txt = partes().map((p) => (typeof p === 'string' ? p : p.v || '')).join('');
-    window.open(`https://wa.me/${WA}?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
+    // Igual que Contacto y la ficha: con 'noopener' window.open siempre devuelve null y no se sabía si el
+    // navegador había bloqueado la pestaña; así, si la bloquea, se abre WhatsApp en esta misma.
+    const href = `https://wa.me/${WA}?text=${encodeURIComponent(txt)}`;
+    const w = window.open(href, '_blank');
+    if (w) w.opener = null; else location.href = href;
   });
 
   let enCuerpo = false, enFin = false;

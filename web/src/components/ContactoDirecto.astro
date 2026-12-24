@@ -587,7 +587,7 @@ const forms = contactForms.filter((fm) => PRES[fm.key]).map((fm) => {
 
     // ---------- Envío → gracias (sin backend, como antes) ----------
     const INTENT: Record<string, (v: Record<string, string>) => string> = {
-      comprar: (v) => (v.operacion || 'Comprar').toLowerCase(),
+      comprar: (v) => `${(v.operacion || 'Comprar').toLowerCase()} un inmueble`,
       vender: (v) => v.operacion === 'Alquilar' ? 'alquilar mi inmueble' : 'vender mi inmueble',
       invertir: () => 'invertir desde el exterior',
       referidos: () => 'referir a un cliente',

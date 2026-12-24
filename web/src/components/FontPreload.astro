@@ -1,0 +1,26 @@
+---
+// Precarga de las fuentes que se ven en el primer pintado de cada página (nav, footer y titulares).
+//
+// Por qué (2026-12-23, medido): las fuentes se descubrían tarde, al leer el CSS (20-250 ms después
+// de empezar la página), así que el primer cuadro salía con la fuente del sistema y luego entraba
+// Montserrat: en CADA cambio de página los enlaces de la nav se corrían 48 px y el nombre del logo
+// crecía 9 px; en Referidos e Invierte también saltaba el titular. Con la precarga en <head> la
+// fuente ya está (desde la caché) cuando se pinta el primer cuadro.
+//
+// Las URL salen de Vite (?url), así que son las mismas que piden las hojas de @fontsource en el
+// build (mismo archivo con su hash) y ya llevan la base de despliegue.
+import montserrat from '@fontsource-variable/montserrat/files/montserrat-latin-wght-normal.woff2?url';
+import playfair from '@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2?url';
+import frauncesItalic from '@fontsource-variable/fraunces/files/fraunces-latin-opsz-italic.woff2?url';
+
+interface Props {
+  /** Playfair Display: titulares serif de casi todas las páginas (Nosotros no la usa al cargar). */
+  playfair?: boolean;
+  /** Fraunces cursiva: solo donde se ve al cargar (la carta de Referidos; sin precarga su fecha se corría 6 px). */
+  frauncesItalic?: boolean;
+}
+const { playfair: withPlayfair = true, frauncesItalic: withItalic = false } = Astro.props;
+---
+<link rel="preload" as="font" type="font/woff2" href={montserrat} crossorigin />
+{withPlayfair && <link rel="preload" as="font" type="font/woff2" href={playfair} crossorigin />}
+{withItalic && <link rel="preload" as="font" type="font/woff2" href={frauncesItalic} crossorigin />}

@@ -3,6 +3,7 @@ import '../styles/global.css';
 import HeroNav from '../components/HeroNav.astro';
 import Footer from '../components/Footer.astro';
 import WhatsAppFab from '../components/WhatsAppFab.astro';
+import FontPreload from '../components/FontPreload.astro';
 
 interface Props {
   title?: string;
@@ -15,6 +16,8 @@ interface Props {
   // Navbar sólido que, al scrollear, revela la hamburguesa del drawer (gesto de la home).
   // Lo usa el catálogo de Propiedades. El resto de páginas conserva el sólido estático.
   headerScrollReveal?: boolean;
+  /** Precarga la cursiva de Fraunces (páginas que la enseñan en el primer pantallazo). */
+  fontItalic?: boolean;
 }
 const {
   title = 'Grupo Glam Inmobiliaria — Bienes raíces de alta gama en Caracas',
@@ -22,6 +25,7 @@ const {
   showHeader = true,
   noindex = false,
   headerScrollReveal = false,
+  fontItalic = false,
 } = Astro.props;
 ---
 
@@ -30,6 +34,7 @@ const {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <FontPreload frauncesItalic={fontItalic} />
     <title>{title}</title>
     <meta name="description" content={description} />
     {/* La vista previa de GitHub Pages (build con base /Grupo_Glam) nunca se indexa: no compite con el dominio real. */}

@@ -253,7 +253,15 @@
     cabe(tinta, () => tinta.scrollHeight > tinta.clientHeight + 1, .7);
   }
   // Aviso a la persona presentada: cuenta también lo de la comisión (decirlo quita incomodidad, no la añade).
-  const avisar = () => { $('[data-avisar]').href = `https://wa.me/${tel(val('referido_whatsapp')) ? val('referido_whatsapp').replace(/\D/g, '') : ''}?text=${encodeURIComponent(`Hola${limpio(S.nombre) ? `, ${corto()}` : ''}. ¿Te parece bien si le paso tu contacto a Grupo Glam Inmobiliaria para que te ayuden con lo que hablamos? Te escribiría un asesor. Para que lo sepas: si cierras con ellos, yo recibo una parte de su comisión. A ti no te cuesta más.`)}`; };
+  // wa.me solo acepta el número internacional sin «+» ni ceros: «0412 123 4567» (como se escribe en
+  // Venezuela) daba wa.me/04121234567, que WhatsApp no abre. Se pasa a 584121234567.
+  const waNum = (s) => {
+    let d = s.replace(/\D/g, '').replace(/^00/, '');
+    if (/^0\d{10}$/.test(d)) d = '58' + d.slice(1);          // 0412 123 4567
+    else if (/^4\d{9}$/.test(d)) d = '58' + d;               // 412 123 4567
+    return d;
+  };
+  const avisar = () => { $('[data-avisar]').href = `https://wa.me/${tel(val('referido_whatsapp')) ? waNum(val('referido_whatsapp')) : ''}?text=${encodeURIComponent(`Hola${limpio(S.nombre) ? `, ${corto()}` : ''}. ¿Te parece bien si le paso tu contacto a Grupo Glam Inmobiliaria para que te ayuden con lo que hablamos? Te escribiría un asesor. Para que lo sepas: si cierras con ellos, yo recibo una parte de su comisión. A ti no te cuesta más.`)}`; };
   const texto = () => `Hola, Grupo Glam.\n\n${partes().map((p) => (typeof p === 'string' ? p : p.v)).join('').replace('\n', '\n\n')}\n\nLo refiero yo, ${val('ref_nombre')}. Mi WhatsApp: ${val('ref_whatsapp')}${val('ref_email') ? `. Mi correo: ${val('ref_email')}` : ''}.\n(Plan de referidos)`;
   form.addEventListener('input', (e) => { if (e.target.name) error(e.target.name, ''); carta(); });
 
