@@ -1,0 +1,8 @@
+# Archivos de public/ que NO se suben a Cloudflare (wrangler lee este archivo en dist/).
+# Prototipos internos (se siguen viendo en localhost:4321/preview/...):
+preview/
+lab/
+# Medios pesados: se sirven desde R2 (PUBLIC_FOTOS_BASE / PUBLIC_MEDIA_BASE).
+inmuebles/
+hero/*.mp4
+hero/*.webm

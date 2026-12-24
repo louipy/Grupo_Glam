@@ -114,6 +114,7 @@ const ICO_CHECK = 'm3.2 8.4 3 3 6.6-6.8';
   title={`${p.titulo} | Grupo Glam Inmobiliaria`}
   description={`${p.frase ?? p.titulo} ${cifras ? `${cifras}. ` : ''}${lugar}.`}
   showHeader={false}
+  image={p.fotos[0] ? new URL(fotoUrl(p.ref, p.fotos[0][0], 'm', 'jpg'), Astro.site).href : undefined}
 >
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 

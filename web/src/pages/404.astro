@@ -1,0 +1,104 @@
+---
+// 404 · la sirve Cloudflare para cualquier dirección que no exista (wrangler.jsonc:
+// not_found_handling "404-page"). El caso más probable: un enlace viejo a un inmueble que ya se
+// vendió o alquiló. Misma nav y franja que Contáctanos; tres salidas en el índice en serif de la
+// home (fila, filete, flecha), sin ilustraciones.
+import Base from '../layouts/Base.astro';
+import HeroNav from '../components/HeroNav.astro';
+import NavFranja from '../components/NavFranja.astro';
+
+const root = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const WA = '584122398253';
+const salidas = [
+  { href: `${root}propiedades`, t: 'Ver las propiedades disponibles', s: 'Venta y alquiler en Caracas' },
+  { href: `https://wa.me/${WA}?text=${encodeURIComponent('Hola, buscaba un inmueble en su web y el enlace no funciona.')}`, t: 'Escribir a un asesor', s: 'Por WhatsApp, te respondemos en menos de 2 horas', ext: true },
+  { href: root, t: 'Volver al inicio', s: 'grupoglaminmobiliaria.com' },
+];
+---
+<Base title="Página no encontrada — Grupo Glam Inmobiliaria" noindex showHeader={false}>
+  <HeroNav variant="overlay" />
+
+  <div class="nf" data-navtone="light">
+    <NavFranja />
+    <div class="nf-in">
+      <p class="nf-k">Error 404</p>
+      <h1 class="nf-h1">Esta página no existe.</h1>
+      <p class="nf-lead">Puede que el inmueble ya se haya vendido o alquilado, o que la dirección tenga un error.</p>
+
+      <ul class="nf-list">
+        {salidas.map((x) => (
+          <li>
+            <a class="nf-row" href={x.href} {...(x.ext ? { target: '_blank', rel: 'noopener' } : {})}>
+              <span class="nf-t">{x.t}</span>
+              <span class="nf-s">{x.s}</span>
+              <svg class="nf-go" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" /></svg>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .nf {
+    --ink: #14101C;
+    --ink-2: #3A3540;
+    --line: rgba(20, 16, 28, .12);
+    --gold: #C9A46A;
+    --gold-ink: #634A1C;
+    --gut-l: clamp(16px, 3vw, 32px);
+    --gut-r: clamp(20px, 5vw, 54px);
+    position: relative;
+    background: #FFFFFF;
+    color: var(--ink);
+    font-family: 'Montserrat Variable', 'Montserrat', system-ui, sans-serif;
+    line-height: 1.6;
+  }
+  .nf-in {
+    padding: calc(var(--gg-nav-h) + clamp(48px, 8vw, 120px)) var(--gut-r) clamp(88px, 10vw, 160px) var(--gut-l);
+    max-width: 880px;
+  }
+  .nf-k {
+    font-size: .75rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--gold-ink);
+  }
+  .nf-h1 {
+    margin-top: 14px;
+    font-family: 'Playfair Display Variable', 'Playfair Display', Georgia, serif; font-weight: 400;
+    font-size: clamp(2.4rem, 1.6rem + 2.6vw, 3.6rem);
+    line-height: 1.04; letter-spacing: -.012em;
+    text-wrap: balance;
+  }
+  .nf-lead {
+    margin-top: clamp(16px, 1.6vw, 22px);
+    max-width: 44ch;
+    font-size: 1.0625rem; line-height: 1.65; color: var(--ink-2);
+    text-wrap: pretty;
+  }
+  .nf-list { margin-top: clamp(40px, 5vw, 64px); border-top: 1px solid var(--line); list-style: none; padding: 0; }
+  .nf-list li { border-bottom: 1px solid var(--line); }
+  .nf-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; row-gap: 2px;
+    align-items: center;
+    padding: clamp(18px, 2vw, 26px) 0;
+    color: inherit; text-decoration: none;
+    touch-action: manipulation;
+  }
+  .nf-t {
+    font-family: 'Playfair Display Variable', 'Playfair Display', Georgia, serif;
+    font-size: clamp(1.35rem, 1.1rem + .8vw, 1.75rem); line-height: 1.2;
+  }
+  .nf-s { grid-column: 1; font-size: .9375rem; color: var(--ink-2); }
+  .nf-go {
+    grid-column: 2; grid-row: 1 / span 2;
+    width: 40px; height: 40px; padding: 11px;
+    border: 1px solid var(--line); border-radius: 50%;
+    fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+    transition: background-color .25s cubic-bezier(.23, 1, .32, 1), border-color .25s cubic-bezier(.23, 1, .32, 1), color .25s cubic-bezier(.23, 1, .32, 1);
+  }
+  .nf-row:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+  @media (hover: hover) and (pointer: fine) {
+    .nf-row:hover .nf-go { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
+  }
+</style>

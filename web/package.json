@@ -8,7 +8,9 @@
     "build": "astro build",
     "build:pages": "astro build && node scripts/rewrite-base.mjs",
     "preview": "astro preview",
-    "check": "astro check"
+    "check": "astro check",
+    "build:cf": "node scripts/build-cloudflare.mjs",
+    "deploy:cf": "node scripts/build-cloudflare.mjs && npx --yes wrangler@4 deploy"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.1.1",
