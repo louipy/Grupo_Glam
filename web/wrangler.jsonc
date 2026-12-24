@@ -9,6 +9,7 @@
     "directory": "./dist",
     // Astro genera contacto/index.html y los enlaces del sitio van sin barra final (/contacto).
     "html_handling": "drop-trailing-slash",
+    // Sirve dist/404.html (src/pages/404.astro, la hace el trabajo de rediseno-home) en las direcciones que no existen.
     "not_found_handling": "404-page"
   }
   // El dominio propio se añade cuando la zona esté activa en Cloudflare:
