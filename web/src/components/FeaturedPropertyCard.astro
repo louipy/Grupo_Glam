@@ -1,20 +1,13 @@
 ---
 import { fotoUrl, portadaSet, slugFicha, type Propiedad } from '../data/propiedades';
-import type { PropiedadDemo } from '../data/propiedades.sample';
 import { precioES } from '../lib/formato';
 
 interface Props {
-  p: Propiedad | PropiedadDemo;
+  p: Propiedad;
   /** Encuadre del recorte cover (por si una foto necesita afinar el centro) */
   pos?: string;
-  /** TEMPORAL (vista previa para el cliente): inmueble de prueba con foto propia en
-      /public/destacados (<img>-640…3840 en AVIF/WebP/JPEG). No tiene ficha: enlaza al catálogo. */
-  demo?: { img: string; alt: string };
 }
-const { p, pos = 'center', demo } = Astro.props;
-const root = import.meta.env.BASE_URL.replace(/\/?$/, '/');
-const demoSet = (img: string, ext: string) =>
-  [640, 1280, 1920, 2560, 3840].map((w) => `${root}destacados/${img}-${w}.${ext} ${w}w`).join(', ');
+const { p, pos = 'center' } = Astro.props;
 
 // Tarjeta destacada · diseño §Homepage/Inmuebles destacados. Foto vertical con velo degradado
 // y datos centrados abajo: zona, filete dorado, specs y precio. Tipografía Montserrat (navbar).
@@ -31,24 +24,8 @@ const specs = [
   p.puestos ? `${p.puestos} Est` : null,
 ].filter(Boolean).join(' · ');
 ---
-<a href={demo ? `${root}propiedades` : `${root}propiedad/${slugFicha(p as Propiedad)}`} class="fcard">
+<a href={`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}propiedad/${slugFicha(p)}`} class="fcard">
   <div class="fcard-media" style={`--pos:${pos}`}>
-    {demo ? (
-      <picture>
-        <source type="image/avif" srcset={demoSet(demo.img, 'avif')} sizes="(min-width: 1024px) 1200px, 850px" />
-        <source type="image/webp" srcset={demoSet(demo.img, 'webp')} sizes="(min-width: 1024px) 1200px, 850px" />
-        <img
-          src={`${root}destacados/${demo.img}-1280.jpg`}
-          srcset={demoSet(demo.img, 'jpg')}
-          sizes="(min-width: 1024px) 1200px, 850px"
-          width="1280"
-          height="1828"
-          alt={demo.alt}
-          loading="lazy"
-          decoding="async"
-        />
-      </picture>
-    ) : (
     <picture>
       <source type="image/avif" srcset={portadaSet(p.ref)} sizes={sizes} />
       <img
@@ -60,7 +37,6 @@ const specs = [
         decoding="async"
       />
     </picture>
-    )}
   </div>
 
   <div class="fcard-scrim" aria-hidden="true"></div>
