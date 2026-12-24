@@ -29,6 +29,17 @@ const root = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 // ---------------------------------------------------------------- Portada (congelada)
 // Foto elegida a mano por inmueble (1.ª de p.fotos), con variantes propias hasta 3840 px.
 const foto = p.fotos[0];
+// `sizes` de la portada (2026-12-23). La foto LLENA la portada (object-fit: cover): en pantallas
+// más altas que la foto manda el alto, no el ancho. Con "100vw" el teléfono bajaba la de 1280 px y
+// la estiraba ~2× (se veía pixelada). Ancho real = alto de la portada × proporción de la foto:
+// móvil 76svh, desde 768 px 100svh menos la barra de cifras (≈ 12vh). Se calcula con vh.
+const ar = foto ? foto[1] / foto[2] : 4 / 3;
+const rat = (k: number) => `${Math.round(k * ar * 1000)}/1000`;
+const portadaSizes = [
+  `(max-width: 767px) and (max-aspect-ratio: ${rat(0.76)}) ${(76 * ar).toFixed(1)}vh`,
+  `(min-width: 768px) and (max-aspect-ratio: ${rat(0.88)}) ${(88 * ar).toFixed(1)}vh`,
+  '100vw',
+].join(', ');
 
 const WA = '584122398253';
 const lugar = lugarES(p);
@@ -126,10 +137,10 @@ const ICO_CHECK = 'm3.2 8.4 3 3 6.6-6.8';
       <div class="pd-hero-media">
         {foto ? (
           <picture>
-            <source type="image/avif" srcset={portadaSet(p.ref)} sizes="100vw" />
+            <source type="image/avif" srcset={portadaSet(p.ref)} sizes={portadaSizes} />
             <img
               src={fotoUrl(p.ref, 'portada', '1920', 'jpg')}
-              sizes="100vw"
+              sizes={portadaSizes}
               width="1920"
               height="1140"
               alt={p.titulo}
